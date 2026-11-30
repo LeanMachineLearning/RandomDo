@@ -163,6 +163,15 @@ instance (m) [MeasurableSpaceMonad m]
   mMonadLift_mPure _ := rfl
   mMonadLift_mBind _ _ _ := rfl
 
+instance {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m] :
+    LawfulMeasurableSpaceMonadLiftT MId m where
+  measurable_mMonadLift {_} _ := LawfulMeasurableSpaceMonad.measurable_mPure
+  mMonadLift_mPure _ := rfl
+  mMonadLift_mBind a _ hf :=
+    (LawfulMeasurableSpaceMonad.mPure_mBind a.run
+      (LawfulMeasurableSpaceMonad.measurable_mPure.comp hf)).symm
+
 end Lawful
 
 end MeasureTheory
