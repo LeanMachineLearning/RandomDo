@@ -152,6 +152,14 @@ class MeasurableSpaceMonad (m : (α : Type u) → [MeasurableSpace α] → Type 
     extends MeasurableSpaceFunctor m, MeasurableSpacePure m, MeasurableSpaceBind m where
   mMap f μ := mBind μ (Function.comp mPure f)
 
+instance {α : Type u} {m : (α : Type u) → [MeasurableSpace α] → Type v}
+    [MeasurableSpaceMonad m] [MeasurableSpace α] [Inhabited α] : Inhabited (m α) where
+  default := mPure default
+
+instance {m : (α : Type u) → [MeasurableSpace α] → Type v} {α : Type u}
+    [MeasurableSpaceMonad m] [MeasurableSpace α] : [Nonempty α] → Nonempty (m α)
+  | ⟨x⟩ => ⟨mPure x⟩
+
 /-- A (core) monad automatically defines a (not necessarily lawful) measurable space monad by
 forgetting the measurable space argument. -/
 def _root_.Monad.toMeasurableSpaceMonad (m : Type u → Type v) (α : Type u)
