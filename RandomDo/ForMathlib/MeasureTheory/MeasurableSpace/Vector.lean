@@ -6,18 +6,12 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.List
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
 
 /-!
-# Measurability results for vectors and options
+# Measurable equivalence between vectors and tuples
 
-Additional measurability results for vectors and options. The measurable spaces on finite
-collections and options, and the measurability API for lists, are imported from `ForMathlib`.
-
-## Main results
-
-* `Vector.measurableEquivTuple`: vectors are measurably equivalent to finite tuples.
-* `measurable_option_iff`: measurability of a function on options reduces to its `some` case.
+The measurable space on `Vector α n`, inherited through `toArray`, agrees with the one
+transported from `Fin n → α`. The equivalence is `Vector.measurableEquivTuple`.
 -/
 
 @[expose] public section
@@ -25,14 +19,6 @@ collections and options, and the measurability API for lists, are imported from 
 open MeasureTheory Set
 
 variable {α : Type*} [MeasurableSpace α]
-
-@[fun_prop]
-lemma measurable_finCons {n : ℕ} :
-    Measurable fun q : α × (Fin n → α) ↦ (Fin.cons q.1 q.2 : Fin (n + 1) → α) := by
-  refine Measurable.of_eval fun i ↦ ?_
-  refine Fin.cases ?_ (fun j ↦ ?_) i
-  · simp only [Fin.cons_zero]; fun_prop
-  · simp only [Fin.cons_succ]; fun_prop
 
 /-- The σ-algebra of `Vector α n` is the one transported from `Fin n → α` along `v ↦ v[·]`. -/
 lemma Vector.measurableSpace_eq_comap {n : ℕ} :
@@ -67,29 +53,5 @@ def Vector.measurableEquivTuple {n : ℕ} : Vector α n ≃ᵐ (Fin n → α) wh
     convert measurable_ofFn n hu
     ext
     simp
-
-theorem measurableSet_option_iff {s : Set (Option α)} :
-    MeasurableSet s ↔ MeasurableSet (some ⁻¹' s) := Iff.rfl
-
-theorem measurable_option_iff {Y : Type*} [MeasurableSpace Y] {f : Option α → Y} :
-    Measurable f ↔ Measurable (f ∘ some) := Iff.rfl
-
-@[fun_prop]
-lemma measurable_some : Measurable (some : α → Option α) := fun _ hs ↦ hs
-
-lemma measurableEmbedding_some : MeasurableEmbedding (some : α → Option α) where
-  injective := Option.some_injective α
-  measurable := measurable_some
-  measurableSet_image' {t} ht := by
-    rw [measurableSet_option_iff, preimage_image_eq _ (Option.some_injective α)]
-    exact ht
-
-@[fun_prop]
-lemma measurable_isSome : Measurable (Option.isSome : Option α → Bool) :=
-  measurable_option_iff.2 measurable_const
-
-@[fun_prop]
-lemma measurable_getD (a : α) : Measurable (fun o : Option α ↦ o.getD a) :=
-  measurable_option_iff.2 measurable_id
 
 end
