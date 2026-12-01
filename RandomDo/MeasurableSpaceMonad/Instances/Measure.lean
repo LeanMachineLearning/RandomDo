@@ -115,6 +115,40 @@ theorem lintegral_loopExit_succ {f : α → Measure (ForInStep α)} (hf : Measur
   rw [lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
   exact lintegral_congr fun t ↦ by cases t <;> simp
 
+/-- Run a measure-valued loop, summing the contributions of all finite exit times. -/
+noncomputable def loop (f : α → Measure (ForInStep α)) (b : α) : Measure α :=
+  sum fun n ↦ loopExit f n b
+
+noncomputable instance : MeasurableSpaceLoop Measure where
+  mForIn _ b f := loop (f ()) b
+
+-- No core analogue: a countable sum of measurable finite-exit approximations is measurable.
+@[fun_prop] theorem measurable_loop {f : α → Measure (ForInStep α)} (hf : Measurable f) :
+    Measurable (loop f) := by
+  fun_prop [loop]
+
+theorem lintegral_loop {f : α → Measure (ForInStep α)} (hf : Measurable f)
+    (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
+    ∫⁻ a, Q a ∂loop f b =
+      ∫⁻ t, ForInStep.elim Q (fun a ↦ ∫⁻ x, Q x ∂loop f a) t ∂f b := by
+  rw [loop, lintegral_sum_measure, tsum_eq_zero_add' ENNReal.summable]
+  simp only [lintegral_loopExit_zero _ _ hQ, lintegral_loopExit_succ hf _ _ hQ]
+  rw [← lintegral_tsum (by fun_prop), ← lintegral_add_left (by fun_prop)]
+  exact lintegral_congr fun t ↦ by cases t <;> simp [loop, lintegral_sum_measure]
+
+theorem loop_eq {f : α → Measure (ForInStep α)} (hf : Measurable f) (b : α) :
+    loop f b = (rdo
+      match ← f b with
+      | .done b' => return b'
+      | .yield b' => loop f b') := by
+  simp only [mBind, mPure]
+  refine ext_of_lintegral _ fun Q hQ ↦ ?_
+  rw [lintegral_loop hf b hQ, lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
+  exact lintegral_congr fun t ↦ by cases t <;> simp [lintegral_dirac' _ hQ]
+
+instance : LawfulMeasurableSpaceLoop Measure where
+  mForIn_eq _ b _ hf := loop_eq hf b
+
 /-- The measure of the output of loop runs exiting within the first `n` steps. -/
 noncomputable def loopUpTo (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) : Measure α :=
   ∑ k ∈ Finset.range n, loopExit f k b
@@ -163,40 +197,6 @@ theorem lintegral_loopUpTo_succ {f : α → Measure (ForInStep α)} (hf : Measur
       ∫⁻ t, ForInStep.elim Q (fun a ↦ ∫⁻ x, Q x ∂loopUpTo f n a) t ∂f b := by
   rw [loopUpTo_succ hf, lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
   exact lintegral_congr fun t ↦ by cases t <;> simp [lintegral_dirac' _ hQ]
-
-/-- Run a measure-valued loop, summing the contributions of all finite exit times. -/
-noncomputable def loop (f : α → Measure (ForInStep α)) (b : α) : Measure α :=
-  sum fun n ↦ loopExit f n b
-
-noncomputable instance : MeasurableSpaceLoop Measure where
-  mForIn _ b f := loop (f ()) b
-
--- No core analogue: a countable sum of measurable finite-exit approximations is measurable.
-@[fun_prop] theorem measurable_loop {f : α → Measure (ForInStep α)} (hf : Measurable f) :
-    Measurable (loop f) := by
-  fun_prop [loop]
-
-theorem lintegral_loop {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
-    ∫⁻ a, Q a ∂loop f b =
-      ∫⁻ t, ForInStep.elim Q (fun a ↦ ∫⁻ x, Q x ∂loop f a) t ∂f b := by
-  rw [loop, lintegral_sum_measure, tsum_eq_zero_add' ENNReal.summable]
-  simp only [lintegral_loopExit_zero _ _ hQ, lintegral_loopExit_succ hf _ _ hQ]
-  rw [← lintegral_tsum (by fun_prop), ← lintegral_add_left (by fun_prop)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp [loop, lintegral_sum_measure]
-
-theorem loop_eq {f : α → Measure (ForInStep α)} (hf : Measurable f) (b : α) :
-    loop f b = (rdo
-      match ← f b with
-      | .done b' => return b'
-      | .yield b' => loop f b') := by
-  simp only [mBind, mPure]
-  refine ext_of_lintegral _ fun Q hQ ↦ ?_
-  rw [lintegral_loop hf b hQ, lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp [lintegral_dirac' _ hQ]
-
-instance : LawfulMeasurableSpaceLoop Measure where
-  mForIn_eq _ b _ hf := loop_eq hf b
 
 theorem loopUpTo_le_loop (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) :
     loopUpTo f n b ≤ loop f b := by
