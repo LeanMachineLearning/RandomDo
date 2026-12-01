@@ -28,14 +28,22 @@ steps.
 
 ## Implementation details
 
-`Measure.loopExit f n b` records exits after exactly `n + 1` steps, and `Measure.loop f b`
-is the countable sum of these measures. Nonterminating runs contribute no mass. For a
-measurable body, this gives the least measurable solution of the loop equation in the
-pointwise order on measures. The equation is proved in `Measure.loop_eq`, supplying the
-`LawfulMeasurableSpaceLoop Measure` instance.
+We want `Measure.loop f b` to describe the outputs obtained by running `f` repeatedly from
+`b`, continuing with the updated state on `.yield` and returning on `.done`. Every terminating
+execution stops after some finite number of iterations. We therefore first define
+`Measure.loopExit f n b`, which keeps only the outputs from executions stopping after exactly
+`n + 1` iterations. Summing these measures over all `n` gives the loop's result, counting each
+terminating execution at its exit time.
 
-See the implementation details in `RandomDo.MeasurableSpaceMonad.ForIn` for the general
-departure from core's loop construction.
+This also gives a meaning to loops that may run forever: those executions produce no output
+and contribute no mass. For a measurable body returning probability measures, the total mass
+of the result is the probability of eventual termination, so it is one precisely when the
+loop terminates almost surely.
+
+For measurable `f`, `Measure.loop_eq` proves that this sum satisfies the loop equation,
+giving the `LawfulMeasurableSpaceLoop Measure` instance. It is also the least measurable
+solution. The reasons for choosing a monad-specific loop implementation are explained in
+`RandomDo.MeasurableSpaceMonad.ForIn`.
 
 ## References
 
