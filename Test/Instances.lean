@@ -1,83 +1,61 @@
 module
 
-public import Test.Common
+import RandomDo.MeasurableSpaceMonad.ForInInstances.List
+import RandomDo.MeasurableSpaceMonad.Instances.Measure
+import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
+import RandomDo.RDo.Loop
+meta import RandomDo.MeasurableSpaceMonad.ForInInstances.List
+meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 
 set_option linter.style.header false
+set_option linter.privateModule false
+set_option linter.hashCommand false
 
 /-!
-# `rdo`: the monad instances, and programs polymorphic over them
+# Interpreting the same `rdo` programs in different monads
 
-The point of `MeasurableSpaceMonad` is that one `rdo` program can be read both as a distribution
-and as a sampler. These tests write a program once and interpret it at each instance the library
-provides.
+An arbitrary measure checks the `bind`/`dirac` interpretation. A deterministic state action in
+`PseudoRand` makes the order and number of draws observable without relying on random output.
 -/
 
-open MeasureTheory ProbabilityTheory
-
-@[expose] public section
+open MeasureTheory
 
 namespace Test.Instances
 
-universe u
+universe v
 
-/-! ## What `rdo` elaborates to at `Measure` -/
+variable {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
 
-example {α : Type} [MeasurableSpace α] (a : α) :
-    (MeasurableSpacePure.mPure a : Measure α) = Measure.dirac a := rfl
+private def twice (draw : m Nat) : m (Nat × Nat) := rdo
+  let a ← draw
+  let b ← draw
+  return (a, b)
 
-example {α β : Type} [MeasurableSpace α] [MeasurableSpace β]
-    (μ : Measure α) (f : α → Measure β) : μ >>=ₘ f = μ.bind f := rfl
+example (μ : Measure Nat) : twice μ =
+    μ.bind (fun a ↦ μ.bind (fun b ↦ Measure.dirac (a, b))) := rfl
 
-/-- An `rdo` program is the explicit `bind`/`dirac` term one would write by hand. -/
-noncomputable def flip : Measure Bool := rdo
-  let x ← fairCoin
-  return !x
+#guard (twice (m := MId) (3 : Nat)).run == (3, 3)
 
-example : flip = fairCoin.bind (fun x ↦ Measure.dirac (!x)) := rfl
+private def next : PseudoRand Nat Nat := fun s ↦ (s.down, ⟨s.down + 1⟩)
 
-/-! ## One program, several interpretations -/
+private def run {α : Type} [MeasurableSpace α] (x : PseudoRand Nat α) (seed : Nat) : α × Nat :=
+  let (a, s) := x.run ⟨seed⟩
+  (a, s.down)
 
-variable {m : (α : Type) → [MeasurableSpace α] → Type u} [MeasurableSpaceMonad m]
+#guard run (twice next) 4 == ((4, 5), 6)
 
-/-- A program that draws twice from the same source and adds the results. -/
-def twice (x : m ℕ) : m ℕ := rdo
-  let a ← x
-  let b ← x
-  return a + b
-
-/-- At `MId` it computes. -/
-example : Id.run (twice (m := MId) (3 : ℕ)) = 6 := rfl
-
-/-- At `Measure` it denotes a distribution. -/
-noncomputable def twiceCoin : Measure ℕ := twice (m := Measure) (rdo
-  let b ← fairCoin
-  return (if b then 1 else 0))
-
-/-- At `PseudoRand StdGen` it is an executable sampler. -/
-def twiceRandom : PseudoRand StdGen ℕ := twice (m := PseudoRand StdGen) (rdo
-  let b ← Random.randBool
-  return (if b then 1 else 0))
-
-/-- A polymorphic program containing a loop. -/
-def sumOver (xs : List ℕ) (f : ℕ → m ℕ) : m ℕ := rdo
+private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
   let mut s := 0
   for x in xs rdo
-    let y ← f x
-    s := s + y
+    let y ← draw
+    s := s + x * y
   return s
 
-example : Id.run (sumOver (m := MId) [1, 2, 3] (fun x ↦ x * 2)) = 12 := rfl
+-- This specialization checks inference of the Measure loop instance.
+noncomputable example (μ : Measure Nat) : Measure Nat := weightedSum [2, 3] μ
 
-noncomputable def sumOverMeasure : Measure ℕ :=
-  sumOver (m := Measure) [1, 2, 3] (fun x ↦ rdo
-    let b ← fairCoin
-    return (if b then x else 0))
-
-def sumOverRandom : PseudoRand StdGen ℕ :=
-  sumOver (m := PseudoRand StdGen) [1, 2, 3] (fun x ↦ rdo
-    let b ← Random.randBool
-    return (if b then x else 0))
+#guard (weightedSum (m := MId) [2, 3] (3 : Nat)).run == 15
+#guard run (weightedSum [2, 3] next) 4 == (23, 6)
+#guard run (weightedSum [] next) 4 == (0, 4)
 
 end Test.Instances
-
-end

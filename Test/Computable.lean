@@ -1,7 +1,6 @@
 module
 
 public import Test.IsMarkov
-public import Test.Bind
 public meta import RandomDo
 import Batteries.Data.Float.Basic
 
@@ -40,13 +39,19 @@ run_cmd do logComputable (branchOnComputable 20)
 
 run_cmd logComputable (branchOnComputable (-1))
 
-attribute [computable] fairCoin
+@[computable]
+noncomputable def fairCoin : Measure Bool :=
+  bernoulliMeasure true false ⟨(1 : ℝ) / 2, by norm_num⟩
 
 run_cmd logComputable (fairCoinComputable)
 
-attribute [computable] Bind.twoCoins
+@[computable]
+noncomputable def twoCoins : Measure Bool := rdo
+  let x ← fairCoin
+  let y ← fairCoin
+  return x && y
 
-run_cmd logComputable (Bind.twoCoinsComputable)
+run_cmd logComputable (twoCoinsComputable)
 
 @[computable]
 noncomputable

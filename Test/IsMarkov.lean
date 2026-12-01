@@ -1,6 +1,6 @@
 module
 
-public import Test.Common
+public import RandomDo
 
 set_option linter.style.header false
 

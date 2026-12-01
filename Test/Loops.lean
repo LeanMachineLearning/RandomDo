@@ -1,144 +1,125 @@
 module
 
-public import Test.Common
+import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
+import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
+import RandomDo.RDo.Loop
+meta import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
+meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 
 set_option linter.style.header false
+set_option linter.privateModule false
+set_option linter.hashCommand false
 
 /-!
-# `rdo`: `for` loops over a single collection
+# Loop execution and control flow in `rdo`
 
-`rdo` has its own `for … rdo …` parser, expander and elaborator, mirroring core's but emitting
-`MeasurableSpaceForIn.mForIn`. Instances exist for `List`, `Array` and `Vector`.
-
-There is no test for a loop nested inside another: `rdoFor` has no registered `ControlInfo`
-inference handler, so the outer loop cannot work out what the inner one does to the control flow,
-and such a program is rejected before elaboration.
+A deterministic state action records visited elements. The result checks mutable loop variables;
+the final state checks which effects ran and their order. Runtime checks also exercise the
+optimized array implementation, which is not used by kernel reduction.
 -/
 
-open MeasureTheory ProbabilityTheory
-
-@[expose] public section
+open MeasureTheory
 
 namespace Test.Loops
 
-/-- A loop over a `List`. -/
-def sumList (xs : List ℕ) : MId ℕ := rdo
-  let mut s := 0
+variable {m : (α : Type) → [MeasurableSpace α] → Type} [MeasurableSpaceMonad m]
+  {ρ : Type} [MeasurableSpaceForIn m ρ Nat]
+
+private def visit (xs : ρ) (record : Nat → m PUnit) : m (Nat × Nat) := rdo
+  let mut digits := 0
+  let mut count := 0
   for x in xs rdo
-    s := s + x
-  return s
+    record x
+    digits := 10 * digits + x
+    count := count + 1
+  return (digits, count)
 
-example : Id.run (sumList [1, 2, 3]) = 6 := rfl
+private def record (x : Nat) : PseudoRand (List Nat) PUnit := fun s ↦ (⟨⟩, ⟨s.down ++ [x]⟩)
 
-example : Id.run (sumList []) = 0 := rfl
+private def run {α : Type} [MeasurableSpace α] (x : PseudoRand (List Nat) α) : α × List Nat :=
+  let (a, s) := x.run ⟨[]⟩
+  (a, s.down)
 
-/-- A loop over an `Array`. -/
-def sumArray (xs : Array ℕ) : MId ℕ := rdo
-  let mut s := 0
-  for x in xs rdo
-    s := s + x
-  return s
+#guard run (visit [1, 2, 3] record) == ((123, 3), [1, 2, 3])
+#guard run (visit ([] : List Nat) record) == ((0, 0), [])
 
-example : Id.run (sumArray #[1, 2, 3]) = 6 := rfl
+-- Check both the reference implementation and its compiled replacement.
+example : run (visit #[1, 2, 3] record) = ((123, 3), [1, 2, 3]) := rfl
+#guard run (visit #[1, 2, 3] record) == ((123, 3), [1, 2, 3])
+#guard run (visit (#[] : Array Nat) record) == ((0, 0), [])
 
-/-- A loop over a `Vector`. -/
-def sumVector (xs : Vector ℕ 3) : MId ℕ := rdo
-  let mut s := 0
-  for x in xs rdo
-    s := s + x
-  return s
+#guard run (visit #v[1, 2, 3] record) == ((123, 3), [1, 2, 3])
+#guard run (visit (#v[] : Vector Nat 0) record) == ((0, 0), [])
 
-example : Id.run (sumVector #v[1, 2, 3]) = 6 := rfl
-
-/-- `for h : x in xs`, which hands the body a proof that `x` is in the collection. -/
-def sumWithProof (xs : List ℕ) : MId ℕ := rdo
+-- The body must receive a membership proof for the original collection.
+private def withProof {ρ : Type} [Membership Nat ρ]
+    [MeasurableSpaceForIn' MId ρ Nat inferInstance]
+    (xs : ρ) (value : (x : Nat) → x ∈ xs → Nat) : MId Nat := rdo
   let mut s := 0
   for h : x in xs rdo
-    have : x ∈ xs := h
-    s := s + x
+    s := s + value x h
   return s
 
-example : Id.run (sumWithProof [1, 2, 3]) = 6 := rfl
+#guard (withProof [1, 2, 3] (fun x _ ↦ x)).run == 6
+#guard (withProof #[1, 2, 3] (fun x _ ↦ x)).run == 6
 
-/-- Several mutable variables carried through one loop. -/
-def sumAndCount (xs : List ℕ) : MId (ℕ × ℕ) := rdo
-  let mut s := 0
-  let mut n := 0
+-- Skipping zero must skip both the digit shift and the count increment.
+private def breakContinue (xs : ρ) (record : Nat → m PUnit) : m (Nat × Nat) := rdo
+  let mut digits := 0
+  let mut count := 0
   for x in xs rdo
-    s := s + x
-    n := n + 1
-  return (s, n)
+    record x
+    if x = 0 then continue
+    if x = 9 then break
+    digits := 10 * digits + x
+    count := count + 1
+  return (digits, count)
 
-example : Id.run (sumAndCount [1, 2, 3]) = (6, 3) := rfl
+#guard run (breakContinue [1, 0, 2, 9, 7] record) == ((12, 2), [1, 0, 2, 9])
+#guard run (breakContinue #[1, 0, 2, 9, 7] record) == ((12, 2), [1, 0, 2, 9])
 
-/-- `break`. -/
-def sumUntilZero (xs : List ℕ) : MId ℕ := rdo
-  let mut s := 0
-  for x in xs rdo
-    if x = 0 then
-      break
-    s := s + x
-  return s
-
-example : Id.run (sumUntilZero [1, 2, 0, 4]) = 3 := rfl
-
-example : Id.run (sumUntilZero [1, 2, 3]) = 6 := rfl
-
-/-- `continue`. -/
-def sumSkippingZero (xs : List ℕ) : MId ℕ := rdo
+-- Early return keeps the accumulated value and effects, and bypasses the trailing action.
+private def earlyReturn (xs : ρ) (record : Nat → m PUnit) : m (Option Nat) := rdo
   let mut s := 0
   for x in xs rdo
-    if x = 0 then
-      continue
+    record x
     s := s + x
-  return s
-
-example : Id.run (sumSkippingZero [1, 0, 3]) = 4 := rfl
-
-/-- An early `return` out of a loop, which elaborates through `Break.runK`. -/
-def firstNonzero (xs : List ℕ) : MId (Option ℕ) := rdo
-  for x in xs rdo
-    if x ≠ 0 then
-      return some x
+    if s > 4 then return some s
+  record 99
   return none
 
-example : Id.run (firstNonzero [0, 0, 3, 4]) = some 3 := rfl
+#guard run (earlyReturn [1, 2, 3, 4] record) == (some 6, [1, 2, 3])
+#guard run (earlyReturn #[1, 2, 3, 4] record) == (some 6, [1, 2, 3])
+#guard run (earlyReturn [1, 2] record) == (none, [1, 2, 99])
 
-example : Id.run (firstNonzero [0, 0]) = none := rfl
-
-/-- An early `return` from a loop that also carries mutable state. -/
-def runningSumOver (xs : List ℕ) (limit : ℕ) : MId ℕ := rdo
+-- Inner loops must report their control flow and mutable-variable updates to the outer loop.
+private def nested : MId Nat := rdo
   let mut s := 0
-  for x in xs rdo
-    s := s + x
-    if s > limit then
-      return s
-  return 0
+  for x in [1, 2] rdo
+    for y in [10, 20] rdo
+      s := s + x * y
+  return s
 
-example : Id.run (runningSumOver [1, 2, 3, 4] 4) = 6 := rfl
+#guard nested.run == 90
 
-example : Id.run (runningSumOver [1, 2] 100) = 0 := rfl
+-- Parallel iteration stops when either collection is exhausted.
+private def zipped (xs ys : Array Nat) : MId Nat := rdo
+  let mut s := 0
+  for x in xs, y in ys rdo
+    s := s + x * y
+  return s
 
-/-- A loop with no mutable state, whose only effect is an early return. -/
-def containsZero (xs : List ℕ) : MId Bool := rdo
-  for x in xs rdo
-    if x = 0 then
-      return true
-  return false
+#guard (zipped #[1, 2, 99] #[10, 20]).run == 50
+#guard (zipped #[1, 2] #[10, 20, 99]).run == 50
 
-example : Id.run (containsZero [1, 0]) = true := rfl
+-- The supported delimiter is `rdo`; the condition is checked before the first iteration.
+private def whileLoop (n : Nat) : MId Nat := rdo
+  let mut i := 0
+  while i < n rdo
+    i := i + 1
+  return i
 
-example : Id.run (containsZero [1, 2]) = false := rfl
-
-/-- A loop whose body binds monadically, at `Measure`. -/
-noncomputable def countHeads (n : ℕ) : Measure ℕ := rdo
-  let mut c := 0
-  for _ in List.range n rdo
-    let b ← fairCoin
-    if b then
-      c := c + 1
-  return c
+#guard (whileLoop 0).run == 0
+#guard (whileLoop 3).run == 3
 
 end Test.Loops
-
-end
