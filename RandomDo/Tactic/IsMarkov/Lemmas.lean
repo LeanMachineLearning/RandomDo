@@ -182,21 +182,21 @@ private lemma array_loop {as : Array ι}
     {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
     (hf : ∀ a h, IsMarkov fun p : γ × σ ↦ f p.1 a h p.2) :
     ∀ i (h : i ≤ as.size),
-      IsMarkov fun p : γ × σ ↦ Array.measurableSpaceForIn'.loop as (f p.1) i h p.2 := by
+      IsMarkov fun p : γ × σ ↦ Array.mForIn'.loop as (f p.1) i h p.2 := by
   intro i
   induction i with
   | zero =>
     intro h
-    simpa only [Array.measurableSpaceForIn'.loop.eq_1] using
+    simpa only [Array.mForIn'.loop.eq_1] using
       IsMarkov.mPure_comp (g := fun p : γ × σ ↦ p.2) measurable_snd
   | succ i ih =>
     intro h
     have h' : i ≤ as.size := Nat.le_of_succ_le h
-    simp only [Array.measurableSpaceForIn'.loop.eq_2]
+    simp only [Array.mForIn'.loop.eq_2]
     refine IsMarkov.mBind ?_ ?_
     · infer_instance
     · refine loop_tail
-        (rest := fun c b ↦ Array.measurableSpaceForIn'.loop as (f c) i h' b) ?_ ?_ ?_
+        (rest := fun c b ↦ Array.mForIn'.loop as (f c) i h' b) ?_ ?_ ?_
       · infer_instance
       · simp
       · simp
@@ -268,21 +268,21 @@ lemma forIn_cons (a : ι) (l : List ι) (b : σ) (g : ι → σ → Measure (For
 private lemma arrayLoop_eq_listLoop (g : ι → σ → Measure (ForInStep σ)) (as : Array ι)
     (f : (a : ι) → a ∈ as → σ → Measure (ForInStep σ)) (hf : ∀ a h b, f a h b = g a b) :
     ∀ (i : ℕ) (h : i ≤ as.size) (b : σ),
-      Array.measurableSpaceForIn'.loop as f i h b
+      Array.mForIn'.loop as f i h b
         = listLoop g (as.toList.drop (as.size - i)) b := by
   intro i
   induction i with
   | zero =>
     intro h b
     have hnil : List.drop (as.size - 0) as.toList = [] := by simp
-    rw [Array.measurableSpaceForIn'.loop.eq_1, hnil]
+    rw [Array.mForIn'.loop.eq_1, hnil]
     rfl
   | succ i ih =>
     intro h b
     have hi : i < as.size := Nat.lt_of_lt_of_le (Nat.lt_succ_self i) h
     have hk : as.size - (i + 1) < as.toList.length := by
       simp only [Array.length_toList]; omega
-    rw [Array.measurableSpaceForIn'.loop.eq_2, hf, List.drop_eq_getElem_cons hk]
+    rw [Array.mForIn'.loop.eq_2, hf, List.drop_eq_getElem_cons hk]
     have hidx : as.toList[as.size - (i + 1)] = as[as.size - 1 - i] := by
       rw [Array.getElem_toList]; congr 1; omega
     have hnext : as.size - (i + 1) + 1 = as.size - i := by omega
@@ -298,7 +298,7 @@ private lemma forIn_array (as : Array ι) (b : σ) (g : ι → σ → Measure (F
     MeasurableSpaceForIn.mForIn (m := Measure) as b g
       = MeasurableSpaceForIn.mForIn (m := Measure) as.toList b g := by
   rw [forIn_eq_listLoop]
-  change Array.measurableSpaceForIn'.loop as _ as.size _ b = _
+  change Array.mForIn'.loop as _ as.size _ b = _
   rw [arrayLoop_eq_listLoop g as _ (fun _ _ _ ↦ rfl)]
   simp
 
