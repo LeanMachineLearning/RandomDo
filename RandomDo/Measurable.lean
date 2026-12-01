@@ -5,7 +5,6 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import RandomDo.Monad.ForInInstances
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.List
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
 

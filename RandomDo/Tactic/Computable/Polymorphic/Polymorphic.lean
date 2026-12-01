@@ -8,7 +8,7 @@ module
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.Distributions.Bernoulli
 public import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
-public import RandomDo.Monad.Instances
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure
 public import RandomDo.NumLean.Distributions
 
 /-!

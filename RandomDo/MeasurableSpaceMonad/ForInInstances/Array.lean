@@ -1,18 +1,19 @@
 /-
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Ledvinka
+Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Collections
-public import RandomDo.RDo.ForIn
+public import RandomDo.MeasurableSpaceMonad.ForIn
+public import RandomDo.RDo.Core
 
 /-!
-# Instances for `MeasurableSpaceForIn`
+# Iteration over arrays and vectors
 
-**TODO**
-
+The direct `MeasurableSpaceForIn'` implementations for arrays and vectors. The array loop has
+an optimized implementation using machine-word indices; the vector instance delegates to it.
 -/
 
 @[expose] public section
@@ -22,8 +23,6 @@ universe u v
 open MeasureTheory
 
 variable {α : Type u} [mα : MeasurableSpace α] {m : (α : Type u) → [MeasurableSpace α] → Type v}
-
-section Array
 
 /-- Compiler implementation for `mForIn` -/
 @[inline] unsafe def Array.measurableSpaceForIn'Unsafe [MeasurableSpaceMonad m]
@@ -63,38 +62,3 @@ instance [MeasurableSpaceMonad m] : MeasurableSpaceForIn' m (Array α) α inferI
 instance {n : ℕ} [MeasurableSpaceMonad m] :
     MeasurableSpaceForIn' m (Vector α n) α inferInstance where
   mForIn' xs b f := Array.measurableSpaceForIn' xs.toArray b (fun a h b => f a (by simpa using h) b)
-
-end Array
-
-section List
-
-variable {α β : Type*} [MeasurableSpace α] [MeasurableSpace β] [Ring α]
-
-/-- implementation for `mForIn'` -/
-@[inline]
-protected def List.measurableSpaceForIn' [MeasurableSpaceMonad m]
-    {β : Type u} [mβ : MeasurableSpace β] (as : @& List α) (init : β)
-    (f : (a : α) → a ∈ as → β → m (ForInStep β)) : m β :=
-  let rec @[specialize, nolint docBlame]
-    loop : (as' : @& List α) → (b : β) → Exists (fun bs => bs ++ as' = as) → m β
-      | [], b, _    => mPure b
-      | a::as', b, h => rdo
-        have : a ∈ as := by
-          clear f
-          have ⟨bs, h⟩ := h
-          subst h
-          exact mem_append_right _ (Mem.head ..)
-        match (← f a this b) with
-        | ForInStep.done b  => mPure b
-        | ForInStep.yield b =>
-          have : Exists (fun bs => bs ++ as' = as) :=
-            have ⟨bs, h⟩ := h
-            ⟨bs ++ [a], by rw [← h, append_cons (bs := as')]⟩
-          loop as' b this
-  loop as init ⟨[], rfl⟩
-
-@[simps]
-instance [MeasurableSpaceMonad m] : MeasurableSpaceForIn' m (List α) α inferInstance where
-  mForIn' := List.measurableSpaceForIn'
-
-end List

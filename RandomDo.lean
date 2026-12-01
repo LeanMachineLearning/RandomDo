@@ -9,10 +9,13 @@ public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
 public import RandomDo.Measurable
 public import RandomDo.MeasurableSpaceMonad.Defs
 public import RandomDo.MeasurableSpaceMonad.ForIn
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure
+public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
+public import RandomDo.MeasurableSpaceMonad.Instances.RandomM
 public import RandomDo.MeasurableSpaceMonad.Lift
 public import RandomDo.MeasurableSpaceMonad.List
-public import RandomDo.Monad.ForInInstances
-public import RandomDo.Monad.Instances
 public import RandomDo.NumLean.Binomial
 public import RandomDo.NumLean.Distributions
 public import RandomDo.NumLean.PCG64
