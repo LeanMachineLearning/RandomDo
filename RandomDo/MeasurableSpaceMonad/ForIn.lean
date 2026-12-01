@@ -1,17 +1,19 @@
 /-
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Ledvinka
+Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
 public import RandomDo.MeasurableSpaceMonad.Defs
+public import Init.Internal.Order.While
 
 /-!
 # Iteration in measurable space monads
 
 This file defines the typeclasses `MeasurableSpaceForIn` and `MeasurableSpaceForIn'`, the
 `MeasurableSpaceMonad` analogues of Lean core's `ForIn` and `ForIn'`, respectively.
+
 Instances of `MeasurableSpaceForIn` specify how to iterate over a collection of
 elements, running a monadic loop body at each step while carrying a local state and allowing
 early termination. These instances enable the use of `for x in xs rdo ...` in `rdo` notation.
@@ -20,9 +22,55 @@ current element belongs to the collection. It enables the use of `for h : x in x
 `rdo` notation (as well as `for x in xs rdo ...` since a `MeasurableSpaceForIn'` instance also
 provides a `MeasurableSpaceForIn` instance).
 
+For unbounded loops, a `MeasurableSpaceLoop m` instance enables the use of
+`while p rdo` and `repeat rdo` in `rdo` notation. The class `LawfulMeasurableSpaceLoop` states
+that the solution provided in the instance is a valid solution to the loop equation.
+
+## Implementation details
+
+The approach to unbounded loops diverges more substantially from core than most other aspects
+of `MeasurableSpaceMonad`s and `rdo` notation. The core approach is to define a generic
+`ForIn m Lean.Loop Unit` instance for every monad and its "lawfulness" is given by an instance
+of the class `Lean.Order.MonadTail` which is sufficient to guarantee that the loop instance is
+a valid solution to the loop equation. This is problematic for `MeasurableSpaceMonad`s for two
+reasons. Firstly, the analogue of condition `Lean.Order.MonadTail` does not hold for `Measure`
+even though solutions to loop equations exist for `Measure`. Secondly, when solutions to the
+loop equation are not unique it is important for our applications that specific solutions are
+chosen. To make it concrete consider the program:
+
+```
+noncomputable def sample : Measure ℕ := rdo
+  repeat rdo
+    let heads ← HasBernoulli.bernoulli (1 / 2 : ℝ)
+    if heads then return 0
+```
+
+Here the loop equation is `μ = (1/2)δ₀ + (1/2)μ` which gives both `μ = δ₀` and `μ = ∞ • δ₀`
+as solutions, but clearly we want the solution to be `μ = δ₀` (since this program should
+terminate and return `0` with probability 1).
+
+Therefore our approach is that each `MeasurableSpaceMonad` supplies its own instance of
+`MeasurableSpaceLoop m` (but ones that arise from `Monad.toMeasurableSpaceMonad`
+can inherit the core one), and an instance of the class `LawfulMeasurableSpaceLoop` is
+used to assert that the instance satisfies the loop equation.
 -/
 
 @[expose] public section
+
+namespace ForInStep
+
+/-- Case analysis for loop steps that applies the appropriate function `done` or `yield`
+after checking which constructor is present. -/
+protected def elim {α β : Type*} (done yield : α → β) : ForInStep α → β :=
+  fun t => ForInStep.casesOn t done yield
+
+@[simp, grind =] theorem elim_done {α β : Type*} (done yield : α → β) (a : α) :
+    ForInStep.elim done yield (.done a) = done a := rfl
+
+@[simp, grind =] theorem elim_yield {α β : Type*} (done yield : α → β) (a : α) :
+    ForInStep.elim done yield (.yield a) = yield a := rfl
+
+end ForInStep
 
 namespace MeasureTheory
 
@@ -31,6 +79,31 @@ universe uρ uα u v
 instance instMeasurableSpaceForInStep {β : Type u} [mβ : MeasurableSpace β] :
     MeasurableSpace (ForInStep β) :=
   mβ.map ForInStep.yield ⊓ mβ.map ForInStep.done
+
+@[fun_prop]
+theorem measurable_forInStep_yield {β : Type*} [MeasurableSpace β] :
+    Measurable (@ForInStep.yield β) := fun _ hs => hs.1
+
+@[fun_prop]
+theorem measurable_forInStep_done {β : Type*} [MeasurableSpace β] :
+    Measurable (@ForInStep.done β) := fun _ hs => hs.2
+
+@[fun_prop]
+theorem measurable_fun_forInStep {β γ : Type*} [MeasurableSpace β] [MeasurableSpace γ]
+    {f : ForInStep β → γ} (hd : Measurable (fun b => f (.done b)))
+    (hy : Measurable (fun b => f (.yield b))) : Measurable f :=
+  fun _ hs => ⟨hy hs, hd hs⟩
+
+@[fun_prop]
+theorem _root_.Measurable.forInStepElim {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
+    {done yield : α → β} (hd : Measurable done) (hy : Measurable yield) :
+    Measurable (ForInStep.elim done yield) :=
+  measurable_fun_forInStep hd hy
+
+/-- Extracting the value from either loop step is measurable. -/
+@[fun_prop] theorem measurable_forInStep_value {β : Type*} [MeasurableSpace β] :
+    Measurable (@ForInStep.value β) :=
+  measurable_fun_forInStep measurable_id measurable_id
 
 /--
 Monadic iteration in `rdo` blocks, using the `for x in xs rdo ...` notation.
@@ -46,9 +119,9 @@ class MeasurableSpaceForIn (m : (α : Type u) → [MeasurableSpace α] → Type 
   Monadically iterates over the contents of a collection `xs`, with a local state `b` and the
   possibility of early termination. This is the measurable space analogue of `ForIn.forIn`.
   -/
-  forIn {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β) (f : α → β → m (ForInStep β)) : m β
+  mForIn {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β) (f : α → β → m (ForInStep β)) : m β
 
-export MeasurableSpaceForIn (forIn)
+export MeasurableSpaceForIn (mForIn)
 
 /--
 Monadic iteration in `rdo` blocks with a membership proof, using the `for h : x in xs rdo ...`
@@ -68,10 +141,10 @@ class MeasurableSpaceForIn' (m : (α : Type u) → [MeasurableSpace α] → Type
   proof that the current element is in the collection. This is the measurable space analogue of
   `ForIn'.forIn'`.
   -/
-  forIn' {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β)
+  mForIn' {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β)
     (f : (a : α) → a ∈ xs → β → m (ForInStep β)) : m β
 
-export MeasurableSpaceForIn' (forIn')
+export MeasurableSpaceForIn' (mForIn')
 
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} {ρ : Type uρ} {α : Type uα}
 
@@ -82,21 +155,56 @@ membership proof. We set the priority to 500 so it is below the default.
 @[default_instance]
 instance (priority := 500) instMeasurableSpaceForInOfForIn' {d : Membership α ρ}
     [MeasurableSpaceForIn' m ρ α d] : MeasurableSpaceForIn m ρ α where
-  forIn xs b f := forIn' xs b fun a _ => f a
+  mForIn xs b f := mForIn' xs b fun a _ => f a
 
-@[simp] theorem forIn'_eq_forIn [d : Membership α ρ] [MeasurableSpaceForIn' m ρ α d]
+@[simp] theorem mForIn'_eq_mForIn [d : Membership α ρ] [MeasurableSpaceForIn' m ρ α d]
     {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β)
     (f : (a : α) → a ∈ xs → β → m (ForInStep β)) (g : (a : α) → β → m (ForInStep β))
     (h : ∀ a h b, f a h b = g a b) :
-    forIn' xs b f = forIn xs b g := by
-  simp only [forIn]
+    mForIn' xs b f = mForIn xs b g := by
+  simp only [mForIn]
   congr
   funext a ha b
   exact h a ha b
 
-@[wf_preprocess] theorem forIn_eq_forIn' [d : Membership α ρ] [MeasurableSpaceForIn' m ρ α d]
+@[wf_preprocess] theorem mForIn_eq_mForIn' [d : Membership α ρ] [MeasurableSpaceForIn' m ρ α d]
     {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β) (f : α → β → m (ForInStep β)) :
-    forIn xs b f = forIn' xs b (fun x h => binderNameHint x f <| binderNameHint h () <| f x) := by
+    mForIn xs b f = mForIn' xs b (fun x h => binderNameHint x f <| binderNameHint h () <| f x) := by
   rfl
+
+section Loop
+
+/-- Unbounded iteration in `rdo` notation, enabling `while` and `repeat` loops. -/
+abbrev MeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → Type v) :=
+  MeasurableSpaceForIn m Lean.Loop Unit
+
+/--
+Asserts that the `MeasurableSpaceLoop m` instance satisfies the loop equation for measurable
+loop bodies.
+-/
+class LawfulMeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → Type v)
+    [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
+    [MeasurableSpaceLoop m] : Prop where
+  /--
+  The loop satisfies its recursive equation whenever `f` is measurable. The result of
+  `f b` is bound to `mPure` for a `.done` step and to the loop with the updated state for a
+  `.yield` step.
+  -/
+  mForIn_eq {β : Type u} [MeasurableSpace β] (l : Lean.Loop) (b : β)
+    (f : β → m (ForInStep β)) (hf : Measurable f) :
+    mForIn l b (fun _ => f) = f b >>=ₘ fun
+      | .done b' => mPure b'
+      | .yield b' => mForIn l b' (fun _ => f)
+
+instance {m : Type u → Type v} [Monad m] :
+    MeasurableSpaceLoop (Monad.toMeasurableSpaceMonad m) where
+  mForIn := Lean.Loop.forIn
+
+instance {m : Type u → Type v} [Monad m] [LawfulMonad m] [Lean.Order.MonadTail m]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)] :
+    LawfulMeasurableSpaceLoop (Monad.toMeasurableSpaceMonad m) where
+  mForIn_eq _ _ _ _ := Lean.Loop.forIn_eq_of_monadTail
+
+end Loop
 
 end MeasureTheory

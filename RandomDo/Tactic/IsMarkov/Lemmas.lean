@@ -172,7 +172,7 @@ private lemma list_loop {as : List ι}
 
 lemma forInList {as : List ι} {b : γ → σ} {f : γ → ι → σ → Measure (ForInStep σ)}
     (hb : Measurable b) (hf : ∀ a ∈ as, IsMarkov fun p : γ × σ ↦ f p.1 a p.2) :
-    IsMarkov fun c ↦ MeasurableSpaceForIn.forIn (m := Measure) as (b c) (f c) :=
+    IsMarkov fun c ↦ MeasurableSpaceForIn.mForIn (m := Measure) as (b c) (f c) :=
   (list_loop (f := fun c a _ s ↦ f c a s) hf as ⟨[], rfl⟩).comp
     (g := fun c ↦ (c, b c)) (measurable_id.prodMk hb)
 
@@ -201,13 +201,13 @@ private lemma array_loop {as : Array ι}
 
 lemma forInArray {as : Array ι} {b : γ → σ} {f : γ → ι → σ → Measure (ForInStep σ)}
     (hb : Measurable b) (hf : ∀ a ∈ as, IsMarkov fun p : γ × σ ↦ f p.1 a p.2) :
-    IsMarkov fun c ↦ MeasurableSpaceForIn.forIn (m := Measure) as (b c) (f c) :=
+    IsMarkov fun c ↦ MeasurableSpaceForIn.mForIn (m := Measure) as (b c) (f c) :=
   (array_loop (f := fun c a _ s ↦ f c a s) hf as.size (Nat.le_refl _)).comp
     (g := fun c ↦ (c, b c)) (measurable_id.prodMk hb)
 
 lemma forInVector {n : ℕ} {as : Vector ι n} {b : γ → σ} {f : γ → ι → σ → Measure (ForInStep σ)}
     (hb : Measurable b) (hf : ∀ a ∈ as, IsMarkov fun p : γ × σ ↦ f p.1 a p.2) :
-    IsMarkov fun c ↦ MeasurableSpaceForIn.forIn (m := Measure) as (b c) (f c) :=
+    IsMarkov fun c ↦ MeasurableSpaceForIn.mForIn (m := Measure) as (b c) (f c) :=
   forInArray hb fun a h ↦ hf a (by simpa using h)
 
 section Unroll
@@ -241,20 +241,20 @@ private lemma loop_eq_listLoop (g : ι → σ → Measure (ForInStep σ)) :
     | yield b' => exact ih b' as f hf _
 
 private lemma forIn_eq_listLoop (l : List ι) (b : σ) (g : ι → σ → Measure (ForInStep σ)) :
-    MeasurableSpaceForIn.forIn (m := Measure) l b g = listLoop g l b :=
+    MeasurableSpaceForIn.mForIn (m := Measure) l b g = listLoop g l b :=
   loop_eq_listLoop g l b l _ (fun _ _ _ ↦ rfl) ⟨[], rfl⟩
 
 /-- A `for` loop over the empty list returns its initial state. -/
 lemma forIn_nil (b : σ) (g : ι → σ → Measure (ForInStep σ)) :
-    MeasurableSpaceForIn.forIn (m := Measure) ([] : List ι) b g = mPure b :=
+    MeasurableSpaceForIn.mForIn (m := Measure) ([] : List ι) b g = mPure b :=
   forIn_eq_listLoop _ _ _
 
 /-- A `for` loop over `a :: l` runs its body on `a`, then stops or carries on with the loop over
 `l`. -/
 lemma forIn_cons (a : ι) (l : List ι) (b : σ) (g : ι → σ → Measure (ForInStep σ)) :
-    MeasurableSpaceForIn.forIn (m := Measure) (a :: l) b g
+    MeasurableSpaceForIn.mForIn (m := Measure) (a :: l) b g
       = g a b >>=ₘ fun step ↦ ForInStep.casesOn (motive := fun _ ↦ Measure σ) step mPure
-          fun b' ↦ MeasurableSpaceForIn.forIn (m := Measure) l b' g := by
+          fun b' ↦ MeasurableSpaceForIn.mForIn (m := Measure) l b' g := by
   rw [forIn_eq_listLoop]
   refine MeasurableSpaceBind.bind_congr fun step ↦ ?_
   cases step with
@@ -293,8 +293,8 @@ private lemma arrayLoop_eq_listLoop (g : ι → σ → Measure (ForInStep σ)) (
 
 /-- A `for` loop over an array is the loop over its underlying list. -/
 private lemma forIn_array (as : Array ι) (b : σ) (g : ι → σ → Measure (ForInStep σ)) :
-    MeasurableSpaceForIn.forIn (m := Measure) as b g
-      = MeasurableSpaceForIn.forIn (m := Measure) as.toList b g := by
+    MeasurableSpaceForIn.mForIn (m := Measure) as b g
+      = MeasurableSpaceForIn.mForIn (m := Measure) as.toList b g := by
   rw [forIn_eq_listLoop]
   change Array.measurableSpaceForIn'.loop as _ as.size _ b = _
   rw [arrayLoop_eq_listLoop g as _ (fun _ _ _ ↦ rfl)]
@@ -323,10 +323,10 @@ lemma forInList_comp {as : γ → List ι} {b : γ → σ}
     {f : γ → ι → σ → Measure (ForInStep σ)}
     (has : Measurable as) (hb : Measurable b)
     (hf : IsMarkov fun p : (γ × ι) × σ ↦ f p.1.1 p.1.2 p.2) :
-    IsMarkov fun c ↦ MeasurableSpaceForIn.forIn (m := Measure) (as c) (b c) (f c) := by
+    IsMarkov fun c ↦ MeasurableSpaceForIn.mForIn (m := Measure) (as c) (b c) (f c) := by
   refine IsMarkov.comp ?_
     (κ := fun q : (γ × σ) × List ι ↦
-      MeasurableSpaceForIn.forIn (m := Measure) q.2 q.1.2 (f q.1.1))
+      MeasurableSpaceForIn.mForIn (m := Measure) q.2 q.1.2 (f q.1.1))
     (g := fun c ↦ ((c, b c), as c)) (by fun_prop)
   refine of_prodList fun n ↦ ?_
   induction n with
@@ -340,7 +340,7 @@ lemma forInList_comp {as : γ → List ι} {b : γ → σ}
     exact forInStepCasesOn
       (done := fun (_ : (γ × σ) × (Fin (n + 1) → ι)) (b' : σ) ↦ (mPure b' : Measure σ))
       (yield := fun (q : (γ × σ) × (Fin (n + 1) → ι)) (b' : σ) ↦
-        MeasurableSpaceForIn.forIn (m := Measure) (List.ofFn fun i ↦ q.2 i.succ) b' (f q.1.1))
+        MeasurableSpaceForIn.mForIn (m := Measure) (List.ofFn fun i ↦ q.2 i.succ) b' (f q.1.1))
       (mPure_comp measurable_snd)
       (ih.comp (g := fun r : ((γ × σ) × (Fin (n + 1) → ι)) × σ ↦
         ((r.1.1.1, r.2), fun i ↦ r.1.2 i.succ)) (by fun_prop))
@@ -352,7 +352,7 @@ lemma forInArray_comp [MeasurableSpace ι] {as : γ → Array ι} {b : γ → σ
     {f : γ → ι → σ → Measure (ForInStep σ)}
     (has : Measurable as) (hb : Measurable b)
     (hf : IsMarkov fun p : (γ × ι) × σ ↦ f p.1.1 p.1.2 p.2) :
-    IsMarkov fun c ↦ MeasurableSpaceForIn.forIn (m := Measure) (as c) (b c) (f c) := by
+    IsMarkov fun c ↦ MeasurableSpaceForIn.mForIn (m := Measure) (as c) (b c) (f c) := by
   simp_rw [forIn_array]
   exact forInList_comp (measurable_toList.comp has) hb hf
 
@@ -361,7 +361,7 @@ lemma forInVector_comp [MeasurableSpace ι] {n : ℕ} {as : γ → Vector ι n} 
     {f : γ → ι → σ → Measure (ForInStep σ)}
     (has : Measurable as) (hb : Measurable b)
     (hf : IsMarkov fun p : (γ × ι) × σ ↦ f p.1.1 p.1.2 p.2) :
-    IsMarkov fun c ↦ MeasurableSpaceForIn.forIn (m := Measure) (as c) (b c) (f c) :=
+    IsMarkov fun c ↦ MeasurableSpaceForIn.mForIn (m := Measure) (as c) (b c) (f c) :=
   forInArray_comp (by fun_prop) hb hf
 
 private lemma measurable_breakRunK {o : α → Option γ} (ho : Measurable o)

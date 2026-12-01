@@ -99,7 +99,7 @@ def shapeOf (κ : Expr) : MetaM Shape := do
       let args := body.getAppArgs
       return .dite (← mkLambdaFVars #[c] args[1]!) (← mkLambdaFVars #[c] args[3]!)
         (← mkLambdaFVars #[c] args[4]!)
-    else if head.isConstOf ``MeasurableSpaceForIn.forIn then
+    else if head.isConstOf ``MeasurableSpaceForIn.mForIn then
       match body.getAppArgs[1]!.getAppFn with
       | .const ``List _ => return .forIn ``IsMarkov.forInList ``IsMarkov.forInList_comp
       | .const ``Array _ => return .forIn ``IsMarkov.forInArray ``IsMarkov.forInArray_comp

@@ -67,7 +67,7 @@ partial def translate (σ : FVarSubst) (e : Expr) : MetaM Expr :=
     | MeasurableSpaceBind.mBind _ _ _ _ _ _ p k =>
       mkAppOptM ``Bind.bind #[← computableMonad, none, none, none,
         ← translate σ p, ← translate σ k]
-    | MeasurableSpaceForIn.forIn _ _ _ _ _ _ xs init body =>
+    | MeasurableSpaceForIn.mForIn _ _ _ _ _ _ xs init body =>
       mkAppOptM ``ForIn.forIn #[← computableMonad, none, none, none, none,
         ← translate σ xs, ← translate σ init, ← translate σ body]
     | MeasureTheory.Measure α _ => return mkApp (← computableMonad) (← translate σ α)

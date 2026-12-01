@@ -8,7 +8,7 @@ set_option linter.style.header false
 # `rdo`: `for` loops over a single collection
 
 `rdo` has its own `for … rdo …` parser, expander and elaborator, mirroring core's but emitting
-`MeasurableSpaceForIn.forIn`. Instances exist for `List`, `Array` and `Vector`.
+`MeasurableSpaceForIn.mForIn`. Instances exist for `List`, `Array` and `Vector`.
 
 There is no test for a loop nested inside another: `rdoFor` has no registered `ControlInfo`
 inference handler, so the outer loop cannot work out what the inner one does to the control flow,
