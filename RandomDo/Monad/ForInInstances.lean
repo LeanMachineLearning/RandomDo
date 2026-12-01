@@ -54,7 +54,7 @@ variable {α : Type u} [mα : MeasurableSpace α] {m : (α : Type u) → [Measur
 
 section Array
 
-/-- Compiler implementation for `forIn` -/
+/-- Compiler implementation for `mForIn` -/
 @[inline] unsafe def Array.measurableSpaceForIn'Unsafe [MeasurableSpaceMonad m]
   {β : Type u} [mβ : MeasurableSpace β]
   (as : Array α) (b : β) (f : (a : α) → a ∈ as → β → m (ForInStep β)) : m β :=
@@ -69,7 +69,7 @@ section Array
       mPure b
   loop 0 b
 
-/-- Reference implementation for `forIn'` -/
+/-- Reference implementation for `mForIn'` -/
 @[implemented_by Array.measurableSpaceForIn'Unsafe]
 protected def Array.measurableSpaceForIn' [MeasurableSpaceMonad m]
   {β : Type u} [mβ : MeasurableSpace β]
@@ -87,11 +87,11 @@ protected def Array.measurableSpaceForIn' [MeasurableSpaceMonad m]
   loop as.size (Nat.le_refl _) b
 
 instance [MeasurableSpaceMonad m] : MeasurableSpaceForIn' m (Array α) α inferInstance where
-  forIn' := Array.measurableSpaceForIn'
+  mForIn' := Array.measurableSpaceForIn'
 
 instance {n : ℕ} [MeasurableSpaceMonad m] :
     MeasurableSpaceForIn' m (Vector α n) α inferInstance where
-  forIn' xs b f := Array.measurableSpaceForIn' xs.toArray b (fun a h b => f a (by simpa using h) b)
+  mForIn' xs b f := Array.measurableSpaceForIn' xs.toArray b (fun a h b => f a (by simpa using h) b)
 
 end Array
 
@@ -99,7 +99,7 @@ section List
 
 variable {α β : Type*} [MeasurableSpace α] [MeasurableSpace β] [Ring α]
 
-/-- implementation for `forIn'` -/
+/-- implementation for `mForIn'` -/
 @[inline]
 protected def List.measurableSpaceForIn' [MeasurableSpaceMonad m]
     {β : Type u} [mβ : MeasurableSpace β] (as : @& List α) (init : β)
@@ -124,6 +124,6 @@ protected def List.measurableSpaceForIn' [MeasurableSpaceMonad m]
 
 @[simps]
 instance [MeasurableSpaceMonad m] : MeasurableSpaceForIn' m (List α) α inferInstance where
-  forIn' := List.measurableSpaceForIn'
+  mForIn' := List.measurableSpaceForIn'
 
 end List

@@ -148,14 +148,14 @@ def rdoForDecl := leading_parser
     | none =>
       let instForIn ← Term.mkInstMVar <|
           mkApp3 (mkConst ``MeasurableSpaceForIn [uρ, uα, mi.u, mi.v]) mi.m ρ α
-      let app := Lean.mkConst ``MeasurableSpaceForIn.forIn [uρ, uα, mi.u, mi.v]
+      let app := Lean.mkConst ``MeasurableSpaceForIn.mForIn [uρ, uα, mi.u, mi.v]
       let app := mkApp8 app mi.m ρ α instForIn σ mσ xs preS
       pure (app, none)
     | some _ =>
       let d ← mkFreshExprMVar (mkApp2 (mkConst ``Membership [uα, uρ]) α ρ) (userName := `d)
       let instForIn ← Term.mkInstMVar <|
           mkApp4 (mkConst ``MeasurableSpaceForIn' [uρ, uα, mi.u, mi.v]) mi.m ρ α d
-      let app := Lean.mkConst ``MeasurableSpaceForIn'.forIn' [uρ, uα, mi.u, mi.v]
+      let app := Lean.mkConst ``MeasurableSpaceForIn'.mForIn' [uρ, uα, mi.u, mi.v]
       let app := mkApp9 app mi.m ρ α d instForIn σ mσ xs preS
       pure (app, some d)
   let s ← mkFreshUserName `__s
