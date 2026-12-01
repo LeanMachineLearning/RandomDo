@@ -12,10 +12,10 @@ import RandomDo.RDo.Core
 /-!
 # The measurable space monad `Measure`
 
-This file equips `Measure` with lawful measurable space monad and loop instances. The monad
-operations are `Measure.dirac` and `Measure.bind`. Loops sum the output measures from all finite
-exit times. For a measurable loop body returning a probability measure at every state, the result's
-total mass is the probability that the loop terminates.
+This file defines the `MeasurableSpaceMonad` instance for `Measure` based on the giry monad
+on the category of measure spaces. It also provides its `LawfulMeasurableSpaceMonad` instance.
+Most of the file is dedicated to defining its `MeasurableSpaceLoop` instance and surrounding API,
+which gives a `Measure` interpretation for unbounded loops (`while` or `repeat` in `rdo` notation).
 
 ## Main definitions
 
@@ -26,19 +26,16 @@ total mass is the probability that the loop terminates.
 * `Measure.loopContinue`: the measure of loop states still continuing after a finite number of
 steps.
 
-## Main theorems
+## Implementation details
 
-* `Measure.loop_eq`: the unfolding equation for a loop with a measurable body.
-* `Measure.loop_eq_iSup_loopUpTo`: a loop is the supremum of its finite-exit approximations.
-* `Measure.loop_le_of_prefixed`: a measurable upper bound preserved by one loop step bounds the
-  whole loop.
-* `Measure.loop_apply_univ_le_one`: a measurable body returning measures of mass at most one gives
-  a loop whose total mass is at most one.
-* `Measure.isProbabilityMeasure_loop_iff_tendsto_loopUpTo`: the loop is a probability measure
-  exactly when the finite-exit masses tend to one.
-* `Measure.isProbabilityMeasure_loop_iff_tendsto_loopContinue`: for a measurable body returning
-  probability measures, the loop is a probability measure exactly when the mass still continuing
-  tends to zero.
+`Measure.loopExit f n b` records exits after exactly `n + 1` steps, and `Measure.loop f b`
+is the countable sum of these measures. Nonterminating runs contribute no mass. For a
+measurable body, this gives the least measurable solution of the loop equation in the
+pointwise order on measures. The equation is proved in `Measure.loop_eq`, supplying the
+`LawfulMeasurableSpaceLoop Measure` instance.
+
+See the implementation details in `RandomDo.MeasurableSpaceMonad.ForIn` for the general
+departure from core's loop construction.
 
 ## References
 
