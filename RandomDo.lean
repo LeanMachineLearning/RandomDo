@@ -5,6 +5,7 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module  -- shake: keep-all --deprecated_module: ignore
 
+public import RandomDo.ForMathlib.MeasureTheory.Measure.GiryMonad
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Array
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Constructions
@@ -18,7 +19,7 @@ public import RandomDo.Measurable
 public import RandomDo.MeasurableSpaceMonad.Array
 public import RandomDo.MeasurableSpaceMonad.Defs
 public import RandomDo.MeasurableSpaceMonad.ForIn
-public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array.Basic
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Basic
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Core
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.CoreLoop
@@ -26,10 +27,9 @@ public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Instances
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Loop
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Measurability
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
-public import RandomDo.MeasurableSpaceMonad.ForInInstances.Ranges
-public import RandomDo.MeasurableSpaceMonad.Instances.Id
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Ranges
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure
-public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.MeasurableSpaceMonad.Lift
 public import RandomDo.MeasurableSpaceMonad.List
 public import RandomDo.NumLean.Binomial
@@ -53,11 +53,6 @@ public import RandomDo.Tactic.IsMarkov.Deriving
 public import RandomDo.Tactic.IsMarkov.Elab
 public import RandomDo.Tactic.IsMarkov.ForInStep
 public import RandomDo.Tactic.IsMarkov.Lemmas
-public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Loop
 public import RandomDo.WP.ForIn
 public import RandomDo.WP.MeasurableSpaceMonad
 public import RandomDo.WP.Measure
-public import RandomDo.WP.Measure.Loop
-public import RandomDo.WP.Id
-public import RandomDo.WP.PseudoRandom
-public import RandomDo.WP.WithSampling

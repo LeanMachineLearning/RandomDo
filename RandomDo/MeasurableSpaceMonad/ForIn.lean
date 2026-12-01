@@ -22,7 +22,7 @@ current element belongs to the collection. It enables the use of `for h : x in x
 `rdo` notation (as well as `for x in xs rdo ...` since a `MeasurableSpaceForIn'` instance also
 provides a `MeasurableSpaceForIn` instance).
 
-For unbounded loops, a `MeasurableSpaceForIn m Lean.Loop Unit` instance enables the use of
+For unbounded loops, a `MeasurableSpaceLoop m` instance enables the use of
 `while p rdo` and `repeat rdo` in `rdo` notation. The class `LawfulMeasurableSpaceLoop` states
 that the solution provided in the instance is a valid solution to the loop equation.
 
@@ -50,12 +50,27 @@ as solutions, but clearly we want the solution to be `μ = δ₀` (since this pr
 terminate and return `0` with probability 1).
 
 Therefore our approach is that each `MeasurableSpaceMonad` supplies its own instance of
-`MeasurableSpaceForIn m Lean.Loop Unit` (but ones that arise from `Monad.toMeasurableSpaceMonad`
+`MeasurableSpaceLoop m` (but ones that arise from `Monad.toMeasurableSpaceMonad`
 can inherit the core one), and an instance of the class `LawfulMeasurableSpaceLoop` is
 used to assert that the instance satisfies the loop equation.
 -/
 
 @[expose] public section
+
+namespace ForInStep
+
+/-- Case analysis for loop steps that applies the appropriate function `done` or `yield`
+after checking which constructor is present. -/
+protected def elim {α β : Type*} (done yield : α → β) : ForInStep α → β :=
+  fun t => ForInStep.casesOn t done yield
+
+@[simp, grind =] theorem elim_done {α β : Type*} (done yield : α → β) (a : α) :
+    ForInStep.elim done yield (.done a) = done a := rfl
+
+@[simp, grind =] theorem elim_yield {α β : Type*} (done yield : α → β) (a : α) :
+    ForInStep.elim done yield (.yield a) = yield a := rfl
+
+end ForInStep
 
 namespace MeasureTheory
 
@@ -78,6 +93,12 @@ theorem measurable_fun_forInStep {β γ : Type*} [MeasurableSpace β] [Measurabl
     {f : ForInStep β → γ} (hd : Measurable (fun b => f (.done b)))
     (hy : Measurable (fun b => f (.yield b))) : Measurable f :=
   fun _ hs => ⟨hy hs, hd hs⟩
+
+@[fun_prop]
+theorem _root_.Measurable.forInStepElim {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
+    {done yield : α → β} (hd : Measurable done) (hy : Measurable yield) :
+    Measurable (ForInStep.elim done yield) :=
+  measurable_fun_forInStep hd hy
 
 /-- Extracting the value from either loop step is measurable. -/
 @[fun_prop] theorem measurable_forInStep_value {β : Type*} [MeasurableSpace β] :
@@ -153,13 +174,17 @@ instance (priority := 500) instMeasurableSpaceForInOfForIn' {d : Membership α �
 
 section Loop
 
+/-- Unbounded iteration in `rdo` notation, enabling `while` and `repeat` loops. -/
+abbrev MeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → Type v) :=
+  MeasurableSpaceForIn m Lean.Loop Unit
+
 /--
-Asserts that the `MeasurableSpaceForIn m Lean.Loop Unit` instance satisfies the loop equation for
-measurable loop bodies.
+Asserts that the `MeasurableSpaceLoop m` instance satisfies the loop equation for measurable
+loop bodies.
 -/
 class LawfulMeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → Type v)
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    [MeasurableSpaceForIn m Lean.Loop Unit] : Prop where
+    [MeasurableSpaceLoop m] : Prop where
   /--
   The loop satisfies its recursive equation whenever `f` is measurable. The result of
   `f b` is bound to `mPure` for a `.done` step and to the loop with the updated state for a
@@ -172,7 +197,7 @@ class LawfulMeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → 
       | .yield b' => mForIn l b' (fun _ => f)
 
 instance {m : Type u → Type v} [Monad m] :
-    MeasurableSpaceForIn (Monad.toMeasurableSpaceMonad m) Lean.Loop Unit where
+    MeasurableSpaceLoop (Monad.toMeasurableSpaceMonad m) where
   mForIn := Lean.Loop.forIn
 
 instance {m : Type u → Type v} [Monad m] [LawfulMonad m] [Lean.Order.MonadTail m]

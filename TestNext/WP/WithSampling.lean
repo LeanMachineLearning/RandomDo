@@ -13,7 +13,7 @@ public import RandomDo.WP.MeasurableSpaceMonad
 
 A sampling tag changes the choice of primitive instances, while retaining the underlying
 monad's weakest-precondition interpretation. In particular, PCG64 and StdGen use the same
-stateful interpretation when `RandomDo.WP.PseudoRandom` is imported.
+stateful interpretation when `TestNext.WP.PseudoRand` is imported.
 -/
 
 @[expose] public section

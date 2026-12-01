@@ -7,15 +7,14 @@ module
 
 public import RandomDo.MeasurableSpaceMonad.List
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Array
-public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array.Basic
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 public import RandomDo.RDo.Loop
 
 /-!
 # Measurable space monadic array operations
 
 This file defines monadic array operations for measurable space monads, including mapping,
-filtering, folding, and searching, together with their laws, measurability lemmas, and
-array-to-list correspondence lemmas.
+filtering, folding, and searching, together with their laws and measurability lemmas.
 
 ## Main definitions
 
@@ -29,11 +28,9 @@ array-to-list correspondence lemmas.
 
 open MeasureTheory
 
-namespace Array
-
 universe u v w x
 
-/-! ## Executable operations -/
+namespace Array
 
 /-- Compiler implementation of `Array.mFoldlM`. Analogue of core's `Array.foldlMUnsafe`. -/
 @[inline]
@@ -81,7 +78,6 @@ def mFoldlM {α : Type u} {β : Type v} {m : (α : Type v) → [MeasurableSpace 
     fold stop h
   else
     fold as.size (Nat.le_refl _)
-
 
 /-- Compiler implementation of `Array.mFoldrM`. Analogue of core's `Array.foldrMUnsafe`. -/
 @[inline]
@@ -366,7 +362,8 @@ protected def mForM {α : Type u} {m : (α : Type v) → [MeasurableSpace α] �
   as.mFoldlM (fun _ => f) ⟨⟩ start stop
 
 /-- Applies a measurable space monadic function that returns an array to each element of an array,
-from left to right. The resulting arrays are appended. Analogue of core's `Array.flatMapM`. -/
+from left to right. The resulting arrays are appended.
+Analogue of core's `Array.flatMapM`. -/
 @[inline]
 def mFlatMapM {α : Type u} {β : Type v} [MeasurableSpace β]
     {m : (γ : Type v) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
@@ -374,8 +371,8 @@ def mFlatMapM {α : Type u} {β : Type v} [MeasurableSpace β]
   as.mFoldlM (init := empty) fun bs a => rdo return bs ++ (← f a)
 
 /-- Applies the measurable space monadic predicate `p` to every element in the array, in order from
-left to right, and returns the array of elements for which `p` returns `true`. Analogue of core's
-`Array.filterM`.
+left to right, and returns the array of elements for which `p` returns `true`.
+Analogue of core's `Array.filterM`.
 
 Only elements from `start` (inclusive) to `stop` (exclusive) are considered. Elements outside that
 range are discarded. By default, the entire array is checked. -/
@@ -388,8 +385,8 @@ def mFilterM {α : Type} [MeasurableSpace α] {m : (γ : Type) → [MeasurableSp
 
 /-- Applies the measurable space monadic predicate `p` to every element in the array in reverse
 order, from right to left, and returns those elements for which `p` returns `true`. The elements of
-the returned array are in the same order as in the input array. Analogue of core's
-`Array.filterRevM`.
+the returned array are in the same order as in the input array.
+Analogue of core's `Array.filterRevM`.
 
 Only elements from `start` (exclusive) to `stop` (inclusive) are considered. Elements outside that
 range are discarded. Because the array is examined in reverse order, elements are only examined when
@@ -439,9 +436,7 @@ left-to-right, stopping at the end of the shorter array. `mZipWithM f as bs` is 
     (as : Array α) (bs : Array β) : m (Array γ) :=
   mZipWithMAux as bs f 0 #[]
 
-/-! ## Array-to-list correspondence for folds -/
-
-variable {α : Type u} {β : Type v} [MeasurableSpace β]
+variable {α : Type u} {α' : Type x} {β : Type v} [MeasurableSpace β]
   {m : (γ : Type v) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
 
 theorem mFoldlM_toList.aux {f : β → α → m β} {xs : Array α} {i j} (H : xs.size ≤ i + j) {b : β} :
@@ -471,8 +466,7 @@ theorem mFoldrM_eq_reverse_foldlM_toList.aux {f : α → β → m β} {xs : Arra
 
 theorem mFoldrM_eq_reverse_foldlM_toList {f : α → β → m β} {init : β} {xs : Array α} :
     xs.mFoldrM f init = xs.toList.reverse.mFoldlM (fun x y => f y x) init := by
-  rcases xs with ⟨_ | ⟨a, l⟩⟩ <;>
-    simp [mFoldrM, ← mFoldrM_eq_reverse_foldlM_toList.aux]
+  rcases xs with ⟨_ | ⟨a, l⟩⟩ <;> simp [mFoldrM, ← mFoldrM_eq_reverse_foldlM_toList.aux]
 
 @[simp, grind =] theorem mFoldrM_toList {f : α → β → m β} {init : β} {xs : Array α} :
     xs.toList.mFoldrM f init = xs.mFoldrM f init := by
@@ -585,9 +579,13 @@ theorem mFoldrM_eq_mFoldrM_toList {xs : Array α} {f : α → β → m β} {b : 
     xs.mFoldrM f b start stop = (xs.toList.extract stop start).mFoldrM f b := by
   rw [mFoldrM_start_stop, ← mFoldrM_toList, toList_extract]
 
-section Lawful
+section
 
-variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
+variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
+
+section Measurability
+
+variable [LawfulMeasurableSpaceMonad m]
 
 @[fun_prop] theorem measurable_mFoldlM (xs : Array α) {f : β → α → m β}
     (hf : ∀ a, Measurable (fun b => f b a)) (start stop : Nat) :
@@ -601,18 +599,60 @@ variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasur
   simp_rw [mFoldrM_eq_mFoldrM_toList]
   fun_prop
 
-end Lawful
+-- No core analogue: this transfers measurability of the list accumulator action to the array
+-- accumulator via reversal and conversion. The check is the core identity used in that transfer.
+#check Array.toList_push
 
-section Map
-
-variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
-
-private theorem measurable_push_of_measurable_cons [LawfulMeasurableSpaceMonad m] {f : α → m β}
+private theorem measurable_push_of_measurable_cons {f : α → m β}
     (hf : ∀ a, Measurable (fun bs : List β => (fun b => b :: bs) <$>ₘ f a)) (a : α) :
     Measurable (fun bs : Array β => (fun b => bs.push b) <$>ₘ f a) := by
   simpa (disch := fun_prop) [Function.comp_def, ← toList_push] using
     (measurable_mMap (f := m) (g := fun bs : List β => bs.reverse.toArray) (by fun_prop)).comp
       ((hf a).comp (measurable_list_reverse.comp measurable_toList))
+
+-- No core measurability theorem. The check names the corresponding worker. This proves
+-- measurability in its array accumulator, with the indices and their bound fixed.
+#check Array.mapFinIdxM.map
+
+@[fun_prop] private theorem measurable_mMapFinIdxM_map (xs : Array α)
+    (f : (i : Nat) → α → i < xs.size → m β)
+    (hf : ∀ i h a, Measurable (fun bs : Array β => (fun b => bs.push b) <$>ₘ f i a h))
+    (i j : Nat) (inv : i + j = xs.size) :
+    Measurable (mMapFinIdxM.map xs f i j inv) := by
+  induction i generalizing j with
+  | zero => simp only [mMapFinIdxM.map]; fun_prop
+  | succ i ih =>
+    simp only [mMapFinIdxM.map]
+    have hj : j < xs.size := by omega
+    have hrec := ih (j + 1) (by omega)
+    simpa (disch := fun_prop) [Function.comp_def] using
+      (measurable_mBind hrec).comp (hf j hj xs[j])
+
+-- No core measurability theorem. The check names the corresponding worker; this lemma proves
+-- measurability in its array accumulator with both input arrays and the index fixed.
+#check Array.zipWithMAux
+
+@[fun_prop] private theorem measurable_mZipWithMAux (as : Array α)
+    (bs : Array α')
+    (f : α → α' → m β)
+    (hf : ∀ a b, Measurable (fun acc : Array β => (fun c => acc.push c) <$>ₘ f a b))
+    (i : Nat) : Measurable (fun acc => mZipWithMAux as bs f i acc) := by
+  unfold mZipWithMAux
+  split
+  · split
+    · have ih := measurable_mZipWithMAux as bs f hf (i + 1)
+      simpa (disch := fun_prop) [Function.comp_def] using
+        (measurable_mBind ih).comp (hf as[i] bs[i])
+    · fun_prop
+  · fun_prop
+termination_by as.size - i
+decreasing_by omega
+
+end Measurability
+
+-- The statement and local `aux` follow core (its helper is private). The added `hf` gives
+-- measurability in the array accumulator, as needed to reassociate binds.
+#check Array.mapM_eq_foldlM
 
 theorem mMapM_eq_mFoldlM [LawfulMeasurableSpaceMonad m] {f : α → m β} {xs : Array α}
     (hf : ∀ a, Measurable (fun bs : Array β => (fun b => bs.push b) <$>ₘ f a)) :
@@ -631,11 +671,20 @@ where
   termination_by xs.size - i
   decreasing_by decreasing_trivial_pre_omega
 
+#check Array.mapM_empty
+
 omit [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] in
 @[simp] theorem mMapM_empty (f : α → m β) : mMapM f #[] = mPure #[] := by
   simp [mMapM, mMapM.map]
 
-theorem mMapM_eq_mMapM_toList [LawfulMeasurableSpaceMonad m] {f : α → m β} {xs : Array α}
+variable [LawfulMeasurableSpaceMonad m]
+
+-- Core proves this through reversed folds. Here the proof compares the accumulators using
+-- `bs.reverse.toArray`; `hf` supplies measurability in the list accumulator, and
+-- `measurable_push_of_measurable_cons` transfers it to the array accumulator.
+#check Array.mapM_eq_mapM_toList
+
+theorem mMapM_eq_mMapM_toList {f : α → m β} {xs : Array α}
     (hf : ∀ a, Measurable (fun bs : List β => (fun b => b :: bs) <$>ₘ f a)) :
     xs.mMapM f = List.toArray <$>ₘ xs.toList.mMapM f := by
   rw [mMapM_eq_mFoldlM (measurable_push_of_measurable_cons hf), ← mFoldlM_toList,
@@ -655,17 +704,25 @@ theorem mMapM_eq_mMapM_toList [LawfulMeasurableSpaceMonad m] {f : α → m β} {
     intro b
     simpa using ih (b :: bs)
 
-@[simp] theorem toList_mMapM [LawfulMeasurableSpaceMonad m] {f : α → m β} {xs : Array α}
+-- Adds the list accumulator measurability hypothesis from `mMapM_eq_mMapM_toList`.
+#check Array.toList_mapM
+
+@[simp] theorem toList_mMapM {f : α → m β} {xs : Array α}
     (hf : ∀ a, Measurable (fun bs : List β => (fun b => b :: bs) <$>ₘ f a)) :
     toList <$>ₘ xs.mMapM f = xs.toList.mMapM f := by
   simp (disch := fun_prop) [mMapM_eq_mMapM_toList hf]
 
-@[simp] theorem _root_.List.mMapM_toArray [LawfulMeasurableSpaceMonad m] {f : α → m β} {l : List α}
+-- Adds measurability in the list accumulator; no measurability of `f` in its input is assumed.
+#check List.mapM_toArray
+
+@[simp] theorem _root_.List.mMapM_toArray {f : α → m β} {l : List α}
     (hf : ∀ a, Measurable (fun bs : List β => (fun b => b :: bs) <$>ₘ f a)) :
     l.toArray.mMapM f = List.toArray <$>ₘ l.mMapM f :=
   Array.mMapM_eq_mMapM_toList hf
 
-theorem mMap_toList_inj [LawfulMeasurableSpaceMonad m] {xs ys : m (Array β)} :
+#check Array.map_toList_inj
+
+theorem mMap_toList_inj {xs ys : m (Array β)} :
     toList <$>ₘ xs = toList <$>ₘ ys ↔ xs = ys := by
   constructor
   · intro h
@@ -673,7 +730,9 @@ theorem mMap_toList_inj [LawfulMeasurableSpaceMonad m] {xs ys : m (Array β)} :
   · rintro rfl
     rfl
 
-@[simp] theorem mMapM_pure [LawfulMeasurableSpaceMonad m] {xs : Array α} {f : α → β} :
+#check Array.mapM_pure
+
+@[simp] theorem mMapM_pure {xs : Array α} {f : α → β} :
     xs.mMapM (m := m) (mPure <| f ·) = mPure (xs.map f) := by
   have hf : ∀ a, Measurable (fun bs : List β =>
       (fun b => b :: bs) <$>ₘ (mPure (f a) : m β)) := by
@@ -682,14 +741,22 @@ theorem mMap_toList_inj [LawfulMeasurableSpaceMonad m] {xs ys : m (Array β)} :
     fun_prop
   simp (disch := fun_prop) [mMapM_eq_mMapM_toList hf, ← List.map_toArray]
 
-@[simp] theorem mMapM_map [LawfulMeasurableSpaceMonad m] {α' : Type x} {f : α → α'} {g : α' → m β}
+-- The additional hypothesis concerns the accumulator for each fixed input to `g`.
+-- Neither the input map `f` nor `g` is required to be measurable in the array element.
+#check Array.mapM_map
+
+@[simp] theorem mMapM_map {α' : Type x} {f : α → α'} {g : α' → m β}
     {xs : Array α}
     (hg : ∀ a, Measurable (fun bs : List β => (fun b => b :: bs) <$>ₘ g a)) :
     (xs.map f).mMapM g = xs.mMapM (g ∘ f) := by
   rw [mMapM_eq_mMapM_toList hg, mMapM_eq_mMapM_toList (f := g ∘ f) (fun a => hg (f a))]
   simp
 
-theorem mMapM_append [LawfulMeasurableSpaceMonad m] {xs ys : Array α} {f : α → m β}
+-- Adds measurability in the list accumulator. The proof transports it to array append before
+-- using the measurable bind and map laws.
+#check Array.mapM_append
+
+theorem mMapM_append {xs ys : Array α} {f : α → m β}
     (hf : ∀ a, Measurable (fun bs : List β => (fun b => b :: bs) <$>ₘ f a)) :
     (xs ++ ys).mMapM f = (rdo return (← xs.mMapM f) ++ (← ys.mMapM f)) := by
   have h : Measurable (fun acc : Array β =>
@@ -700,12 +767,18 @@ theorem mMapM_append [LawfulMeasurableSpaceMonad m] {xs ys : Array α} {f : α �
   rw [mMapM_eq_mMapM_toList hf, toList_append, List.mMapM_append hf]
   simp (disch := fun_prop) [mMapM_eq_mMapM_toList hf, ← List.append_toArray]
 
-theorem mMapM_eq_mFoldlM_push [LawfulMeasurableSpaceMonad m] {f : α → m β} {xs : Array α}
+-- Adds measurability of the array accumulator action. Here this is derived from
+-- `mMapM_eq_mFoldlM`; core gives a separate proof through the list implementation.
+#check Array.mapM_eq_foldlM_push
+
+theorem mMapM_eq_mFoldlM_push {f : α → m β} {xs : Array α}
     (hf : ∀ a, Measurable (fun bs : Array β => (fun b => bs.push b) <$>ₘ f a)) :
     xs.mMapM f = xs.mFoldlM (fun acc a => rdo return acc.push (← f a)) #[] := by
   simpa (disch := fun_prop) using mMapM_eq_mFoldlM (xs := xs) hf
 
-end Map
+end
+
+#check Array.foldlM_map
 
 theorem mFoldlM_map {α' : Type x} {f : α → α'} {g : β → α' → m β}
     {xs : Array α} {init : β} {stop : Nat} (w : stop = xs.size) :
@@ -713,15 +786,22 @@ theorem mFoldlM_map {α' : Type x} {f : α → α'} {g : β → α' → m β}
   subst w
   simp [mFoldlM_eq_mFoldlM_toList, List.extract, ← List.map_take, List.mFoldlM_map]
 
+-- Core assumes `LawfulMonad`. The direct list correspondence proves this without monad laws
+-- or extra measurability hypotheses.
+#check Array.foldrM_map
+
 theorem mFoldrM_map {α' : Type x} {f : α → α'} {g : α' → β → m β}
     {xs : Array α} {init : β} {start : Nat} (w : start = xs.size) :
     (xs.map f).mFoldrM g init start 0 = xs.mFoldrM (fun x y => g (f x) y) init start 0 := by
   subst w
   simp [mFoldrM_eq_mFoldrM_toList, List.extract, ← List.map_take, List.mFoldrM_map]
 
-section Fold
+section
 
 variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
+
+-- Adds measurability in the accumulator so that the fold continuations satisfy the bind laws.
+#check Array.foldlM_append
 
 theorem mFoldlM_append {f : β → α → m β} {b : β} {xs ys : Array α}
     (hf : ∀ a, Measurable (fun b => f b a)) :
@@ -729,11 +809,18 @@ theorem mFoldlM_append {f : β → α → m β} {b : β} {xs ys : Array α}
   simp only [← mFoldlM_toList, toList_append]
   exact List.mFoldlM_append hf
 
+-- Adds measurability in the accumulator so that the fold continuations satisfy the bind laws.
+#check Array.foldrM_append
+
 theorem mFoldrM_append {f : α → β → m β} {b : β} {xs ys : Array α}
     (hf : ∀ a, Measurable (f a)) :
     (xs ++ ys).mFoldrM f b = ys.mFoldrM f b >>=ₘ xs.mFoldrM f := by
   simp only [← mFoldrM_toList, toList_append]
   exact List.mFoldrM_append hf
+
+-- Adds measurability of the accumulator update for each fixed element, as required when
+-- simplifying pure and bind in a lawful measurable space monad.
+#check Array.foldlM_pure
 
 @[simp] theorem mFoldlM_pure {f : β → α → β} {b : β} {xs : Array α} {start stop : Nat}
     (hf : ∀ a, Measurable (fun b => f b a)) :
@@ -743,6 +830,10 @@ theorem mFoldrM_append {f : α → β → m β} {b : β} {xs ys : Array α}
   rw [foldl, foldlM_start_stop, ← foldlM_toList, List.foldlM_pure]
   simp
 
+-- Adds measurability of the accumulator update for each fixed element, as required when
+-- simplifying pure and bind in a lawful measurable space monad.
+#check Array.foldrM_pure
+
 @[simp] theorem mFoldrM_pure {f : α → β → β} {b : β} {xs : Array α} {start stop : Nat}
     (hf : ∀ a, Measurable (f a)) :
     xs.mFoldrM (m := m) (mPure <| f · ·) b start stop =
@@ -750,6 +841,10 @@ theorem mFoldrM_append {f : α → β → m β} {b : β} {xs ys : Array α}
   rw [mFoldrM_eq_mFoldrM_toList, List.mFoldrM_pure hf]
   rw [foldr, foldrM_start_stop, ← foldrM_toList, List.foldrM_pure]
   simp
+
+-- Adds measurability of `g` in the accumulator to justify the monad laws. The input
+-- transformation `f` still needs no measurable-space assumptions.
+#check Array.foldlM_filterMap
 
 theorem mFoldlM_filterMap {α' : Type x} {f : α → Option α'} {g : β → α' → m β}
     {xs : Array α} {init : β} {stop : Nat} (w : stop = (xs.filterMap f).size)
@@ -760,6 +855,10 @@ theorem mFoldlM_filterMap {α' : Type x} {f : α → Option α'} {g : β → α'
   simp only [← mFoldlM_toList, toList_filterMap]
   exact List.mFoldlM_filterMap hg
 
+-- Adds measurability of `g` in the accumulator to justify the monad laws. The input
+-- transformation `f` still needs no measurable-space assumptions.
+#check Array.foldrM_filterMap
+
 theorem mFoldrM_filterMap {α' : Type x} {f : α → Option α'} {g : α' → β → m β}
     {xs : Array α} {init : β} {start : Nat} (w : start = (xs.filterMap f).size)
     (hg : ∀ a, Measurable (g a)) :
@@ -768,6 +867,9 @@ theorem mFoldrM_filterMap {α' : Type x} {f : α → Option α'} {g : α' → β
   subst w
   simp only [← mFoldrM_toList, toList_filterMap]
   exact List.mFoldrM_filterMap hg
+
+-- Adds measurability of `g` in the accumulator; the predicate on array elements is unrestricted.
+#check Array.foldlM_filter
 
 theorem mFoldlM_filter {p : α → Bool} {g : β → α → m β} {xs : Array α}
     {init : β} {stop : Nat} (w : stop = (xs.filter p).size)
@@ -778,6 +880,9 @@ theorem mFoldlM_filter {p : α → Bool} {g : β → α → m β} {xs : Array α
   simp only [← mFoldlM_toList, toList_filter]
   exact List.mFoldlM_filter hg
 
+-- Adds measurability of `g` in the accumulator; the predicate on array elements is unrestricted.
+#check Array.foldrM_filter
+
 theorem mFoldrM_filter {p : α → Bool} {g : α → β → m β} {xs : Array α}
     {init : β} {start : Nat} (w : start = (xs.filter p).size)
     (hg : ∀ a, Measurable (g a)) :
@@ -787,26 +892,16 @@ theorem mFoldrM_filter {p : α → Bool} {g : α → β → m β} {xs : Array α
   simp only [← mFoldrM_toList, toList_filter]
   exact List.mFoldrM_filter hg
 
-end Fold
+end
 
-section Indexed
+section
 
 variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
 
--- Measurability of core's indexed accumulator loop, with the index and its bound fixed.
-@[fun_prop] private theorem measurable_mMapFinIdxM_map [LawfulMeasurableSpaceMonad m] (xs : Array α)
-    (f : (i : Nat) → α → i < xs.size → m β)
-    (hf : ∀ i h a, Measurable (fun bs : Array β => (fun b => bs.push b) <$>ₘ f i a h))
-    (i j : Nat) (inv : i + j = xs.size) :
-    Measurable (mMapFinIdxM.map xs f i j inv) := by
-  induction i generalizing j with
-  | zero => simp only [mMapFinIdxM.map]; fun_prop
-  | succ i ih =>
-    simp only [mMapFinIdxM.map]
-    have hj : j < xs.size := by omega
-    have hrec := ih (j + 1) (by omega)
-    simpa (disch := fun_prop) [Function.comp_def] using
-      (measurable_mBind hrec).comp (hf j hj xs[j])
+-- Core proves `List.mapFinIdxM_toArray` first and derives this result from it. Here the
+-- worker comparison proves this direction first, using `hf` for accumulator measurability;
+-- the reverse direction is then obtained using `mMap_toList_inj`.
+#check Array.toList_mapFinIdxM
 
 theorem toList_mMapFinIdxM [LawfulMeasurableSpaceMonad m] {xs : Array α}
     {f : (i : Nat) → α → i < xs.size → m β}
@@ -828,14 +923,24 @@ theorem toList_mMapFinIdxM [LawfulMeasurableSpaceMonad m] {xs : Array α}
       simpa using go k (acc.push b) (by simp; omega)
   exact go xs.size #[] (by simp)
 
-theorem _root_.List.mMapFinIdxM_toArray [LawfulMeasurableSpaceMonad m] {l : List α}
+variable [LawfulMeasurableSpaceMonad m]
+
+-- Adds measurability in the array accumulator for each fixed index, bound proof, and element.
+-- Unlike core's proof order, this follows from `Array.toList_mMapFinIdxM`.
+#check List.mapFinIdxM_toArray
+
+theorem _root_.List.mMapFinIdxM_toArray {l : List α}
     {f : (i : Nat) → α → i < l.length → m β}
     (hf : ∀ i h a, Measurable (fun bs : Array β => (fun b => bs.push b) <$>ₘ f i a h)) :
     l.toArray.mMapFinIdxM f = List.toArray <$>ₘ l.mMapFinIdxM f := by
   apply Array.mMap_toList_inj.mp
   simp (disch := fun_prop) [Array.toList_mMapFinIdxM hf]
 
-theorem _root_.List.mMapIdxM_toArray [LawfulMeasurableSpaceMonad m] {l : List α} {f : Nat → α → m β}
+-- Adds measurability in the array accumulator for each fixed index and element.
+-- The comparison between the indexed list workers otherwise follows core.
+#check List.mapIdxM_toArray
+
+theorem _root_.List.mMapIdxM_toArray {l : List α} {f : Nat → α → m β}
     (hf : ∀ i a, Measurable (fun bs : Array β => (fun b => bs.push b) <$>ₘ f i a)) :
     l.toArray.mMapIdxM f = List.toArray <$>ₘ l.mMapIdxM f := by
   have go (bs : List α) (acc : Array β) (inv : bs.length + acc.size = l.length) :
@@ -848,30 +953,34 @@ theorem _root_.List.mMapIdxM_toArray [LawfulMeasurableSpaceMonad m] {l : List α
     (fun i _ a => hf i a)).trans ?_
   simp [List.mMapFinIdxM, List.mMapIdxM, go]
 
-theorem toList_mMapIdxM [LawfulMeasurableSpaceMonad m] {xs : Array α} {f : Nat → α → m β}
+-- Adds the accumulator measurability hypothesis needed by `List.mMapIdxM_toArray`.
+#check Array.toList_mapIdxM
+
+theorem toList_mMapIdxM {xs : Array α} {f : Nat → α → m β}
     (hf : ∀ i a, Measurable (fun bs : Array β => (fun b => bs.push b) <$>ₘ f i a)) :
     toList <$>ₘ xs.mMapIdxM f = xs.toList.mMapIdxM f := by
   rw [← toArray_toList (xs := xs), List.mMapIdxM_toArray hf]
   simp (disch := fun_prop)
 
-end Indexed
+end
 
-end Array
+section
 
-namespace Array
-
-section Predicates
-
-universe u w
 variable {α : Type u} {m : (γ : Type) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
+
+#check Array.anyM_eq_anyM_loop
 
 theorem mAnyM_eq_mAnyM_loop {p : α → m Bool} {as : Array α} {start stop} :
     mAnyM p as start stop = mAnyM.loop p as (min stop as.size) (Nat.min_le_right ..) start := by
   simp only [mAnyM, Nat.min_def]; split <;> rfl
 
+#check Array.anyM_stop_le_start
+
 theorem mAnyM_stop_le_start {p : α → m Bool} {as : Array α} {start stop}
     (h : min stop as.size ≤ start) : mAnyM p as start stop = mPure false := by
   rw [mAnyM_eq_mAnyM_loop, mAnyM.loop, dite_eq_right (Nat.not_lt.2 h)]
+
+#check Array.anyM_loop_cons
 
 theorem mAnyM_loop_cons {p : α → m Bool} {a : α} {as : List α} {stop start : Nat}
     (h : stop + 1 ≤ (a :: as).length) :
@@ -885,6 +994,8 @@ theorem mAnyM_loop_cons {p : α → m Bool} {a : α} {as : List α} {stop start 
     simp
   · rw [dite_eq_right]
     omega
+
+#check Array.anyM_toList
 
 @[simp, grind =] theorem mAnyM_toList {p : α → m Bool} {as : Array α} :
     as.toList.mAnyM p = as.mAnyM p :=
@@ -901,51 +1012,60 @@ theorem mAnyM_loop_cons {p : α → m Bool} {a : α} {as : List α} {stop start 
       rw [mAnyM_loop_cons]
       simpa [mAnyM] using (mAnyM_toList (as := as.toArray) (p := p))
 
+#check List.anyM_toArray
+
 @[simp] theorem _root_.List.mAnyM_toArray {p : α → m Bool} {l : List α} :
     l.toArray.mAnyM p = l.mAnyM p := mAnyM_toList.symm
 
 variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
 
+#check Array.allM_eq_not_anyM_not
+
 theorem mAllM_eq_not_mAnyM_not {p : α → m Bool} {as : Array α} :
     mAllM p as = (! ·) <$>ₘ mAnyM ((! ·) <$>ₘ p ·) as := by
   simp (disch := fun_prop) [mAllM]
+
+#check Array.allM_toList
 
 @[simp] theorem mAllM_toList {p : α → m Bool} {as : Array α} :
     as.toList.mAllM p = as.mAllM p := by
   rw [mAllM_eq_not_mAnyM_not, ← mAnyM_toList, List.mAllM_eq_not_mAnyM_not]
 
+#check List.allM_toArray
+
 @[simp] theorem _root_.List.mAllM_toArray {p : α → m Bool} {l : List α} :
     l.toArray.mAllM p = l.mAllM p := mAllM_toList.symm
+
+#check Array.anyM_pure
 
 @[simp] theorem mAnyM_pure {p : α → Bool} {xs : Array α} :
     xs.mAnyM (m := m) (mPure <| p ·) = mPure (xs.any p) := by
   rw [← mAnyM_toList, List.mAnyM_pure, any_toList]
 
+#check Array.allM_pure
+
 @[simp] theorem mAllM_pure {p : α → Bool} {xs : Array α} :
     xs.mAllM (m := m) (mPure <| p ·) = mPure (xs.all p) := by
   rw [← mAllM_toList, List.mAllM_pure, all_toList]
 
-end Predicates
+end
 
-end Array
-
-namespace Array
-
-universe u v w
-
-section ForM
-
-variable {α : Type u} {m : (γ : Type v) → [MeasurableSpace γ] → Type w}
-  [MeasurableSpaceMonad m]
+#check List.forM_toArray
 
 @[simp] theorem _root_.List.mForM_toArray (l : List α) (f : α → m PUnit) :
     l.toArray.mForM f = l.mForM f := by
   rw [Array.mForM, List.mFoldlM_toArray]
   induction l <;> simp_all [List.mForM]
 
+-- No separately named core theorem: this is the reverse direction of `List.forM_toArray`,
+-- expressed for an arbitrary array.
+#check List.forM_toArray
+
 theorem mForM_toList {xs : Array α} {f : α → m PUnit} :
     xs.toList.mForM f = xs.mForM f :=
   (List.mForM_toArray _ _).symm
+
+#check Array.forM_append
 
 theorem mForM_append
     [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
@@ -953,17 +1073,20 @@ theorem mForM_append
     (xs ++ ys).mForM f = (rdo xs.mForM f; ys.mForM f) := by
   rw [← mForM_toList, toList_append, List.mForM_append, mForM_toList, mForM_toList]
 
+-- Core assumes `LawfulMonad`; the structural list lemma gives this result without monad laws.
+#check Array.forM_map
+
 theorem mForM_map {α' : Type*} {xs : Array α} {g : α → α'} {f : α' → m PUnit} :
     (xs.map g).mForM f = xs.mForM (fun a => f (g a)) := by
   rw [← mForM_toList, toList_map, List.mForM_map, mForM_toList]
 
-end ForM
+section
 
-section FilterMap
+variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
 
-variable {α : Type u} {β : Type v} [MeasurableSpace β]
-  {m : (γ : Type v) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
-  [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
+-- Adds measurability of the list accumulator action, including both `none` and `some` cases.
+-- The proof establishes measurability of the array fold before reassociating binds.
+#check List.filterMapM_toArray
 
 theorem _root_.List.mFilterMapM_toArray {l : List α} {f : α → m (Option β)}
     (hf : ∀ a, Measurable (fun bs : List β =>
@@ -989,12 +1112,20 @@ theorem _root_.List.mFilterMapM_toArray {l : List α} {f : α → m (Option β)}
     intro b
     cases b <;> simp (disch := fun_prop) [ih, ← List.reverse_cons]
 
+-- Adds the list accumulator measurability hypothesis from `List.mFilterMapM_toArray`.
+#check Array.toList_filterMapM
+
 theorem toList_mFilterMapM {xs : Array α} {f : α → m (Option β)}
     (hf : ∀ a, Measurable (fun bs : List β =>
       (fun b => match b with | none => bs | some b => b :: bs) <$>ₘ f a)) :
     toList <$>ₘ xs.mFilterMapM f = xs.toList.mFilterMapM f := by
   rw [← toArray_toList (xs := xs), List.mFilterMapM_toArray hf]
   simp (disch := fun_prop)
+
+-- Adds measurability in the accumulator of lists of results. The proof uses
+-- `acc.reverse.flatten.toArray` to relate the list and array accumulators and establish
+-- measurability before applying the bind laws.
+#check List.flatMapM_toArray
 
 theorem _root_.List.mFlatMapM_toArray {l : List α} {f : α → m (Array β)}
     (hf : ∀ a, Measurable (fun bs : List (List β) =>
@@ -1022,6 +1153,9 @@ theorem _root_.List.mFlatMapM_toArray {l : List α} {f : α → m (Array β)}
     simpa (disch := fun_prop) [List.reverse_cons, List.flatten_append,
       ← Array.toArray_append] using ih (bs.toList :: acc)
 
+-- Adds the accumulator measurability hypothesis from `List.mFlatMapM_toArray`.
+#check Array.toList_flatMapM
+
 theorem toList_mFlatMapM {xs : Array α} {f : α → m (Array β)}
     (hf : ∀ a, Measurable (fun bs : List (List β) =>
       (fun b => b :: bs) <$>ₘ (toList <$>ₘ f a))) :
@@ -1029,18 +1163,17 @@ theorem toList_mFlatMapM {xs : Array α} {f : α → m (Array β)}
   rw [← toArray_toList (xs := xs), List.mFlatMapM_toArray hf]
   simp (disch := fun_prop)
 
-end FilterMap
+end
 
-end Array
+section
 
-namespace Array
-
-section Filtering
-
-universe w
 variable {α : Type} [MeasurableSpace α]
   {m : (γ : Type) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
   [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
+
+-- Adds measurability of the action that either prepends the fixed element or leaves the list
+-- accumulator unchanged. The predicate need not be measurable in its input.
+#check List.filterM_toArray
 
 theorem _root_.List.mFilterM_toArray {l : List α} {p : α → m Bool}
     (hp : ∀ a, Measurable (fun bs : List α => (fun b => cond b (a :: bs) bs) <$>ₘ p a)) :
@@ -1068,11 +1201,17 @@ theorem _root_.List.mFilterM_toArray {l : List α} {p : α → m Bool}
     intro b
     cases b <;> simp (disch := fun_prop) [ih, ← List.reverse_cons]
 
+-- Adds the list accumulator measurability hypothesis from `List.mFilterM_toArray`.
+#check Array.toList_filterM
+
 theorem toList_mFilterM {xs : Array α} {p : α → m Bool}
     (hp : ∀ a, Measurable (fun bs : List α => (fun b => cond b (a :: bs) bs) <$>ₘ p a)) :
     toList <$>ₘ xs.mFilterM p = xs.toList.mFilterM p := by
   rw [← toArray_toList (xs := xs), List.mFilterM_toArray hp]
   simp (disch := fun_prop)
+
+-- Adds the same list accumulator measurability hypothesis as the forward filter correspondence.
+#check List.filterRevM_toArray
 
 theorem _root_.List.mFilterRevM_toArray {l : List α} {p : α → m Bool}
     (hp : ∀ a, Measurable (fun bs : List α => (fun b => cond b (a :: bs) bs) <$>ₘ p a)) :
@@ -1084,25 +1223,21 @@ theorem _root_.List.mFilterRevM_toArray {l : List α} {p : α → m Bool}
   rw [h]
   simp (disch := fun_prop) [List.mFilterRevM, ← List.reverse_toArray]
 
+-- Adds the list accumulator measurability hypothesis from `List.mFilterRevM_toArray`.
+#check Array.toList_filterRevM
+
 theorem toList_mFilterRevM {xs : Array α} {p : α → m Bool}
     (hp : ∀ a, Measurable (fun bs : List α => (fun b => cond b (a :: bs) bs) <$>ₘ p a)) :
     toList <$>ₘ xs.mFilterRevM p = xs.toList.mFilterRevM p := by
   rw [← toArray_toList (xs := xs), List.mFilterRevM_toArray hp]
   simp (disch := fun_prop)
 
-end Filtering
+end
 
-end Array
+-- Core assumes `LawfulMonad` and proves this through lists. Comparing the reference loops
+-- directly gives the identity without monad laws or extra measurability hypotheses.
+#check Array.zipWithM_eq_mapM_id_zipWith
 
-namespace Array
-
-universe u v w x
-
-section Zip
-variable {α : Type u} {α' : Type x} {β : Type v} [MeasurableSpace β]
-  {m : (γ : Type v) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
-
--- Comparing the reference loops directly gives this structural identity without monad laws.
 theorem mZipWithM_eq_mMapM_id_zipWith {f : α → α' → m β} {as : Array α} {bs : Array α'} :
     as.mZipWithM f bs = (as.zipWith f bs).mMapM id := by
   let rec go (i : Nat) (acc : Array β) :
@@ -1118,24 +1253,14 @@ theorem mZipWithM_eq_mMapM_id_zipWith {f : α → α' → m β} {as : Array α} 
     decreasing_by omega
   exact go 0 #[]
 
+section
+
 variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
 
--- Measurability of the accumulator in core's zip loop.
-@[fun_prop] private theorem measurable_mZipWithMAux [LawfulMeasurableSpaceMonad m] (as : Array α)
-    (bs : Array α')
-    (f : α → α' → m β)
-    (hf : ∀ a b, Measurable (fun acc : Array β => (fun c => acc.push c) <$>ₘ f a b))
-    (i : Nat) : Measurable (fun acc => mZipWithMAux as bs f i acc) := by
-  unfold mZipWithMAux
-  split
-  · split
-    · have ih := measurable_mZipWithMAux as bs f hf (i + 1)
-      simpa (disch := fun_prop) [Function.comp_def] using
-        (measurable_mBind ih).comp (hf as[i] bs[i])
-    · fun_prop
-  · fun_prop
-termination_by as.size - i
-decreasing_by omega
+-- No separately named core theorem: this gives the `toList` direction of the following
+-- correspondence. The proof compares the array and list workers directly, using `hf` for
+-- measurability in their array accumulator.
+#check List.zipWithM_toArray
 
 theorem toList_mZipWithM [LawfulMeasurableSpaceMonad m] {as : Array α} {bs : Array α'}
     {f : α → α' → m β}
@@ -1162,26 +1287,18 @@ theorem toList_mZipWithM [LawfulMeasurableSpaceMonad m] {as : Array α} {bs : Ar
     decreasing_by omega
   simpa [mZipWithM, List.mZipWithM] using go 0 #[]
 
-theorem _root_.List.mZipWithM_toArray [LawfulMeasurableSpaceMonad m] {as : List α} {bs : List α'}
+variable [LawfulMeasurableSpaceMonad m]
+
+-- Core derives this from its `zipWithMAux_toArray_zero` lemma. Here it follows from
+-- `toList_mZipWithM` and `mMap_toList_inj`, with accumulator measurability supplied by `hf`.
+#check List.zipWithM_toArray
+
+theorem _root_.List.mZipWithM_toArray {as : List α} {bs : List α'}
     {f : α → α' → m β}
     (hf : ∀ a b, Measurable (fun acc : Array β => (fun c => acc.push c) <$>ₘ f a b)) :
     as.toArray.mZipWithM f bs.toArray = List.toArray <$>ₘ as.mZipWithM f bs := by
   apply mMap_toList_inj.mp
   simp (disch := fun_prop) [toList_mZipWithM hf]
-
-end Zip
-
-end Array
-
-namespace Array
-
-universe u v w
-
-section SearchCorrespondence
-variable {α : Type u} {β : Type v} [MeasurableSpace β]
-  {m : (γ : Type v) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
-
-variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
 
 #check _root_.List.findSomeM?_toArray
 
@@ -1203,6 +1320,8 @@ variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasur
     xs.toList.mFindSomeM? f = xs.mFindSomeM? f :=
   (List.mFindSomeM?_toArray _ _).symm
 
+-- Core assumes `LawfulMonad` and uses a private `findSomeRevM?_find_toArray` lemma.
+-- The local `go` proves that worker correspondence directly without monad laws.
 #check _root_.List.findSomeRevM?_toArray
 
 omit [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m] in
@@ -1226,9 +1345,10 @@ theorem _root_.List.mFindSomeRevM?_toArray (f : α → m (Option β)) (l : List 
     xs.mFindSomeM? (m := m) (mPure <| f ·) = mPure (xs.findSome? f) := by
   rw [← mFindSomeM?_toList, List.mFindSomeM?_pure, findSome?_toList]
 
-end SearchCorrespondence
+end
 
-section Find
+section
+
 variable {α : Type} [MeasurableSpace α]
   {m : (γ : Type) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
   [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
@@ -1264,17 +1384,7 @@ theorem _root_.List.mFindRevM?_toArray (p : α → m Bool) (l : List α) :
     xs.mFindM? (m := m) (mPure <| p ·) = mPure (xs.find? p) := by
   rw [← mFindM?_toList, List.mFindM?_pure, find?_toList]
 
-end Find
-
-end Array
-
-namespace Array
-
-universe u v w
-variable {α : Type u} {β : Type v} [MeasurableSpace β]
-  {m : (γ : Type v) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
-
-/-! ## Congruence and well-founded recursion -/
+end
 
 #check _root_.Array.foldlM_congr
 
@@ -1328,6 +1438,7 @@ variable {α : Type u} {β : Type v} [MeasurableSpace β]
   rcases xs with ⟨xs⟩
   simp [List.mFoldlM_map]
 
+-- Core assumes `LawfulMonad`; the structural list correspondence removes that requirement.
 #check _root_.Array.foldrM_attachWith
 
 @[simp] theorem mFoldrM_attachWith {xs : Array α} {q : α → Prop}
@@ -1364,6 +1475,8 @@ variable {α : Type u} {β : Type v} [MeasurableSpace β]
       f b (wfParam x) := by
   simp [wfParam]
 
+-- Core assumes `LawfulMonad`; the list lemma compares the fold steps directly, so no monad
+-- laws or extra measurability hypotheses are needed here.
 #check _root_.Array.foldrM_subtype
 
 @[simp] theorem mFoldrM_subtype {p : α → Prop} {xs : Array {x // p x}}
@@ -1374,12 +1487,14 @@ variable {α : Type u} {β : Type v} [MeasurableSpace β]
   rcases xs with ⟨xs⟩
   simp [List.mFoldrM_subtype hf]
 
+-- Unlike core, this needs no lawfulness assumption, using the structural fold lemmas above.
 #check _root_.Array.foldrM_wfParam
 
 @[wf_preprocess] theorem mFoldrM_wfParam {xs : Array α} {f : α → β → m β} {init : β} :
     (wfParam xs).mFoldrM f init = xs.attach.unattach.mFoldrM f init := by
   simp [wfParam]
 
+-- Unlike core, this needs no lawfulness assumption, using the structural subtype lemma above.
 #check _root_.Array.foldrM_unattach
 
 @[wf_preprocess] theorem mFoldrM_unattach {P : α → Prop} {xs : Array (Subtype P)}
@@ -1389,6 +1504,8 @@ variable {α : Type u} {β : Type v} [MeasurableSpace β]
       f (wfParam x) b := by
   simp [wfParam]
 
+-- Core assumes `LawfulMonad` and passes through lists. Direct fold congruence avoids that
+-- assumption and any extra measurability hypotheses.
 #check _root_.Array.filterMapM_subtype
 
 @[simp] theorem mFilterMapM_subtype {p : α → Prop} {xs : Array {x // p x}}
@@ -1400,12 +1517,14 @@ variable {α : Type u} {β : Type v} [MeasurableSpace β]
   apply mFoldlM_subtype _ rfl
   simp [hf]
 
+-- Unlike core, this needs no lawfulness assumption, using the structural filter lemmas above.
 #check _root_.Array.filterMapM_wfParam
 
 @[wf_preprocess] theorem mFilterMapM_wfParam {xs : Array α} {f : α → m (Option β)} :
     (wfParam xs).mFilterMapM f = xs.attach.unattach.mFilterMapM f := by
   simp [wfParam]
 
+-- Unlike core, this needs no lawfulness assumption, using the structural subtype lemma above.
 #check _root_.Array.filterMapM_unattach
 
 @[wf_preprocess] theorem mFilterMapM_unattach {P : α → Prop} {xs : Array (Subtype P)}
@@ -1414,6 +1533,8 @@ variable {α : Type u} {β : Type v} [MeasurableSpace β]
       binderNameHint x f <| binderNameHint h () <| f (wfParam x) := by
   simp [wfParam]
 
+-- Core assumes `LawfulMonad` and passes through lists. Direct fold congruence avoids that
+-- assumption and any extra measurability hypotheses.
 #check _root_.Array.flatMapM_subtype
 
 @[simp] theorem mFlatMapM_subtype {p : α → Prop} {xs : Array {x // p x}}
@@ -1423,12 +1544,14 @@ variable {α : Type u} {β : Type v} [MeasurableSpace β]
   apply mFoldlM_subtype _ rfl
   simp [hf]
 
+-- Unlike core, this needs no lawfulness assumption, using the structural flat map lemmas above.
 #check _root_.Array.flatMapM_wfParam
 
 @[wf_preprocess] theorem mFlatMapM_wfParam {xs : Array α} {f : α → m (Array β)} :
     (wfParam xs).mFlatMapM f = xs.attach.unattach.mFlatMapM f := by
   simp [wfParam]
 
+-- Unlike core, this needs no lawfulness assumption, using the structural subtype lemma above.
 #check _root_.Array.flatMapM_unattach
 
 @[wf_preprocess] theorem mFlatMapM_unattach {P : α → Prop} {xs : Array (Subtype P)}
@@ -1437,16 +1560,8 @@ variable {α : Type u} {β : Type v} [MeasurableSpace β]
       binderNameHint x f <| binderNameHint h () <| f (wfParam x) := by
   simp [wfParam]
 
-end Array
-
-namespace Array
-
-universe u v w
-variable {α : Type u} {β : Type v} [MeasurableSpace β]
-  {m : (γ : Type v) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
-
--- These compare the reference implementations directly, so recursion preprocessing
--- does not require monad laws or measurability hypotheses.
+-- Core assumes `LawfulMonad` and passes through lists. The local `aux` instead compares the
+-- reference loops directly, so no monad laws or extra measurability hypotheses are needed.
 #check _root_.Array.mapM_subtype
 
 @[simp] theorem mMapM_subtype {p : α → Prop} {xs : Array {x // p x}}
@@ -1468,12 +1583,14 @@ where
   termination_by xs.size - i
   decreasing_by omega
 
+-- Unlike core, this needs no lawfulness assumption, using the structural map lemmas above.
 #check _root_.Array.mapM_wfParam
 
 @[wf_preprocess] theorem mMapM_wfParam {xs : Array α} {f : α → m β} :
     (wfParam xs).mMapM f = xs.attach.unattach.mMapM f := by
   simp [wfParam]
 
+-- Unlike core, this needs no lawfulness assumption, using the structural subtype lemma above.
 #check _root_.Array.mapM_unattach
 
 @[wf_preprocess] theorem mMapM_unattach {P : α → Prop} {xs : Array (Subtype P)}
@@ -1486,11 +1603,11 @@ end Array
 
 namespace List
 
-universe u v w
 variable {α : Type u} {β : Type v} [MeasurableSpace β]
   {m : (γ : Type v) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
   [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
 
+-- Adds the list accumulator measurability hypothesis from `List.mFilterMapM_toArray`.
 #check _root_.List.filterMapM_toArray'
 
 @[simp] theorem mFilterMapM_toArray' {l : List α} {f : α → m (Option β)} {stop : Nat}
@@ -1505,7 +1622,6 @@ end List
 
 namespace Array
 
-universe w
 variable {α : Type} [MeasurableSpace α]
   {m : (γ : Type) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
 
@@ -1527,6 +1643,7 @@ variable {α : Type} [MeasurableSpace α]
 
 variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
 
+-- Adds the list accumulator measurability hypothesis from `List.mFilterM_toArray`.
 #check _root_.List.filterM_toArray'
 
 @[simp] theorem _root_.List.mFilterM_toArray' {l : List α} {p : α → m Bool} {stop : Nat}
@@ -1536,6 +1653,7 @@ variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasur
   subst w
   exact List.mFilterM_toArray hp
 
+-- Adds the list accumulator measurability hypothesis from `List.mFilterRevM_toArray`.
 #check _root_.List.filterRevM_toArray'
 
 @[simp] theorem _root_.List.mFilterRevM_toArray' {l : List α} {p : α → m Bool} {start : Nat}

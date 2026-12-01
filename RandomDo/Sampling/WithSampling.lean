@@ -5,7 +5,7 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
-public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.MeasurableSpaceMonad.ForIn
 
 /-!
@@ -50,12 +50,11 @@ instance [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSp
 
 -- No separate core analogue: this forwards an existing implementation through our sampling
 -- tag. It neither selects a new loop nor changes the runtime representation.
-instance [MeasurableSpaceForIn m Lean.Loop Unit] :
-    MeasurableSpaceForIn (WithSampling tag m) Lean.Loop Unit :=
-  inferInstanceAs (MeasurableSpaceForIn m Lean.Loop Unit)
+instance [MeasurableSpaceLoop m] : MeasurableSpaceLoop (WithSampling tag m) :=
+  inferInstanceAs (MeasurableSpaceLoop m)
 
 instance [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    [MeasurableSpaceForIn m Lean.Loop Unit] [LawfulMeasurableSpaceLoop m] :
+    [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m] :
     LawfulMeasurableSpaceLoop (WithSampling tag m) :=
   inferInstanceAs (LawfulMeasurableSpaceLoop m)
 

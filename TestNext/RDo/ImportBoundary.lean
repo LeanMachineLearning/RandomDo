@@ -18,7 +18,8 @@ assert_not_exists MeasurableSpaceMonad MeasureTheory.Measure PseudoRandomM
   MeasureTheory.PseudoRandT MeasureTheory.PseudoRand NumLean.RandPCG
 
 -- The notation import does not require annotation wrappers or a measurable WP interpretation.
-assert_not_exists MeasureTheory.WP.mForInPureWithInvariant MeasureTheory.WPMeasurableSpaceMonad
+assert_not_exists MeasureTheory.WP.mForInPureWithInvariant MeasureTheory.WP.assertGadget
+  MeasureTheory.WPMeasurableSpaceMonad
 
 open MeasureTheory
 
@@ -31,3 +32,10 @@ example {m : (α : Type) → [MeasurableSpace α] → Type} [MeasurableSpaceMona
     invariant _ _ => True
   rdo
     mPure ()
+
+/-- error: the `assert` element elaborates to a `vcgen` gadget;
+add `import RandomDo.WP.MeasurableSpaceMonad` to use it. -/
+#guard_msgs (whitespace := lax) in
+set_option experimental.intrinsic true in
+example {m : (α : Type) → [MeasurableSpace α] → Type} [MeasurableSpaceMonad m] : m PUnit := rdo
+  assert True

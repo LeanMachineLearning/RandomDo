@@ -7,7 +7,7 @@ module
 
 import RandomDo.MeasurableSpaceMonad.Lift
 import RandomDo.MeasurableSpaceMonad.Instances.Measure
-import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 
 /-!
 # Lifting inference, laws, and measurable intermediate results

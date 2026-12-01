@@ -20,7 +20,7 @@ public import Init.Data.Slice.Array.Iterator
 These instances follow the explicit `IteratorLoop` instances of Lean's standard producers and
 combinators. Each opts into `MeasurableSpaceIteratorLoop.defaultImplementation`; there is no
 fallback for an arbitrary `Iterator`. A custom producer must choose its loop implementation,
-just as in core. The specialized range implementations are in `ForInInstances.Ranges`.
+just as in core. The specialized range implementations are in `ForInInstances.Iterators.Ranges`.
 
 Core producer instances are reused through the conversions in `Iterators.Core`.
 The state and output spaces are supplied by the caller.

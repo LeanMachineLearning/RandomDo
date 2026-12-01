@@ -6,7 +6,6 @@ Authors: David Ledvinka, Gaëtan Serré
 module
 
 public import RandomDo.RDo.Loop
-public import RandomDo.MeasurableSpaceMonad.Instances.Id
 public import RandomDo.Sampling.PCG64
 public import RandomDo.Sampling.StdGen
 public import RandomDo.WP.ForIn
@@ -31,7 +30,7 @@ namespace TestNext.RDo.While
 universe v
 
 def untilHeads {m : (α : Type) → [MeasurableSpace α] → Type v}
-    [MeasurableSpaceMonad m] [MeasurableSpaceForIn m Lean.Loop Unit] (coin : m Bool) : m Nat := rdo
+    [MeasurableSpaceMonad m] [MeasurableSpaceLoop m] (coin : m Bool) : m Nat := rdo
   let mut draws := 0
   repeat rdo
     let b ← coin
@@ -128,7 +127,7 @@ example (coin : StdGenM Bool) :
 
 -- This checks elaboration of a non-Unit, break-free loop without executing it.
 def spin {m : (α : Type) → [MeasurableSpace α] → Type v}
-    [MeasurableSpaceMonad m] [MeasurableSpaceForIn m Lean.Loop Unit] : m Nat := rdo
+    [MeasurableSpaceMonad m] [MeasurableSpaceLoop m] : m Nat := rdo
   repeat rdo
     mPure ()
 

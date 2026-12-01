@@ -7,10 +7,10 @@ module
 
 import all RandomDo.MeasurableSpaceMonad.List
 import RandomDo.MeasurableSpaceMonad.Instances.Measure
-import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 import Mathlib.MeasureTheory.Measure.Prod
 meta import RandomDo.MeasurableSpaceMonad.List
-meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 
 /-!
 # Monadic list regression checks

@@ -6,7 +6,7 @@ Authors: David Ledvinka, Gaëtan Serré
 module
 
 public import Mathlib.Probability.Distributions.Geometric
-public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Loop
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure
 public import RandomDo.RDo.Loop
 public import RandomDo.Sampling.Measure
 public import RandomDo.WP.ForIn
@@ -34,7 +34,8 @@ impose a cutoff or claim that all executions finish within `k + 1` flips.
 
 These bounds are obtained without assuming almost-sure termination. Summing them gives total
 mass at least one for `p ≠ 0`. Probability-preserving steps give total mass at most one, hence
-`untilHeads_prob` and `untilHeads_terminates`. Equality with the geometric distribution follows.
+`untilHeads_prob` and `untilHeads_tendsto_loopContinue`. Equality with the geometric distribution
+follows.
 This uses the existing well-founded variant rule; no probabilistic termination rule is imported.
 
 The zero-probability case checks that a loop which never exits returns zero measure.
@@ -46,14 +47,14 @@ set_option experimental.intrinsic true
 
 @[expose] public section
 
-open MeasureTheory Measure ProbabilityTheory HasBernoulli Std.WP unitInterval
-open scoped ENNReal
+open MeasureTheory Measure ProbabilityTheory HasBernoulli Std.WP unitInterval Filter
+open scoped ENNReal Topology
 
 namespace TestNext.Geometric
 
 /-- Count tails before the first head, using the chosen sampling and loop interpretations. -/
 def untilHeads {m : (α : Type) → [MeasurableSpace α] → Type*}
-    [MeasurableSpaceMonad m] [MeasurableSpaceForIn m Lean.Loop Unit]
+    [MeasurableSpaceMonad m] [MeasurableSpaceLoop m]
     {P : Type} [HasBernoulli m P] (p : P) : m ℕ := rdo
   let mut tails := 0
   while true rdo
@@ -180,12 +181,12 @@ lemma untilHeads_prob {p : unitInterval} (hp : p ≠ 0) :
   constructor
   apply le_antisymm
   · rw [untilHeads_eq_loop]
-    exact loop_apply_univ_le_one measurable_from_nat (step_prob p) 0
+    exact loop_apply_univ_le_one measurable_from_nat (fun a => (step_prob p a).le) 0
   · simpa using geometricMeasure_le_untilHeads hp Set.univ
 
-lemma untilHeads_terminates {p : unitInterval} (hp : p ≠ 0) :
-    Terminates (step p) 0 := by
-  apply (isProbabilityMeasure_loop_iff measurable_from_nat (step_prob p) 0).mp
+lemma untilHeads_tendsto_loopContinue {p : unitInterval} (hp : p ≠ 0) :
+    Tendsto (fun n => loopContinue (step p) n 0 Set.univ) atTop (𝓝 0) := by
+  apply (isProbabilityMeasure_loop_iff_tendsto_loopContinue measurable_from_nat (step_prob p) 0).mp
   simpa [untilHeads_eq_loop] using untilHeads_prob hp
 
 -- Equal total mass upgrades domination to equality of measures.

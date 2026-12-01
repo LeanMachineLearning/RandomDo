@@ -15,6 +15,8 @@ state, and computation universes differ. No measurable structure on the collecti
 individual elements is assumed.
 -/
 
+set_option linter.privateModule false
+
 open MeasureTheory
 
 universe uρ uι u v
@@ -35,4 +37,11 @@ example {α γ : Type*} [MeasurableSpace α] [MeasurableSpace γ]
     {g : α → ForInStep β} {done yield : β → γ}
     (hg : Measurable g) (hd : Measurable done) (hy : Measurable yield) :
     Measurable (fun a => match g a with | .done b => done b | .yield b => yield b) := by
+  fun_prop
+
+-- The exported eliminator rule must compose with a measurable function producing loop steps.
+example {α γ : Type*} [MeasurableSpace α] [MeasurableSpace γ]
+    {g : α → ForInStep β} {done yield : β → γ}
+    (hg : Measurable g) (hd : Measurable done) (hy : Measurable yield) :
+    Measurable (fun a => ForInStep.elim done yield (g a)) := by
   fun_prop

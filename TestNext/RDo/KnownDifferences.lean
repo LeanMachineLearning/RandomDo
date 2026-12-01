@@ -7,7 +7,6 @@ module
 
 import RandomDo.RDo.Core
 import RandomDo.MeasurableSpaceMonad.Lift
-import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
 
 /-!
 # Known differences between `do` and `rdo`
@@ -16,6 +15,10 @@ These are small reproducers for the deferred notation work, checked against Lean
 Each case pairs a working ordinary `do` example with the corresponding `rdo` failure. No concrete
 monad implementation is needed. Core paths and declarations identify where to investigate;
 these notes do not imply that every difference is a core bug.
+
+Inference without an expected result type and terminal pattern bindings with fallback are now
+supported and covered in `TestNext/RDo/Core.lean`. Verification assertions are supported with
+`RandomDo.WP.MeasurableSpaceMonad`; their regression tests are in `TestNext/RDo/Assert.lean`.
 
 A core `do` bug involving assertion-type aliases is recorded separately in
 `TestNext/RDo/CoreInvariantAliases.lean`, which imports only `Std.WP` for a standalone bug report.
@@ -33,63 +36,6 @@ open MeasureTheory
 
 variable {n : Type → Type} [Monad n]
   {m : (α : Type) → [MeasurableSpace α] → Type} [MeasurableSpaceMonad m]
-
-/-! ## Terminal pattern bindings with fallback
-
-`Lean/Elab/BuiltinDo/Let.lean`, `elabDoLetElse`, supplies ordinary `pure PUnit.unit` when the
-success body is absent. Both pure and monadic pattern bindings reach this path, bypassing `DoOps`.
--/
-
-example (x : Option Nat) (fallback : n PUnit) : n PUnit := do
-  let some _ := x | fallback
-
-/-- error: Type mismatch
-  pure PUnit.unit -/
-#guard_msgs (substring := true) in
-example (x : Option Nat) (fallback : m PUnit) : m PUnit := rdo
-  let some _ := x | fallback
-
-example (x : n (Option Nat)) (fallback : n PUnit) : n PUnit := do
-  let some _ ← x | fallback
-
-/-- error: Type mismatch
-  pure PUnit.unit -/
-#guard_msgs (substring := true) in
-example (x : m (Option Nat)) (fallback : m PUnit) : m PUnit := rdo
-  let some _ ← x | fallback
-
--- An explicit success body already works; the failure is not general pattern matching.
-example (x : Option Nat) (fallback : m PUnit) :
-    (rdo
-      let some _ := x | fallback
-      return : m PUnit) =
-    (match x with | some _ => mPure PUnit.unit | none => fallback) := by
-  cases x <;> rfl
-
-/-! ## Inferring the monad without an expected result type
-
-`Lean/Elab/Do/Basic.lean`, `extractMonadInfo.mkUnknownMonadResult`, creates a monad metavariable
-of type `Type u → Type v`. A measurable monad also takes a measurable-space instance argument.
--/
-
-example (x : n Nat) := do
-  let a ← x
-  return a + 1
-
-/-- error: Type mismatch
-  x
-has type
-  m ℕ
-but is expected to have type -/
-#guard_msgs (substring := true) in
-example (x : m Nat) := rdo
-  let a ← x
-  return a + 1
-
--- Supplying the expected type allows `randOps.splitMonadApp?` to recognise the monad.
-example (x : m Nat) : (rdo
-    let a ← x
-    return a + 1 : m Nat) = x >>=ₘ fun a => mPure (a + 1) := rfl
 
 /-! ## Coercion of the value returned by an action
 

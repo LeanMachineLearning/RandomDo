@@ -6,7 +6,7 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure
-public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array.Basic
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 public import RandomDo.Measurable
 public import RandomDo.Tactic.IsMarkov.ForInStep

@@ -5,23 +5,23 @@ Authors: David Ledvinka
 -/
 module
 
-import RandomDo.MeasurableSpaceMonad.ForInInstances.Array.Basic
+import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Instances
 import RandomDo.MeasurableSpaceMonad.ForInInstances.List
-import RandomDo.MeasurableSpaceMonad.ForInInstances.Ranges
+import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Ranges
 import RandomDo.MeasurableSpaceMonad.Instances.Measure
-import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 import RandomDo.RDo.Loop
 import Std.Data.Iterators
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
 import all Init.Data.Iterators.Basic
 import all Init.Data.Range.Polymorphic.RangeIterator
 import all Std.Data.Iterators.Producers.Range
-meta import RandomDo.MeasurableSpaceMonad.ForInInstances.Array.Basic
+meta import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 meta import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Instances
 meta import RandomDo.MeasurableSpaceMonad.ForInInstances.List
-meta import RandomDo.MeasurableSpaceMonad.ForInInstances.Ranges
-meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+meta import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Ranges
+meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 meta import RandomDo.RDo.Loop
 meta import Std.Data.Iterators
 

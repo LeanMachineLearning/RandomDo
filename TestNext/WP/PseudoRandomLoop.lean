@@ -7,8 +7,8 @@ module
 
 import RandomDo.RDo.Loop
 import RandomDo.WP.ForIn
-import RandomDo.WP.PseudoRandom
-import RandomDo.WP.WithSampling
+import TestNext.WP.PseudoRand
+import TestNext.WP.WithSampling
 import RandomDo.Sampling.PCG64
 import RandomDo.Sampling.StdGen
 import Lean.Elab.Tactic.VCGen

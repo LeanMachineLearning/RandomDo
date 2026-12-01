@@ -5,9 +5,9 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module  -- shake: keep-all --deprecated_module: ignore
 
-public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array.Basic
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Instances
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
-public import RandomDo.MeasurableSpaceMonad.ForInInstances.Ranges
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Ranges
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop

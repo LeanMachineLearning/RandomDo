@@ -10,7 +10,6 @@ public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Erased
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
 public import RandomDo.MeasurableSpaceMonad.ForIn
 public import RandomDo.RDo.Core
--- Reuse core's private assertion-binder and loop-state helpers.
 meta import all Lean.Elab.BuiltinDo.For
 meta import RandomDo.WP.ForIn
 

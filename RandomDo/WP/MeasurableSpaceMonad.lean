@@ -7,6 +7,8 @@ module
 
 public import RandomDo.MeasurableSpaceMonad.Defs
 public import Std.WP.Triple.SpecLemmas
+public import Std.WP.Monad.Instances
+public import Std.WP.Gadget.Assert
 
 /-!
 # Weakest-precondition interpretations of measurable space monads
@@ -21,6 +23,12 @@ of core Lean's `WPMonad`.
 open Lean.Order MeasureTheory Std.WP
 
 universe u v w w'
+
+variable {m : (α : Type u) → [MeasurableSpace α] → Type v}
+  [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
+  {Pred : Type w} {EPred : Type w'} [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred]
+  {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+  {pre : Pred} {epost : EPred}
 
 namespace MeasureTheory
 
@@ -53,23 +61,19 @@ class WPMeasurableSpaceMonad (m : (α : Type u) → [MeasurableSpace α] → Typ
 
 attribute [fun_prop] WPMeasurableSpaceMonad.measurable_wp
 
+instance : WPMeasurableSpaceMonad MId Prop EStack⟨⟩ where
+  toWP _ := inferInstanceAs (WP (Id _) _ Prop EStack⟨⟩)
+  measurable_wp hpost _ := hpost
+  mPure_le_wp_mPure _ _ _ _ := PartialOrder.rel_refl
+  mBind_le_wp_mBind _ _ _ _ _ _ := PartialOrder.rel_refl
 
 /-- A monadic `WP` interpretation is sourced from the monad's `WPMeasurableSpaceMonad` instance.
 Low priority so a program type with a bespoke `WP` (e.g. a non-monadic one) is preferred. -/
 instance (priority := low) WPMeasurableSpaceMonad.instWP
-    {m : (α : Type u) → [MeasurableSpace α] → Type v}
-    {Pred : Type w} {EPred : Type w'} {α : Type u} [MeasurableSpace α]
-    [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred]
     [inst : WPMeasurableSpaceMonad m Pred EPred] : WP (m α) α Pred EPred :=
   inst.toWP α
 
-theorem WPMeasurableSpaceMonad.mMap_le_wp_mMap
-    {m : (α : Type u) → [MeasurableSpace α] → Type v}
-    [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    {Pred : Type w} {EPred : Type w'} [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred]
-    [WPMeasurableSpaceMonad m Pred EPred]
-    {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+theorem WPMeasurableSpaceMonad.mMap_le_wp_mMap [WPMeasurableSpaceMonad m Pred EPred]
     (f : α → β) (x : m α) (hf : Measurable f) :
     ∀ post epost, Measurable post →
       wp x (fun a => post (f a)) epost ⊑ wp (f <$>ₘ x) post epost := by
@@ -82,14 +86,9 @@ theorem WPMeasurableSpaceMonad.mMap_le_wp_mMap
 
 end MeasureTheory
 
-variable {m : (α : Type u) → [MeasurableSpace α] → Type v}
-  [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-  {Pred : Type w} {EPred : Type w'} [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred]
-  [WPMeasurableSpaceMonad m Pred EPred]
-  {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
-  {pre : Pred} {epost : EPred}
-
 namespace Std.WP.Triple
+
+variable [WPMeasurableSpaceMonad m Pred EPred]
 
 theorem mPure {post : α → Pred} (a : α) (h : pre ⊑ post a) (hpost : Measurable post) :
     Triple (MeasureTheory.mPure (f := m) a) pre post epost :=
@@ -115,6 +114,10 @@ end Std.WP.Triple
 
 namespace MeasureTheory.WP
 
+section MonadSpec
+
+variable [WPMeasurableSpaceMonad m Pred EPred]
+
 @[spec] theorem Spec.mPure (a : α) {post : α → Pred} (hpost : Measurable post) :
     Triple (MeasureTheory.mPure (f := m) a) (post a) post epost :=
   Triple.mPure a PartialOrder.rel_refl hpost
@@ -130,5 +133,31 @@ namespace MeasureTheory.WP
     (hf : Measurable f) (hpost : Measurable post) :
     Triple (f <$>ₘ x) (wp x (fun a => post (f a)) epost) post epost :=
   Triple.mMap f x (Triple.intro PartialOrder.rel_refl) hf hpost
+
+end MonadSpec
+
+section Assert
+
+set_option linter.unusedVariables false in
+/-- A no-op computation used as a verification gadget to inject assertions into the program.
+
+The `as` parameter is the assertion to be checked. At runtime, `assertGadget` is simply
+`mPure ⟨⟩`. Analogue of core's `Std.WP.Gadget.assertGadget`. -/
+@[nolint unusedArguments]
+def assertGadget [WPMeasurableSpaceMonad m Pred EPred] (as : Pred) : m PUnit := mPure ⟨⟩
+
+variable [WPMeasurableSpaceMonad m Pred EPred]
+
+@[fun_prop] theorem measurable_assertGadget {α : Type*} [MeasurableSpace α] (as : α → Pred) :
+    Measurable (fun a => assertGadget (m := m) (as a)) := measurable_const
+
+@[spec] theorem Spec.assertGadget (as : Pred) [Heyting Pred]
+    {post : PUnit → Pred} :
+    Triple (WP.assertGadget (m := m) as) (as ⊓ (as ⇨ post ⟨⟩)) post epost := by
+  simpa [WP.assertGadget] using
+    (Triple.mPure (m := m) (pre := as ⊓ (as ⇨ post ⟨⟩)) (post := post) (epost := epost)
+      ⟨⟩ meet_himp_le (by fun_prop))
+
+end Assert
 
 end MeasureTheory.WP

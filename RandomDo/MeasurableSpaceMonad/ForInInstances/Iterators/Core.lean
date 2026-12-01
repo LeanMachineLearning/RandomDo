@@ -6,7 +6,6 @@ Authors: David Ledvinka
 module
 
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Basic
-public import RandomDo.MeasurableSpaceMonad.Instances.Id
 
 /-!
 # Core iterator producers in measurable space monads

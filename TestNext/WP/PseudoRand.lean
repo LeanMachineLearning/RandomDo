@@ -5,8 +5,8 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
-public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
-public import RandomDo.WP.Id
+public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
+public import RandomDo.WP.MeasurableSpaceMonad
 
 /-!
 # Weakest preconditions of pseudorandom computations

@@ -149,7 +149,7 @@ private def measurableControl (xs : List Nat) :
 -- Exercise each annotation branch while the unbounded-loop implementation remains abstract.
 section Loop
 
-variable [MeasurableSpaceForIn m Lean.Loop Unit]
+variable [MeasurableSpaceLoop m]
 
 private def loopInvariant : m Nat := rdo
   let mut remaining := 5

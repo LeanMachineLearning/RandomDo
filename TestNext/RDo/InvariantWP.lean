@@ -44,7 +44,7 @@ example (xs : List Nat) : m Nat := rdo
 
 -- The lambda form of `decreasing` uses the same assertion-state inference. This remains
 -- polymorphic over the unbounded-loop implementation.
-example [MeasurableSpaceForIn m Lean.Loop Unit] : m Nat := rdo
+example [MeasurableSpaceLoop m] : m Nat := rdo
   let mut remaining := 5
   for _ in Lean.Loop.mk
     invariant done (lo, hi) => done → lo ≤ remaining ∧ remaining ≤ hi
@@ -88,7 +88,7 @@ example (xs : List Nat) : m Unit := rdo
     mPure ()
 
 -- Unbounded-loop invariants and decreasing clauses use the same normalized assertion type.
-example [MeasurableSpaceForIn m Lean.Loop Unit] : m Nat := rdo
+example [MeasurableSpaceLoop m] : m Nat := rdo
   let mut remaining := 5
   for _ in Lean.Loop.mk
     invariant done n (lo, hi) => done → n ≤ lo ∧ lo ≤ remaining ∧ remaining ≤ hi

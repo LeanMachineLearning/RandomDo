@@ -1,6 +1,5 @@
 module
 
-public import RandomDo.MeasurableSpaceMonad.Instances.Id
 public import RandomDo.NumLean.Distributions
 public import RandomDo.Tactic.IsMarkov.Deriving
 public import RandomDo.RDo.Loop

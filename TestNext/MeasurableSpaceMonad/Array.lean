@@ -7,9 +7,9 @@ module
 
 import all RandomDo.MeasurableSpaceMonad.Array
 import RandomDo.MeasurableSpaceMonad.Instances.Measure
-import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 meta import RandomDo.MeasurableSpaceMonad.Array
-meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 
 /-!
 # Measurable space monadic array regression checks

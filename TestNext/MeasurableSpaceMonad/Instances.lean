@@ -6,7 +6,7 @@ Authors: David Ledvinka
 module
 
 import RandomDo.MeasurableSpaceMonad.Instances.Measure
-import RandomDo.MeasurableSpaceMonad.Instances.PseudoRandom
+import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 import RandomDo.RDo.Core
 
 /-!
@@ -27,6 +27,18 @@ example {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
       let a ← μ
       return f a : Measure β) = μ.map f :=
   Measure.bind_dirac_eq_map μ hf
+
+-- Evaluation through a measure's function coercion must compose with a measurable family.
+example {α β ι : Type*} [MeasurableSpace α] [MeasurableSpace β] [Countable ι]
+    {μ : ι → α → Measure β} (hμ : ∀ i, Measurable (μ i))
+    {s : Set β} (hs : MeasurableSet s) : Measurable (fun a => ∑' i, μ i a s) := by
+  fun_prop
+
+-- The countable-sum rule must also work before evaluating the resulting measure.
+example {α β ι : Type*} [MeasurableSpace α] [MeasurableSpace β] [Countable ι]
+    {μ : ι → α → Measure β} (hμ : ∀ i, Measurable (μ i)) :
+    Measurable (fun a => Measure.sum fun i => μ i a) := by
+  fun_prop
 
 -- The transformer preserves both draws, the final state, and the base monad's effects.
 -- No measurable space or countability assumption is needed on the generator for execution.
