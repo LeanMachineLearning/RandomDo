@@ -1,122 +1,113 @@
 module
 
-public import Test.Common
+import RandomDo.RDo.Core
 
 set_option linter.style.header false
+set_option linter.privateModule false
 
 /-!
-# `rdo`: branching
+# Branching and early return in `rdo`
 
-Every branching `do` element goes through core's elaborators, which build the block out of the
-`DoOps` that `rdo` supplies. Each shape is checked here to make sure the substituted `mPure` and
-`mBind` reach it.
+The branch actions are arbitrary, making their selection and sequencing part of each equality.
 -/
 
-open MeasureTheory ProbabilityTheory
-
-@[expose] public section
+open MeasureTheory
 
 namespace Test.Control
 
-/-- `if … then … else`, branching the whole rest of the block. -/
-def branch (n : ℕ) : MId ℕ := rdo
-  if n = 0 then
-    return 100
+universe v
+
+variable {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
+  {α β : Type} [MeasurableSpace α] [MeasurableSpace β]
+
+private def branch (choose : Bool) (left right : m α) : m α := rdo
+  if choose then
+    left
   else
-    return n
+    right
 
-example : Id.run (branch 0) = 100 := rfl
+-- An `if` with an `else` runs exactly the selected branch.
+example (choose : Bool) (left right : m α) :
+    branch choose left right = (if choose then left else right) := by
+  cases choose <;> rfl
 
-example : Id.run (branch 5) = 5 := rfl
+private def updateIf (a : α) (b : β) (choose : Bool)
+    (left : α → m α) (right : β → m β) : m (α × β) := rdo
+  let mut x := a
+  let mut y := b
+  if choose then
+    x ← left x
+    y ← right y
+  return (x, y)
 
-/-- `if` with no `else`: the block carries on afterwards. -/
-def clampZero (n : ℕ) : MId ℕ := rdo
-  let mut s := n
-  if n = 0 then
-    s := 100
-  return s
+-- With no `else`, the false branch preserves both variables; the true branch updates them in order.
+example (a : α) (b : β) (choose : Bool) (left : α → m α) (right : β → m β) :
+    updateIf a b choose left right =
+    (if choose then
+      left a >>=ₘ fun x ↦ right b >>=ₘ fun y ↦ mPure (x, y)
+    else mPure (a, b)) := by
+  cases choose <;> rfl
 
-example : Id.run (clampZero 0) = 100 := rfl
-
-example : Id.run (clampZero 5) = 5 := rfl
-
-/-- Nested branches. -/
-def nestedIf (a b : ℕ) : MId ℕ := rdo
-  if a = 0 then
-    if b = 0 then
-      return 0
-    else
-      return 1
-  else
-    return 2
-
-example : Id.run (nestedIf 0 0) = 0 := rfl
-
-example : Id.run (nestedIf 0 1) = 1 := rfl
-
-example : Id.run (nestedIf 1 0) = 2 := rfl
-
-/-- A dependent `if`, whose branch uses the proof it introduces. -/
-def headOr (xs : List ℕ) : MId ℕ := rdo
+private def headOr (xs : List Nat) (fallback : m Nat) : m Nat := rdo
   if h : 0 < xs.length then
     return xs[0]'h
   else
-    return 0
+    fallback
 
-example : Id.run (headOr [7, 8]) = 7 := rfl
+-- The proof introduced by a dependent `if` is available for a bounds-checked access in its branch.
+example (xs : List Nat) (fallback : m Nat) :
+    headOr xs fallback = (if h : 0 < xs.length then mPure (xs[0]'h) else fallback) := rfl
 
-example : Id.run (headOr []) = 0 := rfl
+private def matchAction [MeasurableSpace (Option α)]
+    (x : m (Option α)) (next : α → m β) (fallback : m β) : m β := rdo
+  match ← x with
+  | some a => next a
+  | none => fallback
 
-/-- A `match` on a value bound by `←`. -/
-def matchArrow (o : Option ℕ) : MId ℕ := rdo
-  match ← (o : MId (Option ℕ)) with
-  | none => return 0
-  | some n => return n + 1
+-- `match ←` runs its source action once, then selects a branch using the returned value.
+example [MeasurableSpace (Option α)] (x : m (Option α)) (next : α → m β) (fallback : m β) :
+    matchAction x next fallback =
+    x >>=ₘ (fun o ↦ match o with | some a => next a | none => fallback) := rfl
 
-example : Id.run (matchArrow (some 4)) = 5 := rfl
+private def matchValue (x : Option α) (next : α → m β) (fallback : m β) : m β := rdo
+  match x with
+  | some a => next a
+  | none => fallback
 
-example : Id.run (matchArrow none) = 0 := rfl
+-- A pure `match` selects the corresponding action and makes its pattern variable available.
+example (x : Option α) (next : α → m β) (fallback : m β) :
+    matchValue x next fallback =
+    (match x with | some a => next a | none => fallback) := by
+  cases x <;> rfl
 
-/-- A pure `match` inside the block. -/
-def matchPure (o : Option ℕ) : MId ℕ := rdo
-  let v ← (o : MId (Option ℕ))
-  match v with
-  | none => return 0
-  | some n => return n + 1
-
-example : Id.run (matchPure (some 4)) = 5 := rfl
-
-/-- `if let`. -/
-def ifLet (o : Option ℕ) : MId ℕ := rdo
-  let v ← (o : MId (Option ℕ))
-  if let some n := v then
-    return n + 1
+private def ifLet (x : Option α) (next : α → m β) (fallback : m β) : m β := rdo
+  if let some a := x then
+    next a
   else
-    return 0
+    fallback
 
-example : Id.run (ifLet (some 4)) = 5 := rfl
+-- `if let` passes the matched value to the success action and uses the fallback on failure.
+example (x : Option α) (next : α → m β) (fallback : m β) :
+    ifLet x next fallback = (match x with | some a => next a | none => fallback) := by
+  cases x <;> rfl
 
-example : Id.run (ifLet none) = 0 := rfl
+private def unlessThen (skip : Bool) (action : m PUnit) (next : m α) : m α := rdo
+  unless skip do
+    action
+  next
 
-/-- `unless`. -/
-def unlessFlag (b : Bool) : MId ℕ := rdo
-  let mut s := 0
-  unless b do
-    s := 1
-  return s
+-- `unless` runs its action only when the condition is false, then continues with the next action.
+example (skip : Bool) (action : m PUnit) (next : m α) :
+    unlessThen skip action next = (if skip then next else action >>=ₘ fun _ ↦ next) := by
+  cases skip <;> rfl
 
-example : Id.run (unlessFlag true) = 0 := rfl
+private def earlyReturn (stop : Bool) (a : α) (next : m α) : m α := rdo
+  if stop then return a
+  next
 
-example : Id.run (unlessFlag false) = 1 := rfl
-
-/-- Branching on a value drawn from a genuine distribution. -/
-noncomputable def fairCoinBranch : Measure ℕ := rdo
-  let b ← fairCoin
-  if b then
-    return 1
-  else
-    return 0
+-- An early return bypasses the following action; the other branch still runs it.
+example (stop : Bool) (a : α) (next : m α) :
+    earlyReturn stop a next = (if stop then mPure a else next) := by
+  cases stop <;> rfl
 
 end Test.Control
-
-end
