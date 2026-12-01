@@ -67,7 +67,8 @@ end Lean.Order
 namespace MeasureTheory.Measure
 
 /-- `Measure`'s `WP` interpretation: nonnegative extended real assertions and no exceptions. -/
-noncomputable instance wpInst {α : Type*} [MeasurableSpace α] :
+@[nolint defsWithUnderscore]
+noncomputable instance {α : Type*} [MeasurableSpace α] :
     WP (Measure α) α ℝ≥0∞ EStack⟨⟩ where
   wpTrans μ := ⟨fun Q _ ↦ ∫⁻ x, Q x ∂μ⟩
   wp_trans_monotone _ := fun _ _ _ _ _ hQ ↦ lintegral_mono hQ
