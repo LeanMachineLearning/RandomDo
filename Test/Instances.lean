@@ -53,8 +53,8 @@ noncomputable def twiceCoin : Measure ℕ := twice (m := Measure) (rdo
   let b ← fairCoin
   return (if b then 1 else 0))
 
-/-- At `PseudoRandomM` it is an executable sampler. -/
-def twiceRandom : PseudoRandomM ℕ := twice (m := PseudoRandomM) (rdo
+/-- At `PseudoRand StdGen` it is an executable sampler. -/
+def twiceRandom : PseudoRand StdGen ℕ := twice (m := PseudoRand StdGen) (rdo
   let b ← Random.randBool
   return (if b then 1 else 0))
 
@@ -73,8 +73,8 @@ noncomputable def sumOverMeasure : Measure ℕ :=
     let b ← fairCoin
     return (if b then x else 0))
 
-def sumOverRandom : PseudoRandomM ℕ :=
-  sumOver (m := PseudoRandomM) [1, 2, 3] (fun x ↦ rdo
+def sumOverRandom : PseudoRand StdGen ℕ :=
+  sumOver (m := PseudoRand StdGen) [1, 2, 3] (fun x ↦ rdo
     let b ← Random.randBool
     return (if b then x else 0))
 

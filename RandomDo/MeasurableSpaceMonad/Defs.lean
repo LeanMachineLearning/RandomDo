@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Ledvinka
+Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
@@ -263,14 +263,25 @@ attribute [fun_prop] measurable_mPure measurable_mBind
 attribute [simp] mPure_mBind mBind_assoc mBind_mPure_comp
 attribute [grind <=] mPure_mBind
 
-instance : LawfulMeasurableSpaceMonad MId where
+theorem LawfulMeasurableSpaceMonad.ofLawfulMonad (m : Type u → Type v)
+    [Monad m] [LawfulMonad m]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)]
+    (hpure : ∀ {α : Type u} [MeasurableSpace α],
+      Measurable (mPure : α → Monad.toMeasurableSpaceMonad m α))
+    (hbind : ∀ {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+      {f : α → Monad.toMeasurableSpaceMonad m β}, Measurable f →
+        Measurable (fun x : Monad.toMeasurableSpaceMonad m α ↦ x >>=ₘ f)) :
+    LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m) where
   mMap_const := rfl
-  id_mMap _ := rfl
-  measurable_mPure {_} _ := measurable_id
-  measurable_mBind hf := hf
+  id_mMap x := bind_pure x
+  measurable_mPure := @hpure
+  measurable_mBind := @hbind
   mBind_mPure_comp _ _ := rfl
-  mPure_mBind _ _ _ := rfl
-  mBind_assoc _ _ _ _ _ := rfl
+  mPure_mBind x f _ := pure_bind x f
+  mBind_assoc x f g _ _ := bind_assoc x f g
+
+instance : LawfulMeasurableSpaceMonad MId :=
+  .ofLawfulMonad Id (fun {_} _ ↦ measurable_id) (fun {_ _} _ _ _ hf ↦ hf)
 
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
   [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
