@@ -294,11 +294,8 @@ instance [LawfulMeasurableSpaceMonadLiftFunction lift] :
 
 section LiftBind
 
--- As in core, specialize the lift-and-bind laws to `mPure` to recover the lifting laws.
--- The same specialization also recovers measurability using the supplied measurable space.
-instance [LawfulMeasurableSpaceMonadLiftBindFunction (m := m) (n := n)
-    (fun _ _ _ _ f x => lift x >>=ₘ f)] [LawfulMeasurableSpaceMonad n] :
-    LawfulMeasurableSpaceMonadLiftFunction lift where
+instance [LawfulMeasurableSpaceMonadLiftBindFunction (n := n) (fun _ _ _ _ f x => lift x >>=ₘ f)]
+    [LawfulMeasurableSpaceMonad n] : LawfulMeasurableSpaceMonadLiftFunction lift where
   measurable_lift {α} _ := by
     simpa using LawfulMeasurableSpaceMonadLiftBindFunction.measurable_liftBind (m := m) (n := n)
       (liftBind := fun _ _ _ _ f x => lift x >>=ₘ f) (γ := α) (δ := α) mPure (by fun_prop)
