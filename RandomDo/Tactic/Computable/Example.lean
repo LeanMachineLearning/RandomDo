@@ -6,7 +6,7 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import RandomDo.Monad.Instances
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure
 public import RandomDo.RDo
 public import RandomDo.NumLean.Distributions
 public import RandomDo.Tactic.Computable.Deriving

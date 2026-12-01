@@ -5,8 +5,9 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import RandomDo.Monad.Instances
-public import RandomDo.Monad.ForInInstances
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 public import RandomDo.Measurable
 public import RandomDo.Tactic.IsMarkov.ForInStep
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
@@ -150,22 +151,22 @@ private lemma list_loop {as : List ι}
     {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
     (hf : ∀ a h, IsMarkov fun p : γ × σ ↦ f p.1 a h p.2) :
     ∀ as' (h : ∃ bs, bs ++ as' = as),
-      IsMarkov fun p : γ × σ ↦ List.measurableSpaceForIn'.loop as (f p.1) as' p.2 h := by
+      IsMarkov fun p : γ × σ ↦ List.mForIn'.loop as (f p.1) as' p.2 h := by
   intro as'
   induction as' with
   | nil =>
     intro h
-    simpa only [List.measurableSpaceForIn'.loop.eq_1] using
+    simpa only [List.mForIn'.loop.eq_1] using
       IsMarkov.mPure_comp (g := fun p : γ × σ ↦ p.2) measurable_snd
   | cons a as' ih =>
     intro h
     obtain ⟨bs, rfl⟩ := h
     have h' : ∃ bs', bs' ++ as' = bs ++ a :: as' := ⟨bs ++ [a], by simp⟩
-    simp only [List.measurableSpaceForIn'.loop.eq_2]
+    simp only [List.mForIn'.loop.eq_2]
     refine IsMarkov.mBind ?_ ?_
     · infer_instance
     · refine loop_tail
-        (rest := fun c b ↦ List.measurableSpaceForIn'.loop (bs ++ a :: as') (f c) as' b h') ?_ ?_ ?_
+        (rest := fun c b ↦ List.mForIn'.loop (bs ++ a :: as') (f c) as' b h') ?_ ?_ ?_
       · infer_instance
       · simp
       · simp
@@ -224,16 +225,16 @@ traversed, as long as the body ignores the membership proofs. -/
 private lemma loop_eq_listLoop (g : ι → σ → Measure (ForInStep σ)) :
     ∀ (l : List ι) (b : σ) (as : List ι) (f : (a : ι) → a ∈ as → σ → Measure (ForInStep σ))
       (_hf : ∀ a h b, f a h b = g a b) (h : ∃ bs, bs ++ l = as),
-      List.measurableSpaceForIn'.loop as f l b h = listLoop g l b := by
+      List.mForIn'.loop as f l b h = listLoop g l b := by
   intro l
   induction l with
   | nil =>
     intro b as f _hf h
-    rw [List.measurableSpaceForIn'.loop.eq_1]
+    rw [List.mForIn'.loop.eq_1]
     rfl
   | cons a l ih =>
     intro b as f hf h
-    rw [List.measurableSpaceForIn'.loop.eq_2, hf]
+    rw [List.mForIn'.loop.eq_2, hf]
     change _ = g a b >>=ₘ _
     refine MeasurableSpaceBind.bind_congr fun step ↦ ?_
     cases step with
