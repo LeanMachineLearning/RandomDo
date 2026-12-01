@@ -5,29 +5,30 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Collections
-public import RandomDo.MeasurableSpaceMonad.ForIn
-public import RandomDo.RDo.Core
+public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 
 /-!
-# Iteration over arrays and vectors
+# Array and vector iteration on measurable spaces
 
-The direct `MeasurableSpaceForIn'` implementations for arrays and vectors. The array loop has
-an optimized implementation using machine-word indices; the vector instance delegates to it.
+This file defines the `MeasurableSpaceForIn'` instances for looping over `Array`s and `Vector`s in
+`rdo` notation, together with their laws. Mirroring core Lean, these operations have optimized
+unsafe implementations which are used at runtime.
 -/
 
 @[expose] public section
 
-universe u v
-
 open MeasureTheory
 
-variable {α : Type u} [mα : MeasurableSpace α] {m : (α : Type u) → [MeasurableSpace α] → Type v}
+universe u v w
 
-/-- Compiler implementation for `mForIn` -/
-@[inline] unsafe def Array.measurableSpaceForIn'Unsafe [MeasurableSpaceMonad m]
-  {β : Type u} [mβ : MeasurableSpace β]
-  (as : Array α) (b : β) (f : (a : α) → a ∈ as → β → m (ForInStep β)) : m β :=
+variable {α : Type u} {β : Type v} [MeasurableSpace β]
+  {m : (γ : Type v) → [MeasurableSpace γ] → Type w} [MeasurableSpaceMonad m]
+
+namespace Array
+
+/-- Compiler implementation of `Array.mForIn'`. Analogue of core's `Array.forIn'Unsafe`. -/
+@[inline] unsafe def mForIn'Unsafe
+    (as : Array α) (b : β) (f : (a : α) → a ∈ as → β → m (ForInStep β)) : m β :=
   let sz := as.usize
   let rec @[specialize, nolint docBlame] loop (i : USize) (b : β) : m β := rdo
     if i < sz then
@@ -39,11 +40,10 @@ variable {α : Type u} [mα : MeasurableSpace α] {m : (α : Type u) → [Measur
       mPure b
   loop 0 b
 
-/-- Reference implementation for `mForIn'` -/
-@[implemented_by Array.measurableSpaceForIn'Unsafe]
-protected def Array.measurableSpaceForIn' [MeasurableSpaceMonad m]
-  {β : Type u} [mβ : MeasurableSpace β]
-  (as : Array α) (b : β) (f : (a : α) → a ∈ as → β → m (ForInStep β)) : m β :=
+/-- Reference implementation for `Array.mForIn'`. Analogue of core's `Array.forIn'`. -/
+@[implemented_by Array.mForIn'Unsafe]
+protected def mForIn'
+    (as : Array α) (b : β) (f : (a : α) → a ∈ as → β → m (ForInStep β)) : m β :=
   let rec @[nolint docBlame] loop (i : Nat) (h : i ≤ as.size) (b : β) : m β := rdo
     match i, h with
     | 0,   _ => mPure b
@@ -56,9 +56,47 @@ protected def Array.measurableSpaceForIn' [MeasurableSpaceMonad m]
       | ForInStep.yield b => loop i (Nat.le_of_lt h') b
   loop as.size (Nat.le_refl _) b
 
-instance [MeasurableSpaceMonad m] : MeasurableSpaceForIn' m (Array α) α inferInstance where
-  mForIn' := Array.measurableSpaceForIn'
+instance : MeasurableSpaceForIn' m (Array α) α inferInstance where
+  mForIn' := Array.mForIn'
 
-instance {n : ℕ} [MeasurableSpaceMonad m] :
-    MeasurableSpaceForIn' m (Vector α n) α inferInstance where
-  mForIn' xs b f := Array.measurableSpaceForIn' xs.toArray b (fun a h b ↦ f a (by simpa using h) b)
+@[simp] theorem mForIn'_eq_mForIn' :
+    Array.mForIn' (m := m) (α := α) (β := β) = mForIn' := rfl
+
+end Array
+
+namespace Vector
+
+instance {n : ℕ} : MeasurableSpaceForIn' m (Vector α n) α inferInstance where
+  mForIn' xs b f := Array.mForIn' xs.toArray b (fun a h b ↦ f a (by simpa using h) b)
+
+end Vector
+
+namespace List
+
+@[simp] theorem mForIn'_loop_toArray (l : List α)
+    (f : (a : α) → a ∈ l.toArray → β → m (ForInStep β)) (i : Nat)
+    (h : i ≤ l.length) (b : β) :
+    Array.mForIn'.loop l.toArray f i h b =
+      mForIn' (l.drop (l.length - i)) b
+        (fun a ha b ↦ f a (by simpa using mem_of_mem_drop ha) b) := by
+  induction i generalizing l b with
+  | zero => simp [Array.mForIn'.loop]
+  | succ i ih =>
+    simp only [Array.mForIn'.loop, size_toArray, getElem_toArray, ih]
+    have t : l.drop (l.length - (i + 1)) =
+        l[l.length - i - 1] :: l.drop (l.length - i) := by
+      rw [Nat.sub_add_eq, drop_eq_getElem_cons (by omega), Nat.sub_add_cancel (by omega)]
+    simp only [t, mForIn'_cons, Nat.sub_sub, Nat.add_comm]
+    congr
+
+@[simp, grind =] theorem mForIn'_toArray (l : List α) (b : β)
+    (f : (a : α) → a ∈ l.toArray → β → m (ForInStep β)) :
+    mForIn' l.toArray b f = mForIn' l b (fun a ha b ↦ f a (mem_toArray.mpr ha) b) := by
+  rw [← Array.mForIn'_eq_mForIn', Array.mForIn', mForIn'_loop_toArray]
+  simp
+
+@[simp, grind =] theorem mForIn_toArray (l : List α) (b : β) (f : α → β → m (ForInStep β)) :
+    mForIn l.toArray b f = mForIn l b f :=
+  mForIn'_toArray l b (fun a _ b ↦ f a b)
+
+end List
