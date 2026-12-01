@@ -108,23 +108,23 @@ the strip in its low byte, then the sign, then a 52-bit abscissa; the tail takes
 further bit of that same abscissa, as numpy does. -/
 @[inline] def standardNormal : RandPCG IO Float :=
   ziggurat Ziggurat.ki Ziggurat.wi Ziggurat.fi
-    (fun r =>
+    (fun r ↦
       let idx := (r &&& 0xFF).toNat
       let r := r >>> 8
       (idx, (r >>> 1) &&& 0x000FFFFFFFFFFFFF, (r &&& 1) == 1))
-    (fun x => Float.exp ((-0.5) * x * x))
-    (fun rabs => normalTail (((rabs >>> 8) &&& 1) == 1))
+    (fun x ↦ Float.exp ((-0.5) * x * x))
+    (fun rabs ↦ normalTail (((rabs >>> 8) &&& 1) == 1))
 
 /-- Sample from the standard exponential, as numpy's `random_standard_exponential`. The 64-bit
 output is first shifted by three, then gives the strip in its low byte and a 53-bit abscissa; the
 tail is the exponential's own, memoryless, so one draw beyond `Ziggurat.expR` suffices. -/
 @[inline] def standardExponential : RandPCG IO Float :=
   ziggurat Ziggurat.ke Ziggurat.we Ziggurat.fe
-    (fun r =>
+    (fun r ↦
       let r := r >>> 3
       ((r &&& 0xFF).toNat, r >>> 8, false))
-    (fun x => Float.exp (-x))
-    (fun _ => do return Ziggurat.expR - Float.log1p (-(← random)))
+    (fun x ↦ Float.exp (-x))
+    (fun _ ↦ do return Ziggurat.expR - Float.log1p (-(← random)))
 
 /-- Draw random samples from a normal (Gaussian) distribution. -/
 @[inline] def normal (loc : Float := 0) (scale : Float := 1) : RandPCG IO Float := do

@@ -218,7 +218,7 @@ private noncomputable def listLoop (g : ι → σ → Measure (ForInStep σ)) :
     List ι → σ → Measure σ
   | [], b => mPure b
   | a :: l, b => g a b >>=ₘ fun step ↦
-      ForInStep.casesOn (motive := fun _ => Measure σ) step mPure fun b' ↦ listLoop g l b'
+      ForInStep.casesOn (motive := fun _ ↦ Measure σ) step mPure fun b' ↦ listLoop g l b'
 
 /-- The reference implementation does not depend on the ambient list, only on the suffix being
 traversed, as long as the body ignores the membership proofs. -/

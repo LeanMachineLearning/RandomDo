@@ -36,7 +36,7 @@ variable {α : Type w} {m : (α : Type u) → [MeasurableSpace α] → Type v}
 protected def mForIn' (as : @& List α) (init : β)
     (f : (a : α) → a ∈ as → β → m (ForInStep β)) : m β :=
   let rec @[specialize, nolint docBlame]
-    loop : (as' : @& List α) → (b : β) → Exists (fun bs => bs ++ as' = as) → m β
+    loop : (as' : @& List α) → (b : β) → Exists (fun bs ↦ bs ++ as' = as) → m β
       | [], b, _    => mPure b
       | a::as', b, h => rdo
         have : a ∈ as := by
@@ -47,7 +47,7 @@ protected def mForIn' (as : @& List α) (init : β)
         match (← f a this b) with
         | ForInStep.done b  => mPure b
         | ForInStep.yield b =>
-          have : Exists (fun bs => bs ++ as' = as) :=
+          have : Exists (fun bs ↦ bs ++ as' = as) :=
             have ⟨bs, h⟩ := h
             ⟨bs ++ [a], by rw [← h, append_cons (bs := as')]⟩
           loop as' b this
@@ -89,7 +89,7 @@ theorem mForIn'_loop_congr {as bs xs : List α}
     mForIn' (a :: as) b f = f a mem_cons_self b >>=ₘ
       fun | ForInStep.done b => mPure b
           | ForInStep.yield b =>
-            mForIn' as b fun a' h b => f a' (mem_cons_of_mem a h) b := by
+            mForIn' as b fun a' h b ↦ f a' (mem_cons_of_mem a h) b := by
   simp only [mForIn', List.mForIn', List.mForIn'.loop]
   congr 1
   funext s
@@ -103,7 +103,7 @@ theorem mForIn'_loop_congr {as bs xs : List α}
     (a : α) (as : List α) (b : β) :
     mForIn (a :: as) b f = f a b >>=ₘ
       fun | ForInStep.done b => mPure b | ForInStep.yield b => mForIn as b f :=
-  mForIn'_cons (fun a' _ b => f a' b) b
+  mForIn'_cons (fun a' _ b ↦ f a' b) b
 
 section Measurability
 
@@ -111,7 +111,7 @@ variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasur
 
 @[fun_prop] theorem measurable_mForIn' (xs : List α)
     {f : (a : α) → a ∈ xs → β → m (ForInStep β)} (hf : ∀ a h, Measurable (f a h)) :
-    Measurable (fun init => mForIn' xs init f) := by
+    Measurable (fun init ↦ mForIn' xs init f) := by
   induction xs with
   | nil => exact measurable_mPure
   | cons a xs ih =>
@@ -120,7 +120,7 @@ variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasur
 
 @[fun_prop] theorem measurable_mForIn (xs : List α)
     {f : α → β → m (ForInStep β)} (hf : ∀ a ∈ xs, Measurable (f a)) :
-    Measurable (fun init => mForIn xs init f) :=
+    Measurable (fun init ↦ mForIn xs init f) :=
   measurable_mForIn' xs hf
 
 end Measurability
@@ -159,7 +159,7 @@ variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasur
 theorem mForIn'_eq_mFoldlM {l : List α} (f : (a : α) → a ∈ l → β → m (ForInStep β)) (init : β)
     (hf : ∀ a h, Measurable (f a h)) :
     mForIn' l init f = ForInStep.value <$>ₘ
-      l.attach.mFoldlM (fun b ⟨a, h⟩ => match b with
+      l.attach.mFoldlM (fun b ⟨a, h⟩ ↦ match b with
         | .yield b => f a h b
         | .done b => mPure (.done b)) (ForInStep.yield init) := by
   induction l generalizing init with
@@ -177,7 +177,7 @@ theorem mForIn'_eq_mFoldlM {l : List α} (f : (a : α) → a ∈ l → β → m 
       | cons a as ih =>
         simp (disch := fun_prop) only [attach_cons, map_cons, map_map, Function.comp_def,
           mFoldlM_cons, mPure_mBind]
-        specialize ih (fun a h b => f a (by
+        specialize ih (fun a h b ↦ f a (by
           simp only [mem_cons] at h
           rcases h with rfl | h
           · exact mem_cons_self
@@ -189,11 +189,11 @@ theorem mForIn'_eq_mFoldlM {l : List α} (f : (a : α) → a ∈ l → β → m 
 @[simp] theorem mForIn'_yield_eq_mFoldlM {l : List α} (f : (a : α) → a ∈ l → β → m γ)
     (g : (a : α) → a ∈ l → β → γ → β) (init : β)
     (hg : ∀ a h b, Measurable (g a h b))
-    (hstep : ∀ a h, Measurable (fun b => g a h b <$>ₘ f a h b)) :
-    mForIn' l init (fun a h b => (fun c => .yield (g a h b c)) <$>ₘ f a h b) =
-      l.attach.mFoldlM (fun b ⟨a, h⟩ => g a h b <$>ₘ f a h b) init := by
-  have hbody : ∀ a h, Measurable (fun b =>
-      (fun c => ForInStep.yield (g a h b c)) <$>ₘ f a h b) := by
+    (hstep : ∀ a h, Measurable (fun b ↦ g a h b <$>ₘ f a h b)) :
+    mForIn' l init (fun a h b ↦ (fun c ↦ .yield (g a h b c)) <$>ₘ f a h b) =
+      l.attach.mFoldlM (fun b ⟨a, h⟩ ↦ g a h b <$>ₘ f a h b) init := by
+  have hbody : ∀ a h, Measurable (fun b ↦
+      (fun c ↦ ForInStep.yield (g a h b c)) <$>ₘ f a h b) := by
     intro a h
     simpa (disch := fun_prop) [Function.comp_def] using
       (measurable_mMap measurable_forInStep_yield).comp (hstep a h)
@@ -204,42 +204,42 @@ theorem mForIn'_eq_mFoldlM {l : List α} (f : (a : α) → a ∈ l → β → m 
       mBind_mMap_left]
     apply MeasurableSpaceBind.bind_congr
     intro c
-    exact ih (fun a h => f a (mem_cons_of_mem _ h))
-      (fun a h => g a (mem_cons_of_mem _ h)) _
-      (fun a h b => hg a _ b) (fun a h => hstep a _) (fun a h => hbody a _)
+    exact ih (fun a h ↦ f a (mem_cons_of_mem _ h))
+      (fun a h ↦ g a (mem_cons_of_mem _ h)) _
+      (fun a h b ↦ hg a _ b) (fun a h ↦ hstep a _) (fun a h ↦ hbody a _)
 
 @[simp] theorem mForIn'_pure_yield_eq_foldl {l : List α} (f : (a : α) → a ∈ l → β → β) (init : β)
     (hf : ∀ a h, Measurable (f a h)) :
-    mForIn' l init (fun a h b => mPure (.yield (f a h b))) =
-      mPure (f := m) (l.attach.foldl (fun b ⟨a, h⟩ => f a h b) init) := by
+    mForIn' l init (fun a h b ↦ mPure (.yield (f a h b))) =
+      mPure (f := m) (l.attach.foldl (fun b ⟨a, h⟩ ↦ f a h b) init) := by
   induction l generalizing init with
   | nil => simp
   | cons a as ih =>
     simp (disch := fun_prop) only [mForIn'_cons, mPure_mBind]
     simp only [attach_cons, foldl_cons, foldl_map]
-    exact ih (fun a h => f a (mem_cons_of_mem _ h)) (f a mem_cons_self init)
-      (fun a h => hf a (mem_cons_of_mem _ h))
+    exact ih (fun a h ↦ f a (mem_cons_of_mem _ h)) (f a mem_cons_self init)
+      (fun a h ↦ hf a (mem_cons_of_mem _ h))
 
 end
 
 @[simp] theorem idRun_mForIn'_yield_eq_foldl
     (l : List α) (f : (a : α) → a ∈ l → β → Id β) (init : β) :
     (mForIn' (m := MId) l init
-      (fun a h b => ForInStep.yield <$>ₘ f a h b)).run =
-      l.attach.foldl (fun b ⟨a, h⟩ => f a h b |>.run) init := by
+      (fun a h b ↦ ForInStep.yield <$>ₘ f a h b)).run =
+      l.attach.foldl (fun b ⟨a, h⟩ ↦ f a h b |>.run) init := by
   induction l generalizing init with
   | nil => rfl
   | cons a as ih =>
     rw [mForIn'_cons]
     dsimp [mMap, mBind, mPure, bind, pure, Id.run] at *
     simp only [attach_cons, foldl_cons, foldl_map]
-    exact ih (fun a h => f a (mem_cons_of_mem _ h)) (f a mem_cons_self init)
+    exact ih (fun a h ↦ f a (mem_cons_of_mem _ h)) (f a mem_cons_self init)
 
 @[simp, grind =] theorem mForIn'_map {α' : Type x}
     {l : List α} (g : α → α')
     (f : (b : α') → b ∈ l.map g → β → m (ForInStep β)) {init : β} :
     mForIn' (l.map g) init f =
-      mForIn' l init fun a h y => f (g a) (mem_map_of_mem h) y := by
+      mForIn' l init fun a h y ↦ f (g a) (mem_map_of_mem h) y := by
   induction l generalizing init <;> simp_all
 
 section
@@ -249,7 +249,7 @@ variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasur
 theorem mForIn_eq_mFoldlM {l : List α} (f : α → β → m (ForInStep β)) (init : β)
     (hf : ∀ a, Measurable (f a)) :
     mForIn l init f = ForInStep.value <$>ₘ
-      l.mFoldlM (fun b a => match b with
+      l.mFoldlM (fun b a ↦ match b with
         | .yield b => f a b
         | .done b => mPure (.done b)) (ForInStep.yield init) := by
   induction l generalizing init with
@@ -270,11 +270,11 @@ theorem mForIn_eq_mFoldlM {l : List α} (f : α → β → m (ForInStep β)) (in
 @[simp] theorem mForIn_yield_eq_mFoldlM
     {l : List α} (f : α → β → m γ) (g : α → β → γ → β) (init : β)
     (hg : ∀ a b, Measurable (g a b))
-    (hstep : ∀ a, Measurable (fun b => g a b <$>ₘ f a b)) :
-    mForIn l init (fun a b => (fun c => .yield (g a b c)) <$>ₘ f a b) =
-      l.mFoldlM (fun b a => g a b <$>ₘ f a b) init := by
-  have hbody : ∀ a, Measurable (fun b =>
-      (fun c => ForInStep.yield (g a b c)) <$>ₘ f a b) := by
+    (hstep : ∀ a, Measurable (fun b ↦ g a b <$>ₘ f a b)) :
+    mForIn l init (fun a b ↦ (fun c ↦ .yield (g a b c)) <$>ₘ f a b) =
+      l.mFoldlM (fun b a ↦ g a b <$>ₘ f a b) init := by
+  have hbody : ∀ a, Measurable (fun b ↦
+      (fun c ↦ ForInStep.yield (g a b c)) <$>ₘ f a b) := by
     intro a
     simpa (disch := fun_prop) [Function.comp_def] using
       (measurable_mMap measurable_forInStep_yield).comp (hstep a)
@@ -288,8 +288,8 @@ theorem mForIn_eq_mFoldlM {l : List α} (f : α → β → m (ForInStep β)) (in
 
 @[simp] theorem mForIn_pure_yield_eq_foldl {l : List α} (f : α → β → β) (init : β)
     (hf : ∀ a, Measurable (f a)) :
-    mForIn l init (fun a b => mPure (.yield (f a b))) =
-      mPure (f := m) (l.foldl (fun b a => f a b) init) := by
+    mForIn l init (fun a b ↦ mPure (.yield (f a b))) =
+      mPure (f := m) (l.foldl (fun b a ↦ f a b) init) := by
   induction l generalizing init with
   | nil => simp
   | cons a as ih =>
@@ -301,8 +301,8 @@ end
 @[simp] theorem idRun_mForIn_yield_eq_foldl
     (l : List α) (f : α → β → Id β) (init : β) :
     (mForIn (m := MId) l init
-      (fun a b => ForInStep.yield <$>ₘ f a b)).run =
-      l.foldl (fun b a => f a b |>.run) init := by
+      (fun a b ↦ ForInStep.yield <$>ₘ f a b)).run =
+      l.foldl (fun b a ↦ f a b |>.run) init := by
   induction l generalizing init with
   | nil => rfl
   | cons a as ih =>
@@ -312,7 +312,7 @@ end
 
 @[simp, grind =] theorem mForIn_map {α' : Type x}
     {l : List α} {g : α → α'} {f : α' → β → m (ForInStep β)} {init : β} :
-    mForIn (l.map g) init f = mForIn l init fun a y => f (g a) y := by
+    mForIn (l.map g) init f = mForIn l init fun a y ↦ f (g a) y := by
   induction l generalizing init <;> simp_all
 
 end List
@@ -342,15 +342,15 @@ class PureMeasurableSpaceForIn' (m : (α : Type u) → [MeasurableSpace α] → 
   /-- Iterating over `xs` is equivalent to iterating over `ForIn.toList xs`. -/
   mForIn'_eq {β : Type u} [MeasurableSpace β] (xs : ρ) (init : β)
       (f : (a : α) → a ∈ xs → β → m (ForInStep β)) :
-    mForIn' xs init f = mForIn' (ForIn.toList xs) init fun a h b =>
+    mForIn' xs init f = mForIn' (ForIn.toList xs) init fun a h b ↦
       f a (LawfulMemForInId.mem_toList_iff.mp h) b
 
 private theorem mForIn'_cast {γ : Type u₁} {δ : Type u}
     {n : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad n]
     [MeasurableSpace δ] {l l' : List γ} (hl : l = l') (init : δ)
     (f : (a : γ) → a ∈ l' → δ → n (ForInStep δ)) :
-    mForIn' l init (fun a ha b => f a (hl ▸ ha) b) = mForIn' l' init f :=
-  List.mForIn'_congr hl rfl fun _ _ _ => rfl
+    mForIn' l init (fun a ha b ↦ f a (hl ▸ ha) b) = mForIn' l' init f :=
+  List.mForIn'_congr hl rfl fun _ _ _ ↦ rfl
 
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
   {α : Type u₁}

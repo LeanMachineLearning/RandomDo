@@ -33,13 +33,13 @@ theorem measurableSet_sigma_iff {s : Set (Σ i, β i)} :
 
 @[fun_prop]
 theorem measurable_sigmaMk (i : ι) : Measurable (Sigma.mk i : β i → Σ j, β j) :=
-  fun _ hs => measurableSet_sigma_iff.1 hs i
+  fun _ hs ↦ measurableSet_sigma_iff.1 hs i
 
 theorem measurableEmbedding_sigmaMk (i : ι) :
     MeasurableEmbedding (Sigma.mk i : β i → Σ j, β j) where
   injective := sigma_mk_injective
   measurable := measurable_sigmaMk i
-  measurableSet_image' {t} ht := measurableSet_sigma_iff.2 fun j => by
+  measurableSet_image' {t} ht := measurableSet_sigma_iff.2 fun j ↦ by
     by_cases h : j = i
     · subst h
       simpa only [Set.preimage_image_eq _ sigma_mk_injective] using ht

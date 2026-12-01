@@ -61,4 +61,4 @@ instance [MeasurableSpaceMonad m] : MeasurableSpaceForIn' m (Array α) α inferI
 
 instance {n : ℕ} [MeasurableSpaceMonad m] :
     MeasurableSpaceForIn' m (Vector α n) α inferInstance where
-  mForIn' xs b f := Array.measurableSpaceForIn' xs.toArray b (fun a h b => f a (by simpa using h) b)
+  mForIn' xs b f := Array.measurableSpaceForIn' xs.toArray b (fun a h b ↦ f a (by simpa using h) b)

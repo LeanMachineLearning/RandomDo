@@ -43,9 +43,9 @@ lemma measurable_ofFn (n : ℕ) : Measurable (List.ofFn : (Fin n → α) → Lis
 
 /-- To check a function on lists, it suffices to check it on each length. -/
 theorem measurable_list {f : List α → β}
-    (hf : ∀ n, Measurable (fun xs : Fin n → α => f (List.ofFn xs))) : Measurable f := by
-  have h : Measurable (fun xs : Σ n, Fin n → α => f (List.ofFn xs.2)) :=
-    fun s hs => measurableSet_sigma_iff.mpr fun n => hf n hs
+    (hf : ∀ n, Measurable (fun xs : Fin n → α ↦ f (List.ofFn xs))) : Measurable f := by
+  have h : Measurable (fun xs : Σ n, Fin n → α ↦ f (List.ofFn xs.2)) :=
+    fun s hs ↦ measurableSet_sigma_iff.mpr fun n ↦ hf n hs
   simpa [Function.comp_def, List.measurableEquivSigmaTuple, List.equivSigmaTuple] using
     h.comp List.measurableEquivSigmaTuple.measurable
 
@@ -53,10 +53,10 @@ theorem measurable_list {f : List α → β}
 `δ × (Fin n → α)` of the lists of a fixed length. -/
 lemma measurable_of_prodList {δ Y : Type*} [MeasurableSpace δ] [MeasurableSpace Y]
     {g : δ × List α → Y}
-    (h : ∀ n, Measurable fun q : δ × (Fin n → α) => g (q.1, List.ofFn q.2)) : Measurable g := by
+    (h : ∀ n, Measurable fun q : δ × (Fin n → α) ↦ g (q.1, List.ofFn q.2)) : Measurable g := by
   intro t ht
   have key : g ⁻¹' t = ⋃ n : ℕ, (Prod.map id (List.ofFn (n := n))) ''
-      ((fun q : δ × (Fin n → α) => g (q.1, List.ofFn q.2)) ⁻¹' t) := by
+      ((fun q : δ × (Fin n → α) ↦ g (q.1, List.ofFn q.2)) ⁻¹' t) := by
     ext ⟨d, l⟩
     simp only [mem_preimage, mem_iUnion, mem_image, Prod.exists, Prod.map_apply, id_eq,
       Prod.mk.injEq]
@@ -70,14 +70,14 @@ lemma measurable_of_prodList {δ Y : Type*} [MeasurableSpace δ] [MeasurableSpac
 
 /-- The list argument may also be the first component of the product. -/
 theorem measurable_list_prod {f : List α × β → γ}
-    (hf : ∀ n, Measurable (fun p : (Fin n → α) × β => f (List.ofFn p.1, p.2))) :
+    (hf : ∀ n, Measurable (fun p : (Fin n → α) × β ↦ f (List.ofFn p.1, p.2))) :
     Measurable f := by
-  have h : Measurable (fun p : β × List α => f (p.2, p.1)) :=
-    measurable_of_prodList fun n => (hf n).comp measurable_swap
+  have h : Measurable (fun p : β × List α ↦ f (p.2, p.1)) :=
+    measurable_of_prodList fun n ↦ (hf n).comp measurable_swap
   exact h.comp measurable_swap
 
 @[fun_prop] theorem measurable_list_cons :
-    Measurable (fun p : α × List α => p.1 :: p.2) := by
+    Measurable (fun p : α × List α ↦ p.1 :: p.2) := by
   apply measurable_of_prodList
   intro n
   simp_rw [← List.ofFn_cons]
@@ -87,11 +87,11 @@ theorem measurable_list_prod {f : List α × β → γ}
   cases i using Fin.cases <;> simp only [Fin.cons_zero, Fin.cons_succ] <;> fun_prop
 
 @[fun_prop] theorem Measurable.list_cons {a : γ → α} {as : γ → List α}
-    (ha : Measurable a) (has : Measurable as) : Measurable (fun x => a x :: as x) :=
+    (ha : Measurable a) (has : Measurable as) : Measurable (fun x ↦ a x :: as x) :=
   measurable_list_cons.comp (ha.prodMk has)
 
 @[fun_prop] theorem measurable_list_append :
-    Measurable (fun p : List α × List α => p.1 ++ p.2) := by
+    Measurable (fun p : List α × List α ↦ p.1 ++ p.2) := by
   apply measurable_list_prod
   intro n
   apply measurable_of_prodList
@@ -103,7 +103,7 @@ theorem measurable_list_prod {f : List α × β → γ}
   cases i using Fin.addCases <;> simp only [Fin.append_left, Fin.append_right] <;> fun_prop
 
 @[fun_prop] theorem Measurable.list_append {as bs : γ → List α}
-    (has : Measurable as) (hbs : Measurable bs) : Measurable (fun x => as x ++ bs x) :=
+    (has : Measurable as) (hbs : Measurable bs) : Measurable (fun x ↦ as x ++ bs x) :=
   measurable_list_append.comp (has.prodMk hbs)
 
 @[fun_prop] theorem measurable_list_reverse : Measurable (List.reverse : List α → List α) := by
@@ -138,7 +138,7 @@ theorem measurable_list_prod {f : List α × β → γ}
   exact MeasurableSpace.comap_id.le
 
 @[fun_prop] theorem measurable_array_push :
-    Measurable (fun p : Array α × α => p.1.push p.2) := by
+    Measurable (fun p : Array α × α ↦ p.1.push p.2) := by
   rw [instMeasurableSpaceArray, measurable_comap_iff]
   simp only [Function.comp_def, Array.toList_push]
   fun_prop

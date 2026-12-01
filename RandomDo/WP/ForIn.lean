@@ -43,16 +43,16 @@ variable {α : Type u₁} {β : Type u₂}
       Triple
         (f cur (by simp [h]) b)
         (inv pref (cur :: suff) b)
-        (fun r => match r with
+        (fun r ↦ match r with
           | .yield b' => inv (pref ++ [cur]) suff b'
           | .done b' => inv xs [] b')
         epost) :
-    Triple (mForIn' xs init f) (inv [] xs init) (fun b => inv xs [] b) epost := by
+    Triple (mForIn' xs init f) (inv [] xs init) (fun b ↦ inv xs [] b) epost := by
   suffices h : ∀ pref suff (hxs : xs = pref ++ suff),
       Triple
-        (mForIn' (m := m) suff init (fun a ha => f a (by simp [hxs, ha])))
+        (mForIn' (m := m) suff init (fun a ha ↦ f a (by simp [hxs, ha])))
         (inv pref suff init)
-        (fun b => inv xs [] b)
+        (fun b ↦ inv xs [] b)
         epost
     from h [] xs rfl
   intro pref suff hxs
@@ -75,11 +75,11 @@ variable {α : Type u₁} {β : Type u₂}
       Triple
         (f cur b)
         (inv pref (cur :: suff) b)
-        (fun r => match r with
+        (fun r ↦ match r with
           | .yield b' => inv (pref ++ [cur]) suff b'
           | .done b' => inv xs [] b')
         epost) :
-    Triple (mForIn xs init f) (inv [] xs init) (fun b => inv xs [] b) epost :=
+    Triple (mForIn xs init f) (inv [] xs init) (fun b ↦ inv xs [] b) epost :=
   Spec.mForIn'_list inv hf hinv step
 
 end List
@@ -131,14 +131,14 @@ variable {EPred : Type (max u₁ u₂)}
         (binderNameHint pref inv <| binderNameHint suff (inv pref) <|
           binderNameHint cur f <| binderNameHint b (inv pref (cur :: suff)) <|
           inv pref (cur :: suff) b)
-        (fun r => match r with
+        (fun r ↦ match r with
           | .yield b' => inv (pref ++ [cur]) suff b'
           | .done b' => inv (ForIn.toList xs) [] b')
         epost) :
     Triple
       (mForInPureWithInvariant xs init f inv)
       (inv [] (ForIn.toList xs) init)
-      (fun b => binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
+      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
       epost := by
   rw [mForInPureWithInvariant, PureMeasurableSpaceForIn.mForIn_eq]
   exact Spec.mForIn_list inv hf hinv step
@@ -155,17 +155,17 @@ variable {EPred : Type (max u₁ u₂)}
         (binderNameHint pref inv <| binderNameHint suff (inv pref) <|
           binderNameHint cur f <| binderNameHint b (inv pref (cur :: suff)) <|
           inv pref (cur :: suff) b)
-        (fun r => match r with
+        (fun r ↦ match r with
           | .yield b' => inv (pref ++ [cur]) suff b'
           | .done b' => inv (ForIn.toList xs) [] b')
         epost) :
     Triple
       (mForInPureWithInvariant' xs init f inv)
       (inv [] (ForIn.toList xs) init)
-      (fun b => binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
+      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
       epost := by
   rw [mForInPureWithInvariant', PureMeasurableSpaceForIn'.mForIn'_eq]
-  exact Spec.mForIn'_list inv (fun a _ => hf a _) hinv step
+  exact Spec.mForIn'_list inv (fun a _ ↦ hf a _) hinv step
 
 end MForInPure
 
@@ -231,24 +231,24 @@ theorem Spec.repeatM_of_eq
       | .inl a' => run a'
       | .inr b => MeasureTheory.mPure b)
     (measure : Variant α Pred) (inv : RepeatInvariant α β Pred) (einv : EPred)
-    (hrun : Measurable run) (hinv : Measurable (fun b => inv (.inr b)))
+    (hrun : Measurable run) (hinv : Measurable (fun b ↦ inv (.inr b)))
     (step : ∀ a (ma : measure.γ),
       Triple (f a) (measure.EvalsTo a ma ⊓ inv (.inl a))
-        (fun r => match r with
+        (fun r ↦ match r with
           | .inl a' => measure.EvalsBelow a' ma ⊓ inv (.inl a')
           | .inr b => inv (.inr b)) einv) :
-    Triple (run init) (inv (.inl init)) (fun b => inv (.inr b)) einv := by
+    Triple (run init) (inv (.inl init)) (fun b ↦ inv (.inr b)) einv := by
   refine Triple.intro <| measure.le_of_total_le init ?_
-  refine iSup_le _ _ fun n => ?_
+  refine iSup_le _ _ fun n ↦ ?_
   induction n using measure.wf.induction generalizing init with
   | h n ih =>
     rw [run_eq init]
     apply Triple.le_wp
     refine Triple.mBind (f init) _ _ (step init n) ?_ (by fun_prop) hinv
     rintro (a' | b)
-    · refine Triple.intro <| iSup_meet_le fun ma' => ?_
+    · refine Triple.intro <| iSup_meet_le fun ma' ↦ ?_
       rw [meet_comm (P := measure.EvalsTo a' ma'), meet_assoc]
-      exact ofProp_meet_le_left fun hlt => ih ma' hlt
+      exact ofProp_meet_le_left fun hlt ↦ ih ma' hlt
     · exact Triple.mPure b PartialOrder.rel_refl hinv
 
 variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
@@ -257,16 +257,16 @@ variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
     {l : Lean.Loop} {init : β} {f : Unit → β → m (ForInStep β)}
     [∀ P : Pred, PreservesSup (meet P)]
     (measure : Variant β Pred) (inv : WhileInvariant β Pred) (einv : EPred)
-    (hf : Measurable (f ())) (hloop : Measurable (fun b => mForIn l b f))
+    (hf : Measurable (f ())) (hloop : Measurable (fun b ↦ mForIn l b f))
     (hinv : Measurable (inv true))
     (step : ∀ b (mb : measure.γ),
       Triple (f () b) (measure.EvalsTo b mb ⊓ inv false b)
-        (fun r => match r with
+        (fun r ↦ match r with
           | .yield b' => measure.EvalsBelow b' mb ⊓ inv false b'
           | .done b' => inv true b') einv) :
-    Triple (mForIn l init f) (inv false init) (fun b => inv true b) einv := by
+    Triple (mForIn l init f) (inv false init) (fun b ↦ inv true b) einv := by
   refine Triple.intro <| measure.le_of_total_le init ?_
-  refine iSup_le _ _ fun n => ?_
+  refine iSup_le _ _ fun n ↦ ?_
   induction n using measure.wf.induction generalizing init with
   | h n ih =>
     rw [LawfulMeasurableSpaceLoop.mForIn_eq l init (f ()) hf]
@@ -274,9 +274,9 @@ variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
     refine Triple.mBind (f () init) _ _ (step init n) ?_ (by fun_prop) hinv
     rintro (b' | b')
     · exact Triple.mPure b' PartialOrder.rel_refl hinv
-    · refine Triple.intro <| iSup_meet_le fun mb' => ?_
+    · refine Triple.intro <| iSup_meet_le fun mb' ↦ ?_
       rw [meet_comm (P := measure.EvalsTo b' mb'), meet_assoc]
-      exact ofProp_meet_le_left fun hlt => ih mb' hlt
+      exact ofProp_meet_le_left fun hlt ↦ ih mb' hlt
 
 @[spec]
 theorem Spec.mForInLoop_invariant_variant {Fun : Type} {γ : Type uγ'}
@@ -285,14 +285,14 @@ theorem Spec.mForInLoop_invariant_variant {Fun : Type} {γ : Type uγ'}
     (measure : β → Fun)
     (inv : Bool → β → Pred)
     (einv : EPred)
-    (hf : Measurable (f ())) (hloop : Measurable (fun b => mForIn l b f))
+    (hf : Measurable (f ())) (hloop : Measurable (fun b ↦ mForIn l b f))
     (hinv : Measurable (inv true))
     (step : ∀ b (mb : γ),
       Triple
         (f () b)
         (binderNameHint b (inv false) <|
           (Variant.ofMeasure (Pred := Pred) measure).EvalsTo b mb ⊓ inv false b)
-        (fun r => match r with
+        (fun r ↦ match r with
           | .yield b' =>
             (Variant.ofMeasure (Pred := Pred) measure).EvalsBelow b' mb ⊓ inv false b'
           | .done b' => inv true b')
@@ -300,7 +300,7 @@ theorem Spec.mForInLoop_invariant_variant {Fun : Type} {γ : Type uγ'}
     Triple
       (mForInLoopWithInvariantAndVariant l init f (WhileInvariant.mk inv) measure)
       (inv false init)
-      (fun b => binderNameHint b (inv true) <| inv true b)
+      (fun b ↦ binderNameHint b (inv true) <| inv true b)
       einv := by
   unfold mForInLoopWithInvariantAndVariant
   exact Spec.mForIn_loop (Variant.ofMeasure measure) inv einv hf hloop hinv step
@@ -312,20 +312,20 @@ theorem Spec.mForInLoop_invariant
     (measure : Variant β Pred)
     (inv : Bool → β → Pred)
     (einv : EPred)
-    (hf : Measurable (f ())) (hloop : Measurable (fun b => mForIn l b f))
+    (hf : Measurable (f ())) (hloop : Measurable (fun b ↦ mForIn l b f))
     (hinv : Measurable (inv true))
     (step : ∀ b (mb : measure.γ),
       Triple
         (f () b)
         (binderNameHint b (inv false) <| measure.EvalsTo b mb ⊓ inv false b)
-        (fun r => match r with
+        (fun r ↦ match r with
           | .yield b' => measure.EvalsBelow b' mb ⊓ inv false b'
           | .done b' => inv true b')
         einv) :
     Triple
       (mForInLoopWithInvariant l init f (WhileInvariant.mk inv))
       (inv false init)
-      (fun b => binderNameHint b (inv true) <| inv true b)
+      (fun b ↦ binderNameHint b (inv true) <| inv true b)
       einv := by
   unfold mForInLoopWithInvariant
   exact Spec.mForIn_loop measure inv einv hf hloop hinv step
@@ -337,14 +337,14 @@ theorem Spec.mForInLoop_variant {Fun : Type} {γ : Type uγ'}
     (measure : β → Fun)
     (inv : WhileInvariant β Pred)
     (einv : EPred)
-    (hf : Measurable (f ())) (hloop : Measurable (fun b => mForIn l b f))
+    (hf : Measurable (f ())) (hloop : Measurable (fun b ↦ mForIn l b f))
     (hinv : Measurable (inv true))
     (step : ∀ b (mb : γ),
       Triple
         (f () b)
         (binderNameHint b (inv false) <|
           (Variant.ofMeasure (Pred := Pred) measure).EvalsTo b mb ⊓ inv false b)
-        (fun r => match r with
+        (fun r ↦ match r with
           | .yield b' =>
             (Variant.ofMeasure (Pred := Pred) measure).EvalsBelow b' mb ⊓ inv false b'
           | .done b' => inv true b')
@@ -352,7 +352,7 @@ theorem Spec.mForInLoop_variant {Fun : Type} {γ : Type uγ'}
     Triple
       (mForInLoopWithVariant l init f measure)
       (inv false init)
-      (fun b => binderNameHint b (inv true) <| inv true b)
+      (fun b ↦ binderNameHint b (inv true) <| inv true b)
       einv := by
   unfold mForInLoopWithVariant
   exact Spec.mForIn_loop (Variant.ofMeasure measure) inv einv hf hloop hinv step

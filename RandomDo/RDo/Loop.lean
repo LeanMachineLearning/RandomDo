@@ -95,12 +95,12 @@ namespace RDo
 
 /-- Wrap a standalone loop in an `rdo` block.
 Analogue of `do` notation's `Lean.Elab.Term.expandTermFor`. -/
-@[macro termRDoFor] def expandTermRDoFor : Macro := fun stx => do
+@[macro termRDoFor] def expandTermRDoFor : Macro := fun stx ↦ do
   let stx := stx.setKind ``rdoFor
   withRef stx `(rdo $(⟨stx⟩):doElem)
 
 /-- Expand loop binders. Analogue of `do` notation's `Lean.Elab.Do.expandDoFor`. -/
-@[macro rdoFor] def expandRDoFor : Macro := fun stx => do
+@[macro rdoFor] def expandRDoFor : Macro := fun stx ↦ do
   match stx with
   | `(rdoFor| for $[$_ : ]? $_:ident in $_
       $[$_inv:rdoLoopInvariant]? $[$_dec:rdoLoopDecreasing]? rdo $_) =>
@@ -201,7 +201,7 @@ private def assertionLanguage? : DoElabM (Option Expr) := do
   let some pred := args[1]? | return none
   let pred ← instantiateMVars pred
   if pred.hasExprMVar then return none
-  some <$> forallTelescopeReducing pred fun args result => mkForallFVars args result
+  some <$> forallTelescopeReducing pred fun args result ↦ mkForallFVars args result
 
 /-- Elaborate the gadget application that replaces the loop. The gadgets live downstream of this
 module, so `gadget` is an unresolved name that resolves in the user's context.
@@ -247,7 +247,7 @@ private def mkForInPureWithInvariant (g : ForInApp) (invClause : TSyntax ``rdoLo
   let pred? ← assertionLanguage?
   checkAssertionBinders invClause "invariant" assertionBinders.size pred?
   let invBody ← mkAssertionFun assertionBinders invBody pred?
-  let invLam ← `(fun $loopBinders* => $(← g.mkStateFun invBody))
+  let invLam ← `(fun $loopBinders* ↦ $(← g.mkStateFun invBody))
   let gadget := if h?.isSome then ``MeasureTheory.WP.mForInPureWithInvariant'
     else ``MeasureTheory.WP.mForInPureWithInvariant
   mkForInCall g invClause gadget #[invLam]
@@ -261,7 +261,7 @@ private def mkForInLoopGadget (g : ForInApp)
     (inv? : Option (TSyntax ``rdoLoopInvariant)) (dec? : Option (TSyntax ``rdoLoopDecreasing)) :
     DoElabM (Option Expr) := do
   let pred? ← assertionLanguage?
-  let invArg? ← inv?.mapM fun invClause => do
+  let invArg? ← inv?.mapM fun invClause ↦ do
     let (binders, invBody) ← destructInvariant invClause
     let exitBinder := binders[0]!
     let assertionBinders := binders.drop 1
@@ -275,8 +275,8 @@ private def mkForInLoopGadget (g : ForInApp)
     -- unfolded type, and a specification's instance arguments are synthesized before the check that
     -- would unfold it.
     return ((invClause : Syntax), ← `($(mkIdent ``Std.WP.WhileInvariant.mk)
-      fun $exitVar:ident $(g.statePat) => $(← g.wrapErasedProjs invBody)))
-  let varArg? ← dec?.mapM fun decClause => do
+      fun $exitVar:ident $(g.statePat) ↦ $(← g.wrapErasedProjs invBody)))
+  let varArg? ← dec?.mapM fun decClause ↦ do
     let (binders, body) ← match decClause with
       | `(rdoLoopDecreasing| decreasing $binders* => $body) => pure (binders, body)
       | `(rdoLoopDecreasing| decreasing $measure:term) => pure (#[], measure)
@@ -295,7 +295,7 @@ private def mkForInLoopGadget (g : ForInApp)
 Infer a loop's control effects.
 Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofElem`.
 -/
-@[doElem_control_info rdoFor] def controlInfoRDoFor : ControlInfoHandler := fun stx => do
+@[doElem_control_info rdoFor] def controlInfoRDoFor : ControlInfoHandler := fun stx ↦ do
   let `(rdoFor| for $[$_ : ]? $_:ident in $_
       $[$_:rdoLoopInvariant]? $[$_:rdoLoopDecreasing]? rdo $body) := stx | throwUnsupportedSyntax
   let info ← inferControlInfoSeq body
@@ -307,7 +307,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
   }
 
 /-- Elaborate a loop. Analogue of `do` notation's `Lean.Elab.Do.elabDoFor`. -/
-@[doElem_elab rdoFor] def elabRDoFor : DoElab := fun stx dec => do
+@[doElem_elab rdoFor] def elabRDoFor : DoElab := fun stx dec ↦ do
   let `(rdoFor| for%$tk $[$h? : ]? $x:ident in $xs
       $[$inv?:rdoLoopInvariant]? $[$dec?:rdoLoopDecreasing]? rdo $body) := stx
     | throwUnsupportedSyntax
@@ -327,7 +327,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
   let info ← inferControlInfoSeq body
   let oldReturnCont ← getReturnCont
   let returnVarName ← mkFreshUserName `__r
-  let loopMutVars := mutVars.filter fun x => info.reassigns.contains x.getId
+  let loopMutVars := mutVars.filter fun x ↦ info.reassigns.contains x.getId
   let loopMutVarNames :=
     if info.returnsEarly then
       returnVarName :: (loopMutVars.map (·.getId)).toList
@@ -379,16 +379,16 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
   let s ← mkFreshUserName `__s
   let xh : Array (Name × (Array Expr → DoElabM Expr)) := match h?, p? with
     | some h, some d =>
-      #[(x.getId, fun _ => pure α),
-        (h.getId, fun x => pure (mkApp5 (mkConst ``Membership.mem [uα, uρ]) α ρ d xs x[0]!))]
+      #[(x.getId, fun _ ↦ pure α),
+        (h.getId, fun x ↦ pure (mkApp5 (mkConst ``Membership.mem [uα, uρ]) α ρ d xs x[0]!))]
     | _, _ =>
-      #[(x.getId, fun _ => pure α)]
+      #[(x.getId, fun _ ↦ pure α)]
   let body ←
-    withLocalDeclsD xh fun xh => do
+    withLocalDeclsD xh fun xh ↦ do
     Term.addLocalVarInfo x xh[0]!
     if let some h := h? then
       Term.addLocalVarInfo h xh[1]!
-    withLocalDecl s .default σ (kind := .implDetail) fun loopS => do
+    withLocalDecl s .default σ (kind := .implDetail) fun loopS ↦ do
     mkLambdaFVars (xh.push loopS) <| ← do
     bindMutVarsFromTuple loopMutVarNames loopS.fvarId! do
     let newDoBlockResultType := mkApp (mkConst ``ForInStep [mi.u]) σ
@@ -401,7 +401,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
       let (tuple, _tupleTy) ← mkProdMkN (← useLoopMutVars none) mi.u
       let done := mkApp2 (mkConst ``ForInStep.done [mi.u]) σ tuple
       mkPureApp newDoBlockResultType done
-    let returnCont := { oldReturnCont with k := fun e => do
+    let returnCont := { oldReturnCont with k := fun e ↦ do
         let (tuple, _tupleTy) ← mkProdMkN (← useLoopMutVars (some e)) mi.u
         let done := mkApp2 (mkConst ``ForInStep.done [mi.u]) σ tuple
         mkPureApp newDoBlockResultType done
@@ -425,7 +425,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
       mForIn ← mkForInPureWithInvariant g invClause h? α
   let γ := (← read).doBlockResultType
   let rest ←
-    withLocalDeclD s σ fun postS => do mkLambdaFVars #[postS] <| ← do
+    withLocalDeclD s σ fun postS ↦ do mkLambdaFVars #[postS] <| ← do
       bindMutVarsFromTuple loopMutVarNames postS.fvarId! do
         if info.returnsEarly then
           let ret ← getFVarFromUserName returnVarName
@@ -433,7 +433,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
           -- Core uses the generated matcher `Break.runK.match_1`. Both branches here produce
           -- `m γ`, so the public `Break.runK` suffices. It takes `none` before `some`.
           let none := mkSimpleThunk (← dec.continueWithUnit)
-          let some ← withLocalDeclD (← mkFreshUserName `r) oldReturnCont.resultType fun r => do
+          let some ← withLocalDeclD (← mkFreshUserName `r) oldReturnCont.resultType fun r ↦ do
             mkLambdaFVars #[r] (← oldReturnCont.k r)
           return mkAppN (mkConst ``Break.runK [mi.u, mi.v])
             #[oldReturnCont.resultType, ← mkMonadApp γ, ret, none, some]
@@ -443,7 +443,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
 
 /-- Infer the control effects of `repeat rdo`. Analogue of the `repeat` case in `do`
 notation's `Lean.Elab.Do.InferControlInfo.ofElem`. -/
-@[doElem_control_info rdoRepeat] def controlInfoRDoRepeat : ControlInfoHandler := fun stx => do
+@[doElem_control_info rdoRepeat] def controlInfoRDoRepeat : ControlInfoHandler := fun stx ↦ do
   let `(rdoRepeat| repeat rdo $[$_:rdoLoopInvariant]? $[$_:rdoLoopDecreasing]? $bodySeq) := stx
     | throwUnsupportedSyntax
   let info ← inferControlInfoSeq bodySeq
@@ -455,7 +455,7 @@ notation's `Lean.Elab.Do.InferControlInfo.ofElem`. -/
   }
 
 /-- Elaborate `repeat rdo`. Analogue of `do` notation's `Lean.Elab.Do.elabDoRepeat`. -/
-@[doElem_elab rdoRepeat] def elabRDoRepeat : DoElab := fun stx dec => do
+@[doElem_elab rdoRepeat] def elabRDoRepeat : DoElab := fun stx dec ↦ do
   let `(rdoRepeat| repeat%$tk rdo $[$inv?:rdoLoopInvariant]?
       $[$var?:rdoLoopDecreasing]? $seq) := stx
     | throwUnsupportedSyntax

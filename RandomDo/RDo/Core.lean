@@ -118,8 +118,8 @@ where
   mkUnknownMonadResult : TermElabM (MonadInfo × Expr) := do
     let u ← mkFreshLevelMVar
     let v ← mkFreshLevelMVar
-    let mType ← withLocalDeclD `α (mkSort (mkLevelSucc u)) fun α =>
-      withLocalDecl `inst .instImplicit (mkApp (mkConst ``MeasurableSpace [u]) α) fun inst =>
+    let mType ← withLocalDeclD `α (mkSort (mkLevelSucc u)) fun α ↦
+      withLocalDecl `inst .instImplicit (mkApp (mkConst ``MeasurableSpace [u]) α) fun inst ↦
         mkForallFVars #[α, inst] (mkSort (mkLevelSucc v))
     let m ← mkFreshExprMVar mType (userName := `m)
     let resultType ← mkFreshExprMVar (mkSort (mkLevelSucc u)) (userName := `α)
@@ -155,7 +155,7 @@ def elabRDoWith (ops : DoOps) (rdoSeq : DoSeq)
   pure res
 
 /-- The `rdo` notation elaborator. Analogue of `do` notation's `Lean.Elab.Do.elabDo`. -/
-@[term_elab «rdo»] def elabRDo : Term.TermElab := fun e expectedType? => do
+@[term_elab «rdo»] def elabRDo : Term.TermElab := fun e expectedType? ↦ do
   let `(rdo $rdoSeq) := e | throwError "unexpected `rdo` block syntax{indentD e}"
   elabRDoWith (randOps (← getMCtx).depth) rdoSeq expectedType?
 
@@ -163,7 +163,7 @@ def elabRDoWith (ops : DoOps) (rdoSeq : DoSeq)
 This delegates to `Lean.Elab.Do.elabDoLetElse`, using `mPure PUnit.unit` in place of
 core's default success body, `pure PUnit.unit`. -/
 @[doElem_elab Lean.Parser.Term.doLetElse]
-def elabRDoLetElse : DoElab := fun stx dec => do
+def elabRDoLetElse : DoElab := fun stx dec ↦ do
   let `(doLetElse| let%$tk $[mut%$mutTk?]? $cfg:letConfig $pattern := $rhs | $otherwise) := stx
     | throwUnsupportedSyntax
   let expectedType ← mkMonadApp dec.resultType
@@ -177,7 +177,7 @@ def elabRDoLetElse : DoElab := fun stx dec => do
 /-- Elaborate a verification assertion using the measurable monad's WP interpretation.
 Analogue of `do` notation's `Lean.Elab.Tactic.Do.elabDoAssertion`. -/
 @[doElem_elab Lean.Parser.Term.doAssertion]
-def elabRDoAssertion : DoElab := fun stx dec => do
+def elabRDoAssertion : DoElab := fun stx dec ↦ do
   let expectedType ← mkMonadApp (← mkPUnit)
   unless (← (randOps (← getMCtx).depth).splitMonadApp? expectedType).isSome do
     throwUnsupportedSyntax
