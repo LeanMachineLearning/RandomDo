@@ -128,6 +128,22 @@ export LawfulMeasurableSpaceMonadLiftT (measurable_mMonadLift mMonadLift_mPure m
 
 attribute [fun_prop] LawfulMeasurableSpaceMonadLift.measurable_mMonadLift measurable_mMonadLift
 
+/-- Construct a lawful measurable space monad lift from a lawful core monad lift and
+measurability of the inherited lifting operation. -/
+theorem LawfulMeasurableSpaceMonadLiftT.ofLawfulMonadLiftT
+    (m : Type u → Type v) (n : Type u → Type w) [Monad m] [Monad n]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad n α)]
+    [MonadLiftT m n] [LawfulMonadLiftT m n]
+    (h : ∀ {α : Type u} [MeasurableSpace α],
+      Measurable (mMonadLift : Monad.toMeasurableSpaceMonad m α →
+        Monad.toMeasurableSpaceMonad n α)) :
+    LawfulMeasurableSpaceMonadLiftT (Monad.toMeasurableSpaceMonad m)
+      (Monad.toMeasurableSpaceMonad n) where
+  measurable_mMonadLift := @h
+  mMonadLift_mPure a := monadLift_pure a
+  mMonadLift_mBind x f _ := monadLift_bind x f
+
 section
 
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v}
