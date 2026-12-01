@@ -24,7 +24,8 @@ variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpac
 private def returnValue (a : α) : m α := rdo
   return a
 
--- `return` uses the measurable monad's pure operation.
+-- No ordinary Monad instance is available. `return a` must produce exactly `mPure a`, so an
+-- accidental use of core's `pure` cannot be hidden by choosing an implementation such as MId.
 example (a : α) : returnValue (m := m) a = mPure a := rfl
 
 private def bindChain (x : m α) (f : α → m β) (g : α → β → γ) : m γ := rdo
@@ -32,14 +33,16 @@ private def bindChain (x : m α) (f : α → m β) (g : α → β → γ) : m γ
   let b ← f a
   return g a b
 
--- The second action receives the first result, and both results reach the returned value.
+-- The expected term binds `x`, passes its result `a` to `f`, then returns `g a b`. Since the
+-- actions are abstract, dropping or duplicating a bind, or passing the wrong result, fails rfl.
 example (x : m α) (f : α → m β) (g : α → β → γ) :
     bindChain x f g = x >>=ₘ fun a ↦ f a >>=ₘ fun b ↦ mPure (g a b) := rfl
 
 private def nestedActions (x : m α) (y : m β) (f : α → β → γ) : m γ := rdo
   return f (← x) (← y)
 
--- Actions nested inside an expression run from left to right, once each.
+-- Both arrows occur inside one return expression. The expected term puts `x` before `y` and
+-- binds each once; moving either action, duplicating it, or swapping f's arguments fails rfl.
 example (x : m α) (y : m β) (f : α → β → γ) :
     nestedActions x y f = x >>=ₘ fun a ↦ y >>=ₘ fun b ↦ mPure (f a b) := rfl
 
@@ -47,7 +50,8 @@ private def bindPair (x : m (α × β)) (f : α → β → γ) : m γ := rdo
   let (a, b) ← x
   return f a b
 
--- A monadic pattern binding runs the action once and exposes both components of its result.
+-- Destructuring must happen after the single bind of `x`. Comparing with projections of that
+-- same result catches running `x` separately for the two components or reversing the pattern.
 example (x : m (α × β)) (f : α → β → γ) :
     bindPair x f = x >>=ₘ fun p ↦ mPure (f p.1 p.2) := rfl
 
@@ -55,8 +59,18 @@ private def sequence (action : m PUnit) (next : m α) : m α := rdo
   action
   next
 
--- Discarding an action's result retains the action, before the continuation.
+-- Although `action` returns no useful value, the generated term must still bind it before
+-- `next`. This equality would fail if the elaborator treated a discarded result as a pure no-op.
 example (action : m PUnit) (next : m α) :
     sequence action next = action >>=ₘ fun _ ↦ next := rfl
+
+private def returnBound (action : m α) : m α := rdo
+  let a ← action
+  return a
+
+-- Core's doNotationPluggableOps.lean checks recognition of the custom pure operation. Here
+-- `action >>=ₘ mPure` must be omitted by elaboration itself: we assume no monad laws, so rfl
+-- cannot prove this equality by simplifying a redundant bind after it has been generated.
+example (action : m α) : returnBound action = action := rfl
 
 end Test.Bind

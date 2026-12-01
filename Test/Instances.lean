@@ -31,11 +31,14 @@ private def twice (draw : m Nat) : m (Nat × Nat) := rdo
   let b ← draw
   return (a, b)
 
--- Specializing to Measure produces two nested binds followed by a Dirac measure.
+-- The SAME polymorphic `twice` definition must specialize to Measure.bind twice and dirac
+-- on the ordered pair. Keeping μ arbitrary checks this interpretation without reducing the
+-- program to a single deterministic result, where incorrect sequencing could be hidden.
 example (μ : Measure Nat) : twice μ =
     μ.bind (fun a ↦ μ.bind (fun b ↦ Measure.dirac (a, b))) := rfl
 
--- The identity interpretation returns both supplied values.
+-- Interpreting that definition in MId needs no change to the program or draw interface:
+-- supplying the value three must return (3,3). The stateful check below tests draw order.
 #guard (twice (m := MId) (3 : Nat)).run == (3, 3)
 
 private def next : PseudoRand Nat Nat := fun s ↦ (s.down, ⟨s.down + 1⟩)
@@ -44,7 +47,8 @@ private def run {α : Type} [MeasurableSpace α] (x : PseudoRand Nat α) (seed :
   let (a, s) := x.run ⟨seed⟩
   (a, s.down)
 
--- Two stateful draws return consecutive values in order and advance the state exactly twice.
+-- From seed four, `next` first returns four and stores five, then returns five and stores six.
+-- Thus (4,5) checks the order of results, while final state six checks exactly two draws ran.
 #guard run (twice next) 4 == ((4, 5), 6)
 
 private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
@@ -54,16 +58,21 @@ private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
     s := s + x * y
   return s
 
--- This specialization checks inference of the Measure loop instance.
+-- The generic loop must also elaborate at Measure with an arbitrary draw μ. No concrete
+-- probabilities are evaluated here: this checks that specialization finds the List ForIn and
+-- measurable-monad instances without changing the function or supplying extra annotations.
 noncomputable example (μ : Measure Nat) : Measure Nat := weightedSum [2, 3] μ
 
--- The identity interpretation uses the supplied draw value at each iteration.
+-- MId supplies three on both iterations, so the weighted result must be 2*3 + 3*3 = 15.
 #guard (weightedSum (m := MId) [2, 3] (3 : Nat)).run == 15
 
--- Unequal weights expose swapped draws; the final state checks that exactly two draws ran.
+-- Stateful draws are four then five, so unequal weights give 2*4 + 3*5 = 23. Reversing
+-- the draws would give 22; reusing seed four would give 20. Final state six additionally
+-- checks that the loop advances the generator once per visited element.
 #guard run (weightedSum [2, 3] next) 4 == (23, 6)
 
--- An empty loop returns zero without advancing the initial state.
+-- Empty input must return the initial sum zero AND retain seed four. The state check would
+-- fail if a draw were performed before discovering that there are no elements to visit.
 #guard run (weightedSum [] next) 4 == (0, 4)
 
 end Test.Instances
