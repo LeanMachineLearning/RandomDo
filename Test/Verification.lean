@@ -11,12 +11,10 @@ import RandomDo.WP.Measure
 import Lean.Elab.Tactic.VCGen
 
 /-!
-# Verification annotations must reach `vcgen`
+# Verification annotations in `rdo`
 
-Inspired by Lean v4.35.0's `tests/elab/intrinsicVerification.lean`. Running an annotated program
-cannot establish that its annotations were retained: the verification gadgets have no runtime
-effect. These tests instead prove specifications through `vcgen`, and check that an unprovable
-assertion still produces an obligation. Both Prop and quantitative Measure assertions are used.
+These tests check that `vcgen` uses assertions, loop invariants, and decreasing clauses written
+in `rdo` programs. They are inspired by Lean v4.35.0's `tests/elab/intrinsicVerification.lean`.
 -/
 
 set_option linter.privateModule false
@@ -33,9 +31,8 @@ private def positiveSucc (n : Nat) : MId Nat := rdo
   assert k > 0
   return k
 
--- The assertion refers to the local value after the assignment, not the input n. vcgen must
--- expose the obligation n+1>0 and the postcondition about the returned value; arithmetic and
--- measurability tactics should finish both without manually unfolding the assertion gadget.
+-- This checks that `assert` can refer to a local variable and that `vcgen` generates goals
+-- for both the assertion and the postcondition.
 example (n : Nat) : Triple (positiveSucc n) True (fun k ↦ k > 0) estack⟨⟩ := by
   unfold positiveSucc
   vcgen
@@ -44,9 +41,8 @@ example (n : Nat) : Triple (positiveSucc n) True (fun k ↦ k > 0) estack⟨⟩ 
 private def falseAssertion : MId PUnit := rdo
   assert False
 
--- True is an intentionally trivial final postcondition, but vcgen must still leave the goal
--- False from the assertion. If the annotation is dropped, only ordinary measurability goals
--- remain and this diagnostic check fails. This tests verification, not a runtime failure.
+-- This checks that `vcgen` requires us to prove `False` for `assert False`, even when the
+-- postcondition is just `True`.
 /-- error: unsolved goals
 case vc1
 ⊢ False -/
@@ -59,8 +55,7 @@ private def coreAssertion {m : Type → Type} [Monad m] [WPMonad m Prop EStack�
     (P : Prop) : m PUnit := do
   assert P
 
--- The rdo assertion handler shares core's syntax node. With only a core Monad/WPMonad
--- instance, it must defer to core and leave the ordinary assertion gadget in the generated term.
+-- This checks that importing `rdo` preserves the translation of `assert` in ordinary `do`.
 example {m : Type → Type} [Monad m] [WPMonad m Prop EStack⟨⟩] (P : Prop) :
     coreAssertion (m := m) P = Gadget.assertGadget P := rfl
 
@@ -70,10 +65,8 @@ private def sumWithInvariant (xs : List Nat) : MId Nat := rdo
     total := total + x
   return total
 
--- The invariant relates the mutable total to the consumed prefix. After vcgen, only
--- measurability and the empty/append sum identities should remain: no manually supplied
--- invariant or explicit Spec lemma. This catches losing the source annotation or confusing
--- the prefix and suffix when constructing its function over the loop state.
+-- This checks that `vcgen` uses the written invariant to prove that the loop returns `xs.sum`.
+-- The invariant refers to both the mutable total and the prefix already visited.
 example (xs : List Nat) : Triple (sumWithInvariant xs) True (fun r ↦ r = xs.sum) estack⟨⟩ := by
   unfold sumWithInvariant
   vcgen
@@ -88,9 +81,8 @@ private def countdown (n : Nat) : MId Nat := rdo
     remaining := remaining - 1
   return remaining
 
--- The exit flag must be true precisely when the loop finishes; the mutable `remaining` must
--- be the current value in both clauses. The supplied invariant and decrease must let vcgen
--- prove return=0 for every n, including zero, without asking us to invent either annotation.
+-- This checks that `vcgen` uses the written invariant and decreasing clause to prove that
+-- the countdown returns 0, including when it starts at 0.
 example (n : Nat) : Triple (countdown n) True (fun r ↦ r = 0) estack⟨⟩ := by
   simp only [countdown, mBind_mPure]
   vcgen
@@ -108,10 +100,8 @@ private noncomputable def measureCountdown (n : Nat) : Measure Nat := rdo
     remaining := remaining - 1
   return remaining
 
--- The same annotation machinery must accept ENNReal assertions, not assume Prop or core's
--- loop semantics. With constant postcondition 1, this triple asks for total mass at least one.
--- vcgen must use the registered measurable-loop rule and the written decrease to prove it;
--- the remaining obligations are measurability and strict decrease on a continuing step.
+-- This checks that loop annotations also work with `Measure`'s ENNReal assertions.
+-- Using the invariant and decreasing clause, `vcgen` lets us prove total mass at least 1.
 example (n : Nat) : Triple (measureCountdown n) 1 (fun _ ↦ 1) estack⟨⟩ := by
   simp only [measureCountdown, mBind_mPure]
   vcgen
@@ -127,11 +117,9 @@ example (n : Nat) : Triple (measureCountdown n) 1 (fun _ ↦ 1) estack⟨⟩ := 
 private abbrev PairAssertions := (Nat × Nat) → Prop
 private abbrev Assertions := Nat → PairAssertions
 
--- This is an elaboration test: the annotation's untyped n and pair pattern must get their
--- types from WPMeasurableSpaceMonad. Unfolding only the outer alias is insufficient, because
--- another function type is hidden behind PairAssertions. Core 4.35.0 rejects such aliases;
--- our normalized assertion-language lookup must accept them without explicit binder types.
--- The WP instance is used to infer those binders but is absent from the resulting program.
+-- This checks that invariant binders `n` and `(lo, hi)` get their types from the assertion
+-- language, even when two nested aliases hide its function type.
+-- The WP instance is used only while elaborating the annotation, hence the linter exception.
 @[nolint unusedArguments]
 private def inferredAssertion {m : (α : Type) → [MeasurableSpace α] → Type}
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]

@@ -14,8 +14,8 @@ set_option linter.hashCommand false
 /-!
 # Interpreting the same `rdo` programs in different monads
 
-An arbitrary measure checks the `bind`/`dirac` interpretation. A deterministic state action in
-`PseudoRand` makes the order and number of draws observable without relying on random output.
+These tests use the same polymorphic programs with `Measure`, `MId`, and `PseudoRand`.
+The `PseudoRand` tests use a counter in place of a random generator so the results are predictable.
 -/
 
 open MeasureTheory
@@ -31,14 +31,12 @@ private def twice (draw : m Nat) : m (Nat × Nat) := rdo
   let b ← draw
   return (a, b)
 
--- The SAME polymorphic `twice` definition must specialize to Measure.bind twice and dirac
--- on the ordered pair. Keeping μ arbitrary checks this interpretation without reducing the
--- program to a single deterministic result, where incorrect sequencing could be hidden.
+-- This checks that interpreting `twice` in `Measure` uses two binds and returns the pair
+-- with `Measure.dirac`.
 example (μ : Measure Nat) : twice μ =
     μ.bind (fun a ↦ μ.bind (fun b ↦ Measure.dirac (a, b))) := rfl
 
--- Interpreting that definition in MId needs no change to the program or draw interface:
--- supplying the value three must return (3,3). The stateful check below tests draw order.
+-- This checks that `twice` works with `MId`, returning the supplied value twice.
 #guard (twice (m := MId) (3 : Nat)).run == (3, 3)
 
 private def next : PseudoRand Nat Nat := fun s ↦ (s.down, ⟨s.down + 1⟩)
@@ -47,8 +45,8 @@ private def run {α : Type} [MeasurableSpace α] (x : PseudoRand Nat α) (seed :
   let (a, s) := x.run ⟨seed⟩
   (a, s.down)
 
--- From seed four, `next` first returns four and stores five, then returns five and stores six.
--- Thus (4,5) checks the order of results, while final state six checks exactly two draws ran.
+-- This checks that `twice` passes the updated state to the second draw: starting at 4 gives
+-- results 4 and 5, with final state 6.
 #guard run (twice next) 4 == ((4, 5), 6)
 
 private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
@@ -58,21 +56,17 @@ private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
     s := s + x * y
   return s
 
--- The generic loop must also elaborate at Measure with an arbitrary draw μ. No concrete
--- probabilities are evaluated here: this checks that specialization finds the List ForIn and
--- measurable-monad instances without changing the function or supplying extra annotations.
+-- This checks that the polymorphic list loop can be used with `Measure` without extra annotations.
 noncomputable example (μ : Measure Nat) : Measure Nat := weightedSum [2, 3] μ
 
--- MId supplies three on both iterations, so the weighted result must be 2*3 + 3*3 = 15.
+-- This checks the loop with `MId`: each draw returns 3, giving `2 * 3 + 3 * 3 = 15`.
 #guard (weightedSum (m := MId) [2, 3] (3 : Nat)).run == 15
 
--- Stateful draws are four then five, so unequal weights give 2*4 + 3*5 = 23. Reversing
--- the draws would give 22; reusing seed four would give 20. Final state six additionally
--- checks that the loop advances the generator once per visited element.
+-- This checks that the loop draws once per element and passes the updated state between
+-- iterations: draws 4 and 5 give `2 * 4 + 3 * 5 = 23`, with final state 6.
 #guard run (weightedSum [2, 3] next) 4 == (23, 6)
 
--- Empty input must return the initial sum zero AND retain seed four. The state check would
--- fail if a draw were performed before discovering that there are no elements to visit.
+-- This checks that an empty loop makes no draws and leaves the state unchanged.
 #guard run (weightedSum [] next) 4 == (0, 4)
 
 end Test.Instances

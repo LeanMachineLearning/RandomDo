@@ -8,7 +8,7 @@ set_option linter.privateModule false
 /-!
 # Branching and early return in `rdo`
 
-The branch actions are arbitrary, making their selection and sequencing part of each equality.
+These tests check branch selection, mutable variables, early returns, and pattern fallbacks.
 -/
 
 open MeasureTheory
@@ -26,8 +26,7 @@ private def branch (choose : Bool) (left right : m α) : m α := rdo
   else
     right
 
--- The equation retains only `left` when choose is true and only `right` when it is false.
--- Abstract actions make accidentally sequencing both branches or reversing them observable.
+-- This checks that `if` runs only the selected branch.
 example (choose : Bool) (left right : m α) :
     branch choose left right = (if choose then left else right) := by
   cases choose <;> rfl
@@ -41,8 +40,8 @@ private def updateIf (a : α) (b : β) (choose : Bool)
     y ← right y
   return (x, y)
 
--- When choose is false the result must be the original pair (a, b). When true, the generated
--- binds must run `left a` before `right b` and return both new values, not either old variable.
+-- This checks that assignments inside an `if` update both variables when the condition is true
+-- and leave both unchanged when it is false.
 example (a : α) (b : β) (choose : Bool) (left : α → m α) (right : β → m β) :
     updateIf a b choose left right =
     (if choose then
@@ -56,8 +55,7 @@ private def headOr (xs : List Nat) (fallback : m Nat) : m Nat := rdo
   else
     fallback
 
--- `xs[0]'h` cannot elaborate without the proof introduced by `if h`. The equation also checks
--- that an empty list selects `fallback`, rather than trying to read its nonexistent first element.
+-- This checks that `if h : ...` provides a proof usable in its branch, here to index the list.
 example (xs : List Nat) (fallback : m Nat) :
     headOr xs fallback = (if h : 0 < xs.length then mPure (xs[0]'h) else fallback) := rfl
 
@@ -67,8 +65,7 @@ private def matchAction [MeasurableSpace (Option α)]
   | some a => next a
   | none => fallback
 
--- The expected term binds `x` exactly once. A `some a` must call `next a`, and `none` must call
--- `fallback`; moving the source action into a branch or losing its result changes this term.
+-- This checks that `match ← x` runs `x` once, then selects the branch matching its result.
 example [MeasurableSpace (Option α)] (x : m (Option α)) (next : α → m β) (fallback : m β) :
     matchAction x next fallback =
     x >>=ₘ (fun o ↦ match o with | some a => next a | none => fallback) := rfl
@@ -78,8 +75,7 @@ private def matchValue (x : Option α) (next : α → m β) (fallback : m β) : 
   | some a => next a
   | none => fallback
 
--- With a pure scrutinee there should be no bind before the match: `some a` goes straight to
--- `next a`, while `none` goes straight to the supplied fallback action.
+-- This checks that matching a value selects the corresponding action without adding a bind.
 example (x : Option α) (next : α → m β) (fallback : m β) :
     matchValue x next fallback =
     (match x with | some a => next a | none => fallback) := by
@@ -91,8 +87,8 @@ private def ifLet (x : Option α) (next : α → m β) (fallback : m β) : m β 
   else
     fallback
 
--- `if let some a := x` must have the same two branches as an Option match. In particular,
--- `next` receives the value inside `some`, and the fallback is used only for `none`.
+-- This checks that `if let some a := x` passes `a` to the first branch and uses the other
+-- branch for `none`.
 example (x : Option α) (next : α → m β) (fallback : m β) :
     ifLet x next fallback = (match x with | some a => next a | none => fallback) := by
   cases x <;> rfl
@@ -102,8 +98,8 @@ private def unlessThen (skip : Bool) (action : m PUnit) (next : m α) : m α := 
     action
   next
 
--- If skip is true, the term must be just `next`. Otherwise it must bind `action` before `next`.
--- This distinguishes the negated condition of `unless` from an ordinary if, and checks fallthrough.
+-- This checks that `unless` runs its body only when the condition is false, then continues
+-- with the next action.
 example (skip : Bool) (action : m PUnit) (next : m α) :
     unlessThen skip action next = (if skip then next else action >>=ₘ fun _ ↦ next) := by
   cases skip <;> rfl
@@ -112,9 +108,7 @@ private def earlyReturn (stop : Bool) (a : α) (next : m α) : m α := rdo
   if stop then return a
   next
 
--- With stop=true, the entire result must be `mPure a`, with no occurrence of `next`. With
--- stop=false, it must be `next`. Merely checking a returned number in MId would not detect
--- accidentally running an effect after the early return.
+-- This checks that an early `return` skips the rest of the block.
 example (stop : Bool) (a : α) (next : m α) :
     earlyReturn stop a next = (if stop then mPure a else next) := by
   cases stop <;> rfl
@@ -122,9 +116,8 @@ example (stop : Bool) (a : α) (next : m α) :
 private def terminalFallback (x : Option α) (fallback : m PUnit) : m PUnit := rdo
   let some _ := x | fallback
 
--- There is no explicit success body. A successful pattern must synthesize measurable pure
--- PUnit, whereas none must execute the supplied fallback. Core's default expansion uses
--- ordinary pure here, so the abstract monad is essential to catch accidental delegation to it.
+-- This checks that a final pattern binding returns `mPure PUnit.unit` on success and runs
+-- the fallback on failure, even though no success body is written.
 example (x : Option α) (fallback : m PUnit) :
     terminalFallback x fallback =
       (match x with | some _ => mPure PUnit.unit | none => fallback) := by
@@ -134,8 +127,7 @@ private def terminalActionFallback [MeasurableSpace (Option α)]
     (x : m (Option α)) (fallback : m PUnit) : m PUnit := rdo
   let some _ ← x | fallback
 
--- The arrow form goes through a different core elaborator before reaching the fallback
--- handler. It must bind `x` once, then make the same success/failure choice as the pure form.
+-- This checks the same fallback behavior for `let some _ ← x`, which must first run `x` once.
 example [MeasurableSpace (Option α)] (x : m (Option α)) (fallback : m PUnit) :
     terminalActionFallback x fallback =
       x >>=ₘ (fun a ↦ match a with | some _ => mPure PUnit.unit | none => fallback) := by
@@ -148,9 +140,8 @@ private def nestedFallback (x : Option α) (fallback next : m β) : m β := rdo
   do let some _ := x | return ← fallback
   next
 
--- The terminal binding belongs to the inner block, not to the enclosing sequence. On success
--- execution must reach `next`; on failure `return ← fallback` must bypass it. This catches
--- consuming the outer continuation as the binding's success body or returning unit too far out.
+-- This checks that a successful pattern binding in a nested block reaches `next`, while
+-- `return ← fallback` exits the enclosing block and skips `next`.
 example (x : Option α) (fallback next : m β) :
     nestedFallback x fallback next = (match x with | some _ => next | none => fallback) := by
   cases x <;> rfl
@@ -159,8 +150,7 @@ private def coreFallback {n : Type → Type v} [Monad n]
     (x : Option α) (fallback : n PUnit) : n PUnit := do
   let some _ := x | fallback
 
--- Our fallback handler registers against core's syntax node. Importing it must leave ordinary
--- do intact: this version has only a core Monad instance and still uses core's pure on success.
+-- This checks that importing `rdo` preserves pattern fallbacks in ordinary `do` notation.
 example {n : Type → Type v} [Monad n] (x : Option α) (fallback : n PUnit) :
     coreFallback x fallback = (match x with | some _ => pure PUnit.unit | none => fallback) := by
   cases x <;> rfl
