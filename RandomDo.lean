@@ -6,8 +6,8 @@ public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Embedding
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Erased
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.List
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
+public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Vector
 public import RandomDo.ForMathlib.MeasureTheory.Measure.GiryMonad
-public import RandomDo.Measurable
 public import RandomDo.MeasurableSpaceMonad.Defs
 public import RandomDo.MeasurableSpaceMonad.ForIn
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array

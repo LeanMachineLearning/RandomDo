@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Ledvinka
+Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
@@ -10,8 +10,8 @@ public import Mathlib.MeasureTheory.MeasurableSpace.Constructions
 /-!
 # Measurable space constructions
 
-This file adds measurability of `Id.run`, measurable singletons for `ULift`, and joint
-measurability of function-valued maps when the second argument ranges over a countable
+This file adds measurability of `Id.run` and `Fin.cons`, measurable singletons for `ULift`,
+and joint measurability of function-valued maps when the second argument ranges over a countable
 space with measurable singletons. It also provides `Measurable.congr` for replacing a measurable
 function by a pointwise equal function.
 -/
@@ -35,6 +35,14 @@ instance ULift.instMeasurableSingletonClass [MeasurableSingletonClass α] :
   measurableSet_singleton x := by
     convert measurable_down (measurableSet_singleton x.down) using 1
     rw [← Set.image_singleton, Set.preimage_image_eq _ ULift.down_bijective.injective]
+
+@[fun_prop]
+lemma measurable_finCons {n : ℕ} :
+    Measurable fun q : α × (Fin n → α) ↦ (Fin.cons q.1 q.2 : Fin (n + 1) → α) := by
+  refine Measurable.of_eval fun i ↦ ?_
+  refine Fin.cases ?_ (fun j ↦ ?_) i
+  · simp only [Fin.cons_zero]; fun_prop
+  · simp only [Fin.cons_succ]; fun_prop
 
 variable {β γ : Type*} [MeasurableSpace β] [MeasurableSpace γ]
 

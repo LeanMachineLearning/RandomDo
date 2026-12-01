@@ -8,7 +8,8 @@ module
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
-public import RandomDo.Measurable
+public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.List
+public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
 public import RandomDo.Tactic.IsMarkov.ForInStep
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.Data.List.OfFn
