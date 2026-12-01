@@ -31,9 +31,11 @@ private def twice (draw : m Nat) : m (Nat × Nat) := rdo
   let b ← draw
   return (a, b)
 
+-- Specializing to Measure produces two nested binds followed by a Dirac measure.
 example (μ : Measure Nat) : twice μ =
     μ.bind (fun a ↦ μ.bind (fun b ↦ Measure.dirac (a, b))) := rfl
 
+-- The identity interpretation returns both supplied values.
 #guard (twice (m := MId) (3 : Nat)).run == (3, 3)
 
 private def next : PseudoRand Nat Nat := fun s ↦ (s.down, ⟨s.down + 1⟩)
@@ -42,6 +44,7 @@ private def run {α : Type} [MeasurableSpace α] (x : PseudoRand Nat α) (seed :
   let (a, s) := x.run ⟨seed⟩
   (a, s.down)
 
+-- Two stateful draws return consecutive values in order and advance the state exactly twice.
 #guard run (twice next) 4 == ((4, 5), 6)
 
 private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
@@ -54,8 +57,13 @@ private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
 -- This specialization checks inference of the Measure loop instance.
 noncomputable example (μ : Measure Nat) : Measure Nat := weightedSum [2, 3] μ
 
+-- The identity interpretation uses the supplied draw value at each iteration.
 #guard (weightedSum (m := MId) [2, 3] (3 : Nat)).run == 15
+
+-- Unequal weights expose swapped draws; the final state checks that exactly two draws ran.
 #guard run (weightedSum [2, 3] next) 4 == (23, 6)
+
+-- An empty loop returns zero without advancing the initial state.
 #guard run (weightedSum [] next) 4 == (0, 4)
 
 end Test.Instances
