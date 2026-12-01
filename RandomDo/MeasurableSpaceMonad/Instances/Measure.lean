@@ -12,8 +12,8 @@ import RandomDo.RDo.Core
 /-!
 # The measurable space monad `Measure`
 
-This file defines the `MeasurableSpaceMonad` instance for `Measure` based on the giry monad
-on the category of measure spaces. It also provides its `LawfulMeasurableSpaceMonad` instance.
+This file defines the `MeasurableSpaceMonad` instance for `Measure` based on the Giry monad
+on the category of measurable spaces. It also provides its `LawfulMeasurableSpaceMonad` instance.
 Most of the file is dedicated to defining its `MeasurableSpaceLoop` instance and surrounding API,
 which gives a `Measure` interpretation for unbounded loops (`while` or `repeat` in `rdo` notation).
 
@@ -28,22 +28,11 @@ steps.
 
 ## Implementation details
 
-We want `Measure.loop f b` to describe the outputs obtained by running `f` repeatedly from
-`b`, continuing with the updated state on `.yield` and returning on `.done`. Every terminating
-execution stops after some finite number of iterations. We therefore first define
-`Measure.loopExit f n b`, which keeps only the outputs from executions stopping after exactly
-`n + 1` iterations. Summing these measures over all `n` gives the loop's result, counting each
-terminating execution at its exit time.
-
-This also gives a meaning to loops that may run forever: those executions produce no output
-and contribute no mass. For a measurable body returning probability measures, the total mass
-of the result is the probability of eventual termination, so it is one precisely when the
-loop terminates almost surely.
-
-For measurable `f`, `Measure.loop_eq` proves that this sum satisfies the loop equation,
-giving the `LawfulMeasurableSpaceLoop Measure` instance. It is also the least measurable
-solution. The reasons for choosing a monad-specific loop implementation are explained in
-`RandomDo.MeasurableSpaceMonad.ForIn`.
+The `MeasurableSpaceLoop` instance for `Measure` is defined with `Measure.loop` which is the
+measure of the output of loop runs that terminate. This means that it is always defined, but
+in a probabilistic interpretation (where each step is a probability measure) the total mass
+of the resulting measure is the probability that the loop terminates, and the complement is the
+probability that the loop does not terminate.
 
 ## References
 
@@ -371,10 +360,16 @@ theorem isProbabilityMeasure_loop_iff_tendsto_loopContinue {f : α → Measure (
   refine (ENNReal.tendsto_const_sub_nhds_zero_iff ENNReal.one_ne_top (fun n ↦ ?_)).symm
   exact loopUpTo_apply_univ_le_one hf (fun a ↦ (hprob a).le) n b
 
-theorem tendsto_loopContinue_apply_univ_done {g : α → α} (hg : Measurable g) (b : α) :
+theorem tendsto_loopContinue_apply_univ_done {g : α → α} (b : α) :
     Tendsto (fun n ↦ loopContinue (fun a ↦ dirac (.done (g a))) n b Set.univ) atTop (𝓝 0) := by
+  have h (n : ℕ) (b : α) : loopContinue (fun a ↦ dirac (.done (g a))) (n + 1) b = 0 := by
+    induction n generalizing b with
+    | zero => simp (disch := fun_prop) [loopContinue_succ, loopContinue_zero]
+    | succ n ih =>
+      rw [loopContinue_succ]
+      simp (disch := fun_prop) [ih, dirac_bind]
   rw [← tendsto_add_atTop_iff_nat 1]
-  simp (disch := fun_prop) [loopContinue_succ, dirac_bind]
+  simp [h]
 
 end Measure
 
