@@ -38,3 +38,4 @@ public import RandomDo.Tactic.IsMarkov.ForInStep
 public import RandomDo.Tactic.IsMarkov.Lemmas
 public import RandomDo.WP.ForIn
 public import RandomDo.WP.MeasurableSpaceMonad
+public import RandomDo.WP.Measure
