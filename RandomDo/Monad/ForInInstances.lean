@@ -5,6 +5,7 @@ Authors: David Ledvinka
 -/
 module
 
+public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.RDo.ForIn
 
 /-!
@@ -15,36 +16,6 @@ public import RandomDo.RDo.ForIn
 -/
 
 @[expose] public section
-
-section MeasurableSpace
-
-variable {α : Type*} [MeasurableSpace α]
-
-instance instMeasurableSpaceList : MeasurableSpace (List α) :=
-  MeasurableSpace.comap List.equivSigmaTuple inferInstance
-
-instance instMeasurableSpaceArray : MeasurableSpace (Array α) :=
-  MeasurableSpace.comap Array.toList inferInstance
-
-instance instMeasurableSpaceVector {n : ℕ} : MeasurableSpace (Vector α n) :=
-  MeasurableSpace.comap Vector.toArray inferInstance
-
-instance instMeasurableSpaceSubarray : MeasurableSpace (Subarray α) :=
-  MeasurableSpace.comap (fun s : Subarray α ↦ s.toList) inferInstance
-
-@[fun_prop]
-lemma measurable_toList : Measurable (Array.toList : Array α → List α) :=
-  Measurable.of_comap_le fun _ a ↦ a
-
-@[fun_prop]
-lemma measurable_subarray_toList : Measurable (fun s : Subarray α ↦ s.toList) :=
-  Measurable.of_comap_le fun _ a ↦ a
-
-@[fun_prop]
-lemma measurable_toArray {n : ℕ} : Measurable (Vector.toArray : Vector α n → Array α) :=
-  Measurable.of_comap_le fun _ a ↦ a
-
-end MeasurableSpace
 
 universe u v
 
