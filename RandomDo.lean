@@ -1,5 +1,6 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
+public import RandomDo.ForMathlib.MeasureTheory.Measure.GiryMonad
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Embedding
