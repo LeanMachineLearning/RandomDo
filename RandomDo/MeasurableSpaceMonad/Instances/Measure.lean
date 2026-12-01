@@ -12,7 +12,10 @@ import RandomDo.RDo.Core
 /-!
 # The measurable space monad `Measure`
 
-**TODO**
+This file equips `Measure` with lawful measurable space monad and loop instances. The monad
+operations are `Measure.dirac` and `Measure.bind`. Loops sum the output measures from all finite
+exit times. For a measurable loop body returning a probability measure at every state, the result's
+total mass is the probability that the loop terminates.
 
 ## Main definitions
 
@@ -25,7 +28,17 @@ steps.
 
 ## Main theorems
 
-**TODO**
+* `Measure.loop_eq`: the unfolding equation for a loop with a measurable body.
+* `Measure.loop_eq_iSup_loopUpTo`: a loop is the supremum of its finite-exit approximations.
+* `Measure.loop_le_of_prefixed`: a measurable upper bound preserved by one loop step bounds the
+  whole loop.
+* `Measure.loop_apply_univ_le_one`: a measurable body returning measures of mass at most one gives
+  a loop whose total mass is at most one.
+* `Measure.isProbabilityMeasure_loop_iff_tendsto_loopUpTo`: the loop is a probability measure
+  exactly when the finite-exit masses tend to one.
+* `Measure.isProbabilityMeasure_loop_iff_tendsto_loopContinue`: for a measurable body returning
+  probability measures, the loop is a probability measure exactly when the mass still continuing
+  tends to zero.
 
 ## References
 
