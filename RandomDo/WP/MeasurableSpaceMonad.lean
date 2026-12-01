@@ -9,18 +9,27 @@ public import RandomDo.MeasurableSpaceMonad.Defs
 public import Std.WP.Triple.SpecLemmas
 public import Std.WP.Monad.Instances
 public import Std.WP.Gadget.Assert
+public import RandomDo.ForMathlib.ENNReal.CompleteLattice
+public import RandomDo.Monad.Instances
 
 /-!
 # Weakest-precondition interpretations of measurable space monads
 
 This file defines the `WPMeasurableSpaceMonad` class which provides an API for defining and
-using (monadic) weakest preconditions for measurable space monads. It is the analogue
-of core Lean's `WPMonad`.
+using (monadic) weakest preconditions for measurable space monads, and an instance of this class
+for the `Measure` monad. It is the analogue of core Lean's `WPMonad`.
+
+## References
+
+* D. Kozen, *A probabilistic PDL*, Journal of Computer and System Sciences 30 (1985), 162-178.
+
 -/
 
 @[expose] public section
 
-open Lean.Order MeasureTheory Std.WP
+open Lean.Order MeasureTheory Std.WP MeasureTheory
+
+open scoped ENNReal
 
 universe u v w w'
 
@@ -66,6 +75,19 @@ instance : WPMeasurableSpaceMonad MId Prop EStack⟨⟩ where
   measurable_wp hpost _ := hpost
   mPure_le_wp_mPure _ _ _ _ := PartialOrder.rel_refl
   mBind_le_wp_mBind _ _ _ _ _ _ := PartialOrder.rel_refl
+
+noncomputable instance : WP (Measure α) α ℝ≥0∞ EStack⟨⟩ where
+  wpTrans μ := ⟨fun post _ ↦ ∫⁻ a, post a ∂μ⟩
+  wp_trans_monotone _ _ _ _ _ _ hpost := lintegral_mono hpost
+
+/-- `Measure` is a weakest precondition measurable space monad for Kozen's semantics. -/
+noncomputable instance : WPMeasurableSpaceMonad Measure ℝ≥0∞ EStack⟨⟩ where
+  toWP _ := inferInstance
+  measurable_wp hpost _ := Measure.measurable_lintegral hpost
+  mPure_le_wp_mPure x _ _ hpost := (lintegral_dirac' x hpost).ge
+  mBind_le_wp_mBind _ _ _ _ hf hpost :=
+    (Measure.lintegral_bind hf.aemeasurable hpost.aemeasurable).ge
+
 
 /-- A monadic `WP` interpretation is sourced from the monad's `WPMeasurableSpaceMonad` instance.
 Low priority so a program type with a bespoke `WP` (e.g. a non-monadic one) is preferred. -/
