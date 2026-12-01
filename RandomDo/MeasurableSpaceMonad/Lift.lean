@@ -21,13 +21,6 @@ instance of `MeasurableSpaceMonadLift`, but `MeasurableSpaceMonadLiftT` (which i
 transitive closure of `MeasurableSpaceMonadLift`) should be the instance used in a computation
 when lifting from one measurable space monad to another.
 
-It also defines classes `Internal.LawfulMeasurableSpaceMonadLiftBindFunction` and
-`Internal.LawfulMeasurableSpaceMonadLiftFunction` which are measurable space monad
-analogues of `Std.Internal.LawfulMonadLiftBindFunction` and `Std.Internal.LawfulMonadLiftFunction`
-respectively. These describe explicitly supplied lifting functions, using the measurable spaces
-on their source and target types. Their bind laws require measurable functions, just as the laws
-of `LawfulMeasurableSpaceMonad` do.
-
 ## Main definitions
 
 * `MeasurableSpaceMonadLift`: a lifting operation between two measurable space monads.
@@ -151,7 +144,6 @@ theorem mMonadLift_mMap [LawfulMeasurableSpaceMonad m] [LawfulMeasurableSpaceMon
   rw [← mBind_mPure_comp hf, ← mBind_mPure_comp hf, mMonadLift_mBind _ _ (by fun_prop)]
   simp [mMonadLift_mPure]
 
--- As in core, duplicate the laws for the alias so that `rw` matches either spelling.
 @[simp] theorem mLiftM_mPure (a : α) : mLiftM (mPure a : m α) = mPure (f := n) a :=
   mMonadLift_mPure _
 
