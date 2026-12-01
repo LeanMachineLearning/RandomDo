@@ -38,6 +38,6 @@ instance instMeasurableSpace : MeasurableSpace (Erased α) :=
   simpa [Set.preimage_preimage, Function.comp_def] using hs
 
 @[fun_prop] theorem measurable_mk : Measurable (mk : α → Erased α) :=
-  fun _ hs ↦ hs
+  fun _ hs => hs
 
 end Erased

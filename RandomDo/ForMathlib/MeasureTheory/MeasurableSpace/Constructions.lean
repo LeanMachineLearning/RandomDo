@@ -28,7 +28,7 @@ theorem Measurable.congr {α β : Type*} [MeasurableSpace α] [MeasurableSpace �
 variable {α : Type*} [MeasurableSpace α]
 
 @[fun_prop]
-theorem measurable_id_run : Measurable (fun x : α ↦ Id.run x) := measurable_id
+theorem measurable_id_run : Measurable (fun x : α => Id.run x) := measurable_id
 
 instance ULift.instMeasurableSingletonClass [MeasurableSingletonClass α] :
     MeasurableSingletonClass (ULift α) where
@@ -42,4 +42,4 @@ variable {β γ : Type*} [MeasurableSpace β] [MeasurableSpace γ]
 a countable space with measurable singletons. -/
 theorem Measurable.uncurry [Countable β] [MeasurableSingletonClass β]
     {f : α → β → γ} (hf : Measurable f) : Measurable (Function.uncurry f) :=
-  measurable_from_prod_countable_left fun _ ↦ hf.eval
+  measurable_from_prod_countable_left fun _ => hf.eval
