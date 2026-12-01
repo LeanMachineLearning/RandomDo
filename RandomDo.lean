@@ -23,7 +23,7 @@ public import RandomDo.NumLean.Ziggurat
 public import RandomDo.NumLean.ZigguratSampler
 public import RandomDo.RDo
 public import RandomDo.RDo.Core
-public import RandomDo.RDo.ForIn
+public import RandomDo.RDo.Loop
 public import RandomDo.Tactic.Computable.Counterparts
 public import RandomDo.Tactic.Computable.Defs
 public import RandomDo.Tactic.Computable.Deriving
