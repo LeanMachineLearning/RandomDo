@@ -11,13 +11,9 @@ set_option linter.privateModule false
 set_option linter.hashCommand false
 
 /-!
-# Loop execution and control flow in `rdo`
+# Loops in `rdo`
 
-These tests record visited elements to check iteration order, mutable variables, and control flow.
-Array loops are checked both by reduction and by running their optimized implementation.
-
-The `while let` and recursive tree tests are inspired by core's `tests/elab/whileRepeat.lean`
-and `tests/elab/forInRangeWF.lean`.
+These tests check how `for`, `while`, and `repeat` loops behave in `rdo` across different monads.
 -/
 
 open MeasureTheory
@@ -36,6 +32,8 @@ private def visit (xs : ρ) (record : Nat → m PUnit) : m (Nat × Nat) := rdo
     count := count + 1
   return (digits, count)
 
+-- `record x` appends `x` to the list used as the `PseudoRand` state. The tests start with `[]`
+-- so the final list shows which calls to `record` ran and in what order.
 private def record (x : Nat) : PseudoRand (List Nat) PUnit := fun s ↦ (⟨⟩, ⟨s.down ++ [x]⟩)
 
 private def run {α : Type} [MeasurableSpace α] (x : PseudoRand (List Nat) α) : α × List Nat :=
@@ -152,6 +150,9 @@ private def whileLoop (n : Nat) : MId Nat := rdo
 -- This checks that `while` tests the updated value of `i` after each iteration and stops at 3.
 #guard (whileLoop 3).run == 3
 
+-- Starting at 0, this draw returns `some 0`, `some 1`, `some 2`, then `none`. It increments
+-- the counter on every call, including the call returning `none`, so the final state tells
+-- us how often `while let` evaluated its action.
 private def nextOption : PseudoRand Nat (Option Nat) := fun s ↦
   (if s.down < 3 then some s.down else none, ⟨s.down + 1⟩)
 

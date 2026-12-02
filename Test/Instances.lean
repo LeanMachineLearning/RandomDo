@@ -12,10 +12,10 @@ set_option linter.privateModule false
 set_option linter.hashCommand false
 
 /-!
-# Interpreting the same `rdo` programs in different monads
+# Polymorphic `rdo` programs
 
-These tests use the same polymorphic programs with `Measure`, `MId`, and `PseudoRand`.
-The `PseudoRand` tests use a counter in place of a random generator so the results are predictable.
+These tests check that polymorphic `rdo` programs can be used with `Measure`, `MId`, and
+`PseudoRand` without changing their definitions.
 -/
 
 open MeasureTheory
@@ -39,6 +39,9 @@ example (μ : Measure Nat) : twice μ =
 -- This checks that `twice` works with `MId`, returning the supplied value twice.
 #guard (twice (m := MId) (3 : Nat)).run == (3, 3)
 
+-- We use a counter as the source of draws for the `PseudoRand` tests. Each draw returns the
+-- current value and increments it by one, so the results are deterministic and let us check
+-- the order and number of draws.
 private def next : PseudoRand Nat Nat := fun s ↦ (s.down, ⟨s.down + 1⟩)
 
 private def run {α : Type} [MeasurableSpace α] (x : PseudoRand Nat α) (seed : Nat) : α × Nat :=
