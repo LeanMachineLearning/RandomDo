@@ -758,7 +758,7 @@ end
     {l : List α} {q : α → Prop} (H : ∀ a, a ∈ l → q a)
     {f : {x // q x} → β → m β} {b : β} :
     (l.attachWith q H).mFoldrM f b =
-      l.attach.mFoldrM (fun a acc ↦ f ⟨a.1, H _ a.2⟩ acc) b := by
+      l.attach.mFoldrM (fun a acc ↦ f ⟨a.val, H _ a.property⟩ acc) b := by
   simp only [mFoldrM, reverse_attachWith, reverse_attach, mFoldlM_map]
   exact mFoldlM_attachWith _
 
