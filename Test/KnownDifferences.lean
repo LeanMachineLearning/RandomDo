@@ -11,7 +11,7 @@ import RandomDo.RDo.Core
 /-!
 # Known differences between `do` and `rdo`
 
-These examples compare `do` and `rdo` on Lean v4.35.0. Each pair shows a feature that works for
+These examples compare `do` and `rdo` on Lean v4.37.0-rc1. Each pair shows a feature that works for
 a general core monad but currently fails for a general measurable space monad. Where possible,
 another example shows how to write the program using supported syntax.
 
@@ -25,7 +25,7 @@ Previously missing features that now have positive tests:
 * verification assertions and loop annotations: `Test.Verification`.
 
 Dependent matching currently uses a workaround for leanprover/lean4#16561. `Test.Verification`
-also checks assertion-type aliases that `rdo` supports but core 4.35.0 rejects.
+also checks assertion-type aliases that `rdo` supports but core 4.37.0-rc1 rejects.
 -/
 
 set_option linter.privateModule false

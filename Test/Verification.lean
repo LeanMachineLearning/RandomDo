@@ -114,6 +114,23 @@ example (n : Nat) : Triple (measureCountdown n) 1 (fun _ ↦ 1) estack⟨⟩ := 
     simp_all [Nat.sub_lt h Nat.zero_lt_one]
   · simp [heq]
 
+-- This checks that `grind` can use an ordinary ENNReal inequality to prove a WP lattice
+-- inequality, including translating the lattice meet into `min`.
+example (a b c : ℝ≥0∞) (h : min a b ≤ c) :
+    Lean.Order.PartialOrder.rel (Lean.Order.meet a b) c := by
+  grind
+
+private noncomputable def returnUnit : Measure PUnit := rdo
+  return ⟨⟩
+
+-- This checks that `vcgen` simplifies the ENNReal lattice inequality automatically,
+-- leaving only measurability of the postcondition to prove.
+example (a b : ℝ≥0∞) :
+    Triple returnUnit (Lean.Order.meet a b) (fun _ ↦ min a b) estack⟨⟩ := by
+  vcgen [returnUnit]
+  guard_target = Measurable (fun _ : PUnit ↦ min a b)
+  fun_prop
+
 private abbrev PairAssertions := (Nat × Nat) → Prop
 private abbrev Assertions := Nat → PairAssertions
 
@@ -123,7 +140,7 @@ private abbrev Assertions := Nat → PairAssertions
 @[nolint unusedArguments]
 private def inferredAssertion {m : (α : Type) → [MeasurableSpace α] → Type}
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    [MeasurableSpace Assertions] [WPMeasurableSpaceMonad m Assertions EStack⟨⟩]
+    [WPMeasurableSpaceMonad m Assertions EStack⟨⟩]
     (xs : List Nat) : m Unit := rdo
   for _ in xs invariant _ _ n (lo, hi) => n ≤ lo ∧ lo ≤ hi rdo
     mPure ()
