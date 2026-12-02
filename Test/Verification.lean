@@ -9,6 +9,8 @@ import RandomDo.RDo.Loop
 import RandomDo.WP.ForIn
 import RandomDo.WP.Measure
 import Lean.Elab.Tactic.VCGen
+meta import RandomDo.MeasurableSpaceMonad.ForInInstances.List
+meta import RandomDo.WP.ForIn
 
 /-!
 # Verification annotations in `rdo`
@@ -18,11 +20,12 @@ in `rdo` programs.
 -/
 
 set_option linter.privateModule false
+set_option linter.hashCommand false
 set_option experimental.intrinsic true
 set_option experimental.vcgen true
 
-open MeasureTheory Std.WP
-open scoped ENNReal Lean.Order
+open MeasureTheory Measure Std.WP Filter
+open scoped ENNReal Lean.Order Topology
 
 namespace Test.Verification
 
@@ -84,6 +87,46 @@ example (xs : List Nat) : Triple (sumWithInvariant (m := Measure) 1 xs)
     | exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
     | simp_all +zetaDelta [Lean.Order.ofProp_ennreal_eq_ite]
 
+section
+
+variable {m : (α : Type) → [MeasurableSpace α] → Type}
+  [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
+  [WPMeasurableSpaceMonad m Prop EStack⟨⟩]
+
+private def cappedCount {α : Type} (xs : List α) : m Nat := rdo
+  let mut n := 0
+  for _ in xs invariant pref _ => n ≤ pref.length ∧ n ≤ 2 rdo
+    if n = 2 then break
+    n := n + 1
+  return n
+
+-- This checks that `vcgen` verifies an invariant through both continuing and breaking
+-- out of a loop. The returned count must satisfy the bound even when `break` skips the rest.
+example {α : Type} (xs : List α) :
+    Triple (cappedCount (m := m) xs) True (fun n ↦ n ≤ xs.length ∧ n ≤ 2) estack⟨⟩ := by
+  simp only [cappedCount, mBind_mPure]
+  vcgen
+  all_goals first
+    | fun_prop
+    | grind [List.length_append, List.length_cons]
+
+private def weightedCount {α : Type} (xs : List α) (weight : (a : α) → a ∈ xs → Nat) : m Nat := rdo
+  let mut n := 0
+  for h : a in xs invariant pref _ => n = pref.length rdo
+    n := n + weight a h
+  return n
+
+-- This checks that `vcgen` uses the membership-aware loop rule: the body needs `h : a ∈ xs`
+-- to call `weight`, and the invariant proves that weights of 1 count the whole list.
+example {α : Type} (xs : List α) (weight : (a : α) → a ∈ xs → Nat)
+    (hweight : ∀ a h, weight a h = 1) :
+    Triple (weightedCount (m := m) xs weight) True (fun n ↦ n = xs.length) estack⟨⟩ := by
+  simp only [weightedCount, mBind_mPure]
+  vcgen
+  all_goals first | fun_prop | grind [List.length_append, List.length_cons]
+
+end
+
 private noncomputable def fairCoin : Measure Bool :=
   (1 / 2 : ℝ≥0∞) • Measure.dirac true + (1 / 2 : ℝ≥0∞) • Measure.dirac false
 
@@ -109,6 +152,42 @@ example (n : Nat) : Triple (coinWithCounter n) (1 / 2)
   unfold coinWithCounter
   vcgen [fairCoin_spec]
   all_goals first | fun_prop | simp_all [Measure.wp_eq_lintegral, mPure]
+
+private noncomputable def repeatFairCoin : Measure Unit := rdo
+  while true invariant _ => (1 : ℝ≥0∞) rdo
+    if ← fairCoin then break
+  return ()
+
+-- This checks that `vcgen` verifies a fair-coin loop using its invariant and the fact that
+-- the probability of continuing for n steps tends to zero. No `decreasing` clause is used.
+example : Triple repeatFairCoin 1 (fun _ ↦ 1) estack⟨⟩ := by
+  let step : Unit → Measure (ForInStep Unit) := fun _ ↦
+    (2 : ℝ≥0∞)⁻¹ • dirac (.done ⟨⟩) + (2 : ℝ≥0∞)⁻¹ • dirac (.yield ⟨⟩)
+  have hstep : (fun _ : Unit ↦ fairCoin.bind (fun b ↦
+      if b then dirac (ForInStep.done Unit.unit) else dirac (.yield Unit.unit))) = step := by
+    funext u
+    ext s hs
+    rw [bind_apply hs (by fun_prop)]
+    simp [step, fairCoin, lintegral_add_measure, lintegral_smul_measure]
+  have htail (n : Nat) (u : Unit) : loopContinue step n u Set.univ = (2 : ℝ≥0∞)⁻¹ ^ n := by
+    induction n generalizing u with
+    | zero => simp
+    | succ n ih =>
+      rw [loopContinue_succ_apply_univ measurable_const]
+      simp only [lintegral_add_measure, lintegral_smul_measure]
+      rw [lintegral_dirac' _ (by fun_prop), lintegral_dirac' _ (by fun_prop)]
+      rw [ForInStep.elim_done, ForInStep.elim_yield, ih]
+      simp [pow_succ, mul_comm]
+  unfold repeatFairCoin
+  vcgen [fairCoin_spec]
+  all_goals try (first | fun_prop | exact ⟨1, by simp⟩)
+  · simp only [mBind, mPure]
+    rw [hstep]
+    simp_rw [htail]
+    exact ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num)
+  · simp (disch := apply measurable_fun_forInStep <;> fun_prop) only
+      [Measure.wp_eq_lintegral, mPure, lintegral_dirac']
+    norm_num [← two_mul, ENNReal.mul_inv_cancel]
 
 private def countdown (n : Nat) : MId Nat := rdo
   let mut remaining := n
@@ -166,6 +245,36 @@ example (a b : ℝ≥0∞) :
   vcgen
   guard_target = Measurable (fun _ : PUnit ↦ min a b)
   fun_prop
+
+private def erasedSum (xs : List Nat) : MId Nat := rdo
+  erased mut visited := 0
+  erased mut ok : True := True.intro
+  let mut total := 0
+  for x in xs
+    invariant pref _ => visited = pref.length ∧ total = pref.sum ∧ ok = True.intro
+  rdo
+    visited := visited + 1
+    ok := True.intro
+    total := total + x
+    if total ≥ 4 then return total
+  return total
+
+-- This checks that an invariant can refer to erased mutable values and proofs alongside an
+-- ordinary mutable variable, and that early return still works when the program is executed.
+#guard (erasedSum [1, 3, 8]).run == 4
+
+private def annotatedRepeat (x : Nat) : MId Nat := rdo
+  let mut y := x
+  repeat rdo
+    invariant _ => True
+    do
+      y := y + 1
+      break
+  return y + 10
+
+-- This checks that the parser keeps the final `return` outside the annotated `repeat` body.
+-- After the increment and `break`, execution must continue and add 10.
+#guard (annotatedRepeat 4).run == 15
 
 private abbrev PairAssertions := (Nat × Nat) → Prop
 private abbrev Assertions := Nat → PairAssertions

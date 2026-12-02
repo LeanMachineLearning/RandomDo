@@ -14,8 +14,8 @@ set_option linter.hashCommand false
 /-!
 # Polymorphic `rdo` programs
 
-These tests check that polymorphic `rdo` programs can be used with `Measure`, `MId`, and
-`PseudoRand` without changing their definitions.
+These tests check that polymorphic `rdo` programs can be used with `Measure`, `MId`,
+`PseudoRand`, and `PseudoRandT` without changing their definitions.
 -/
 
 open MeasureTheory
@@ -39,14 +39,36 @@ example (μ : Measure Nat) : twice μ =
 -- This checks that `twice` works with `MId`, returning the supplied value twice.
 #guard (twice (m := MId) (3 : Nat)).run == (3, 3)
 
--- We use a counter as the source of draws for the `PseudoRand` tests. Each draw returns the
--- current value and increments it by one, so the results are deterministic and let us check
--- the order and number of draws.
+-- We use an incrementing counter as the source of draws for the `PseudoRand` tests.
 private def next : PseudoRand Nat Nat := fun s ↦ (s.down, ⟨s.down + 1⟩)
 
 -- This checks that `twice` passes the updated state to the second draw: starting at 4 gives
 -- results 4 and 5, with final state 6.
 #guard (twice next).run 4 == ((4, 5), 6)
+
+-- This draw increments the counter while it is below `limit`, then fails in the `Option` base.
+private def nextOrFail (limit : Nat) : PseudoRandT Nat Option Nat := fun s ↦
+  if s.down < limit then some (s.down, ⟨s.down + 1⟩) else none
+
+-- This checks that the same polymorphic program works with an `Option` base, passing the
+-- updated state between draws and returning the result and final state inside `some`.
+#guard (twice (nextOrFail 6)).run 4 == some ((4, 5), 6)
+
+-- This checks that failure on the second draw propagates through `PseudoRandT`:
+-- the successful first draw must not turn the whole program into a success.
+#guard (twice (nextOrFail 5)).run 4 == none
+
+-- This checks that the transformed program agrees with ordinary `do` for any base monad,
+-- including both returned values and the final generator state.
+example {σ : Type} [RandomGen σ] {n : Type → Type v} [Monad n] (s : σ) :
+    (twice (m := PseudoRandT σ n) Rand.next).run s =
+      (fun p ↦ (p.1, p.2.down)) <$> (do
+        let a ← Rand.next
+        let b ← Rand.next
+        return (a, b) : RandGT σ n (Nat × Nat)).run ⟨s⟩ := rfl
+
+-- This checks that the lawful instance is inferred when the base is itself a state transformer.
+example : LawfulMeasurableSpaceMonad (PseudoRandT Nat (RandGT Bool Id)) := inferInstance
 
 private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
   let mut s := 0
@@ -67,5 +89,24 @@ noncomputable example (μ : Measure Nat) : Measure Nat := weightedSum [2, 3] μ
 
 -- This checks that an empty loop makes no draws and leaves the state unchanged.
 #guard (weightedSum [] next).run 4 == (0, 4)
+
+private def sumWhile [MeasurableSpaceLoop m] (n : Nat) (draw : m Nat) : m Nat := rdo
+  let mut i := 0
+  let mut total := 0
+  while i < n rdo
+    let x ← draw
+    total := total + x
+    i := i + 1
+  return total
+
+-- This checks that the same polymorphic `while` loop can be interpreted as a measure.
+noncomputable example (μ : Measure Nat) : Measure Nat := sumWhile 3 μ
+
+-- This checks the `while` loop with `MId`: three draws returning 3 give a sum of 9.
+#guard (sumWhile (m := MId) 3 (3 : Nat)).run == 9
+
+-- This checks that the `while` loop passes the updated state between draws: starting at 4,
+-- the three draws return 4, 5, and 6, giving a sum of 15 and final state 7.
+#guard (sumWhile 3 next).run 4 == (15, 7)
 
 end Test.Instances

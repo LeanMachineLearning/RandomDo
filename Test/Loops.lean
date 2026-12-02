@@ -1,14 +1,16 @@
+/-
+Copyright (c) 2026 David Ledvinka. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: David Ledvinka, Gaëtan Serré
+-/
 module
 
 import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
+import RandomDo.MeasurableSpaceMonad.Instances.Measure
 import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 import RandomDo.RDo.Loop
 meta import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
-
-set_option linter.style.header false
-set_option linter.privateModule false
-set_option linter.hashCommand false
 
 /-!
 # Loops in `rdo`
@@ -16,7 +18,11 @@ set_option linter.hashCommand false
 These tests check how `for`, `while`, and `repeat` loops behave in `rdo` across different monads.
 -/
 
-open MeasureTheory
+set_option linter.privateModule false
+set_option linter.hashCommand false
+
+open MeasureTheory Measure
+open scoped ENNReal
 
 namespace Test.Loops
 
@@ -134,6 +140,31 @@ private def zipped (xs : Array (Nat × Nat)) (ys : Array Nat) : MId Int := rdo
 -- This checks that the comma-separated loop also stops when the first array ends.
 #guard (zipped #[(1, 3), (4, 1)] #[10, 20, 99]).run == 40
 
+private def sumDraws (xs : ρ) (draw : m Nat) : m Nat := rdo
+  let mut total := 0
+  for _ in xs rdo
+    total := total + (← draw)
+  return total
+
+-- This checks that the list loop samples twice from `μ` and returns the sum of the draws.
+-- The equality holds for any measure, without assuming that its total mass is 1.
+example (μ : Measure Nat) : sumDraws [0, 1] μ =
+    μ.bind (fun a ↦ μ.bind (fun b ↦ dirac (a + b))) := by
+  simp (disch := first | exact measurable_from_nat |
+    exact measurable_fun_forInStep measurable_from_nat measurable_from_nat)
+    only [sumDraws, List.mForIn_cons, List.mForIn_nil, mBind_assoc, mPure_mBind,
+      mBind_mPure, Nat.zero_add]
+  rfl
+
+-- This checks that interpreting the same program over an array gives the same two-draw measure.
+example (μ : Measure Nat) : sumDraws #[0, 1] μ =
+    μ.bind (fun a ↦ μ.bind (fun b ↦ dirac (a + b))) := by
+  simp (disch := first | exact measurable_from_nat |
+    exact measurable_fun_forInStep measurable_from_nat measurable_from_nat)
+    only [sumDraws, List.mForIn_toArray, List.mForIn_cons, List.mForIn_nil,
+      mBind_assoc, mPure_mBind, mBind_mPure, Nat.zero_add]
+  rfl
+
 private def whileLoop (n : Nat) : MId Nat := rdo
   let mut i := 0
   while i < n rdo
@@ -146,9 +177,7 @@ private def whileLoop (n : Nat) : MId Nat := rdo
 -- This checks that `while` tests the updated value of `i` after each iteration and stops at 3.
 #guard (whileLoop 3).run == 3
 
--- Starting at 0, this draw returns `some 0`, `some 1`, `some 2`, then `none`. It increments
--- the counter on every call, including the call returning `none`, so the final state tells
--- us how often `while let` evaluated its action.
+-- Starting at 0, this draw returns `some 0`, `some 1`, `some 2`, then `none`.
 private def nextOption : PseudoRand Nat (Option Nat) := fun s ↦
   (if s.down < 3 then some s.down else none, ⟨s.down + 1⟩)
 
@@ -162,6 +191,76 @@ private def whileLet : PseudoRand Nat Nat := rdo
 -- This checks that `while let` reruns its action after `continue` and stops at `none`.
 -- The action runs four times; skipping the value 1 leaves a sum of 2.
 #guard whileLet.run 0 == (2, 4)
+
+private def sampleUntilTrue [MeasurableSpaceLoop m] (draw : m Bool) : m Bool := rdo
+  let mut result := false
+  while true rdo
+    result ← draw
+    if result then break
+  return result
+
+private theorem sampleUntilTrue_eq_loop (μ : Measure Bool) : sampleUntilTrue μ =
+    loop (fun _ ↦ μ.bind (fun b ↦
+      if b then dirac (.done b) else dirac (.yield b))) false := by
+  simp only [sampleUntilTrue, mBind_mPure, ite_true]
+  rfl
+
+private noncomputable def fairCoin : Measure Bool :=
+  (2 : ℝ≥0∞)⁻¹ • dirac true + (2 : ℝ≥0∞)⁻¹ • dirac false
+
+-- This checks that repeatedly sampling until true terminates with probability 1 for a fair coin.
+-- Sampling once and reusing that result would instead leave half the mass in the loop.
+example : IsProbabilityMeasure (sampleUntilTrue fairCoin) := by
+  let step : Bool → Measure (ForInStep Bool) := fun _ ↦
+    (2 : ℝ≥0∞)⁻¹ • dirac (.done true) + (2 : ℝ≥0∞)⁻¹ • dirac (.yield false)
+  have hstep : (fun _ : Bool ↦ fairCoin.bind
+      (fun b ↦ if b then dirac (ForInStep.done b) else dirac (ForInStep.yield b))) =
+      step := by
+    funext b
+    ext s hs
+    rw [bind_apply hs (by fun_prop)]
+    simp [step, fairCoin, lintegral_add_measure, lintegral_smul_measure]
+  rw [sampleUntilTrue_eq_loop, hstep]
+  have htail (n : Nat) (b : Bool) : loopContinue step n b Set.univ = (2 : ℝ≥0∞)⁻¹ ^ n := by
+    induction n generalizing b with
+    | zero => simp
+    | succ n ih =>
+      rw [loopContinue_succ_apply_univ measurable_const]
+      simp only [lintegral_add_measure, lintegral_smul_measure]
+      rw [lintegral_dirac' _ (by fun_prop), lintegral_dirac' _ (by fun_prop)]
+      rw [ForInStep.elim_done, ForInStep.elim_yield, ih]
+      simp [pow_succ, mul_comm]
+  refine (isProbabilityMeasure_loop_iff_tendsto_loopContinue (f := step) measurable_const
+    (fun _ ↦ by norm_num [step, ← two_mul, ENNReal.mul_inv_cancel]) false).mpr ?_
+  simp_rw [htail]
+  exact ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num)
+
+-- This checks that the same loop has zero measure when every draw is false: it never exits,
+-- so the `return` after the loop contributes no mass.
+private theorem sampleUntilFalse_eq_zero : sampleUntilTrue (dirac false) = 0 := by
+  rw [sampleUntilTrue_eq_loop]
+  simp (disch := fun_prop) only [dirac_bind, Bool.false_eq_true, ite_false]
+  have h (n : Nat) : loopExit (fun _ : Bool ↦ dirac (.yield false)) n false = 0 := by
+    induction n with
+    | zero => simp (disch := fun_prop) [loopExit, mBind, mPure]
+    | succ n ih => simp (disch := fun_prop) [loopExit, mBind, ih]
+  simp [loop, h]
+
+private noncomputable def sampleOnceThenRepeat : Measure Bool := rdo
+  let heads ← fairCoin
+  sampleUntilTrue (dirac heads)
+
+-- This checks that sampling only once, then repeating that result, returns with probability
+-- 1/2. Heads exits and tails loops forever; the terminating mass must not be normalized to 1.
+example : sampleOnceThenRepeat = (2 : ℝ≥0∞)⁻¹ • dirac true := by
+  have htrue : sampleUntilTrue (dirac true) = dirac true := by
+    rw [sampleUntilTrue_eq_loop, loop_eq (by fun_prop)]
+    simp (disch := fun_prop) [dirac_bind]
+  simp only [sampleOnceThenRepeat, mBind]
+  ext s hs
+  rw [bind_apply hs (measurable_of_countable _).aemeasurable]
+  simp [fairCoin, lintegral_add_measure, lintegral_smul_measure, htrue,
+    sampleUntilFalse_eq_zero]
 
 private def postTest (stop : Bool) : MId Nat := rdo
   let mut count := 0
