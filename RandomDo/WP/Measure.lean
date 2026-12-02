@@ -36,21 +36,21 @@ noncomputable instance instCompleteLatticeENNReal : CompleteLattice ℝ≥0∞ w
   rel_antisymm := le_antisymm
   has_sup s := ⟨sSup {x | s x}, fun _ ↦ sSup_le_iff⟩
 
-@[simp] theorem le_ennreal_iff (x y : ℝ≥0∞) :
+@[simp, grind norm, vcgen_simp] theorem le_ennreal_iff (x y : ℝ≥0∞) :
     PartialOrder.rel x y ↔ x ≤ y := Iff.rfl
 
 @[simp] theorem sup_ennreal_eq_sSup (s : ℝ≥0∞ → Prop) :
     CompleteLattice.sup s = sSup {x | s x} :=
   is_sup_unique (CompleteLattice.sup_spec s) (fun _ ↦ sSup_le_iff)
 
-@[simp] theorem meet_ennreal_eq_min (x y : ℝ≥0∞) :
+@[simp, grind norm, vcgen_simp] theorem meet_ennreal_eq_min (x y : ℝ≥0∞) :
     meet x y = min x y :=
   eq_of_forall_le_iff fun z ↦ (inf_spec (x := z)).trans (by simp)
 
-@[simp] theorem top_ennreal_eq_top : (top : ℝ≥0∞) = ∞ := by
+@[simp, grind norm, vcgen_simp] theorem top_ennreal_eq_top : (top : ℝ≥0∞) = ∞ := by
   simp [top]
 
-@[simp] theorem bot_ennreal_eq_zero : (bot : ℝ≥0∞) = 0 :=
+@[simp, grind norm, vcgen_simp] theorem bot_ennreal_eq_zero : (bot : ℝ≥0∞) = 0 :=
   bot_unique (bot_le (0 : ℝ≥0∞))
 
 @[simp] theorem ofProp_ennreal_eq_ite (p : Prop) [Decidable p] :
