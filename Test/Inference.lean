@@ -42,8 +42,8 @@ private def aliasedReturn {n : (α : Type) → [MeasurableSpace α] → Type v}
     [MeasurableSpaceMonad n] : TaggedResult Unit n := rdo
   return 1
 
--- This checks that `rdo` recognizes `n Nat` when the expected type is hidden behind an alias.
--- The alias has two arguments of its own, which must not be mistaken for those of `n Nat`.
+-- This checks that `rdo` unfolds `TaggedResult Unit n` to recognize `n Nat`.
+-- The abbreviation has two arguments of its own, which must not be mistaken for those of `n Nat`.
 example {n : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad n] :
     aliasedReturn (n := n) = (mPure 1 : n Nat) := rfl
 
