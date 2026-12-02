@@ -283,9 +283,7 @@ private lemma arrayLoop_eq_listLoop (g : ι → σ → Measure (ForInStep σ)) (
     have hi : i < as.size := Nat.lt_of_lt_of_le (Nat.lt_succ_self i) h
     have hk : as.size - (i + 1) < as.toList.length := by
       simp only [Array.length_toList]; omega
-    rw [Array.mForIn'.loop.eq_2]
-    simp only [hf]
-    rw [List.drop_eq_getElem_cons hk]
+    simp only [Array.mForIn'.loop.eq_2, hf, List.drop_eq_getElem_cons hk]
     have hidx : as.toList[as.size - (i + 1)] = as[as.size - 1 - i] := by
       rw [Array.getElem_toList]; congr 1; omega
     have hnext : as.size - (i + 1) + 1 = as.size - i := by omega
