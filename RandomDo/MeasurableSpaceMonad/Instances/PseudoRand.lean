@@ -24,10 +24,10 @@ semantics and `PseudoRand` to make it executable.
 * `PseudoRandT σ m`: a measurable space monad transformer for pseudorandom sampling with state `σ`
 and base monad `m`.
 * `PseudoRand σ`: a measurable space monad for pseudorandom sampling with state `σ`.
-* `PseudoRandT.run`, `PseudoRand.run`: run a sampler from an initial state, returning its result
-and final state.
-* `PseudoRandT.run'`, `PseudoRand.run'`: run a sampler from an initial state, returning only its
-result.
+* `PseudoRandT.run`, `PseudoRand.run`: run a pseudorandom generator from an initial state,
+returning its result and final state.
+* `PseudoRandT.run'`, `PseudoRand.run'`: run a pseudorandom generator from an initial state,
+returning only its result.
 
 -/
 
@@ -59,7 +59,7 @@ variable {σ : Type} {m : Type u → Type v} {α β : Type u}
 @[inline] def run [Functor m] (x : PseudoRandT σ m α) (s : σ) : m (α × σ) :=
   (fun p ↦ (p.1, p.2.down)) <$> StateT.run x ⟨s⟩
 
-/-- Run a pseudorandom generator from an initial state, discarding the final state. -/
+/-- Run a pseudorandom generator from an initial state, returning only its result. -/
 @[inline] def run' [Functor m] (x : PseudoRandT σ m α) (s : σ) : m α :=
   StateT.run' x ⟨s⟩
 
@@ -177,7 +177,7 @@ abbrev PseudoRand.run {σ : Type} {α : Type u} [MeasurableSpace α]
     (x : PseudoRand σ α) (s : σ) : α × σ :=
   (PseudoRandT.run x s).run
 
-/-- Run a pseudorandom generator from an initial state, discarding the final state. -/
+/-- Run a pseudorandom generator from an initial state, returning only its result. -/
 abbrev PseudoRand.run' {σ : Type} {α : Type u} [MeasurableSpace α]
     (x : PseudoRand σ α) (s : σ) : α :=
   (PseudoRandT.run' x s).run
