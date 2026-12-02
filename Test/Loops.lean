@@ -36,31 +36,27 @@ private def visit (xs : ρ) (record : Nat → m PUnit) : m (Nat × Nat) := rdo
 -- so the final list shows which calls to `record` ran and in what order.
 private def record (x : Nat) : PseudoRand (List Nat) PUnit := fun s ↦ (⟨⟩, ⟨s.down ++ [x]⟩)
 
-private def run {α : Type} [MeasurableSpace α] (x : PseudoRand (List Nat) α) : α × List Nat :=
-  let (a, s) := x.run ⟨[]⟩
-  (a, s.down)
-
 -- This checks that the list loop visits each element once in order and preserves updates
 -- to both mutable variables: the digits become 123 and the count becomes 3.
-#guard run (visit [1, 2, 3] record) == ((123, 3), [1, 2, 3])
+#guard (visit [1, 2, 3] record).run [] == ((123, 3), [1, 2, 3])
 
 -- This checks that an empty list loop leaves both variables unchanged and never runs the body.
-#guard run (visit ([] : List Nat) record) == ((0, 0), [])
+#guard (visit ([] : List Nat) record).run [] == ((0, 0), [])
 
 -- This checks by reduction that the logical array loop visits 1, 2, 3 and updates both variables.
-example : run (visit #[1, 2, 3] record) = ((123, 3), [1, 2, 3]) := rfl
+example : (visit #[1, 2, 3] record).run [] = ((123, 3), [1, 2, 3]) := rfl
 
 -- This checks that running the optimized array loop gives the same result and visits as above.
-#guard run (visit #[1, 2, 3] record) == ((123, 3), [1, 2, 3])
+#guard (visit #[1, 2, 3] record).run [] == ((123, 3), [1, 2, 3])
 
 -- This checks that an empty array loop leaves both variables unchanged and never runs the body.
-#guard run (visit (#[] : Array Nat) record) == ((0, 0), [])
+#guard (visit (#[] : Array Nat) record).run [] == ((0, 0), [])
 
 -- This checks that vector iteration visits each element once in order and updates both variables.
-#guard run (visit #v[1, 2, 3] record) == ((123, 3), [1, 2, 3])
+#guard (visit #v[1, 2, 3] record).run [] == ((123, 3), [1, 2, 3])
 
 -- This checks that an empty vector loop leaves both variables unchanged and never runs the body.
-#guard run (visit (#v[] : Vector Nat 0) record) == ((0, 0), [])
+#guard (visit (#v[] : Vector Nat 0) record).run [] == ((0, 0), [])
 
 private def withProof {ρ : Type} [Membership Nat ρ]
     [MeasurableSpaceForIn' MId ρ Nat inferInstance]
@@ -89,10 +85,10 @@ private def breakContinue (xs : ρ) (record : Nat → m PUnit) : m (Nat × Nat) 
 
 -- This checks that `continue` skips the updates at 0 and `break` stops at 9. Both elements
 -- are recorded before the jump, but only 1 and 2 contribute to the returned digits and count.
-#guard run (breakContinue [1, 0, 2, 9, 7] record) == ((12, 2), [1, 0, 2, 9])
+#guard (breakContinue [1, 0, 2, 9, 7] record).run [] == ((12, 2), [1, 0, 2, 9])
 
 -- This checks the same `break` and `continue` behavior in the optimized array loop.
-#guard run (breakContinue #[1, 0, 2, 9, 7] record) == ((12, 2), [1, 0, 2, 9])
+#guard (breakContinue #[1, 0, 2, 9, 7] record).run [] == ((12, 2), [1, 0, 2, 9])
 
 private def earlyReturn (xs : ρ) (record : Nat → m PUnit) : m (Option Nat) := rdo
   let mut s := 0
@@ -105,13 +101,13 @@ private def earlyReturn (xs : ρ) (record : Nat → m PUnit) : m (Option Nat) :=
 
 -- This checks that `return` inside the loop exits the whole block: after the sum reaches 6,
 -- neither the next element nor the trailing `record 99` runs.
-#guard run (earlyReturn [1, 2, 3, 4] record) == (some 6, [1, 2, 3])
+#guard (earlyReturn [1, 2, 3, 4] record).run [] == (some 6, [1, 2, 3])
 
 -- This checks the same early-return behavior in the optimized array loop.
-#guard run (earlyReturn #[1, 2, 3, 4] record) == (some 6, [1, 2, 3])
+#guard (earlyReturn #[1, 2, 3, 4] record).run [] == (some 6, [1, 2, 3])
 
 -- This checks that finishing the loop without an early return reaches `record 99` and returns none.
-#guard run (earlyReturn [1, 2] record) == (none, [1, 2, 99])
+#guard (earlyReturn [1, 2] record).run [] == (none, [1, 2, 99])
 
 private def nested (record : Nat → m PUnit) : m PUnit := rdo
   for a in [1, 2] rdo
@@ -123,7 +119,7 @@ private def nested (record : Nat → m PUnit) : m PUnit := rdo
 
 -- This checks that `break` and `continue` in the inner loop affect only that loop.
 -- Both outer iterations still reach the following action, giving the log [11, 10, 21, 20].
-#guard run (nested record) == (⟨⟩, [11, 10, 21, 20])
+#guard (nested record).run [] == (⟨⟩, [11, 10, 21, 20])
 
 private def zipped (xs : Array (Nat × Nat)) (ys : Array Nat) : MId Int := rdo
   let mut s := 0
@@ -165,7 +161,7 @@ private def whileLet : PseudoRand Nat Nat := rdo
 
 -- This checks that `while let` reruns its action after `continue` and stops at `none`.
 -- The action runs four times; skipping the value 1 leaves a sum of 2.
-#guard (let (a, s) := (whileLet.run ⟨0⟩).run; (a, s.down)) == (2, 4)
+#guard whileLet.run 0 == (2, 4)
 
 private def postTest (stop : Bool) : MId Nat := rdo
   let mut count := 0

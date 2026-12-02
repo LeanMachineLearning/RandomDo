@@ -18,7 +18,7 @@ function by a pointwise equal function.
 
 @[expose] public section
 
-attribute [fun_prop] measurable_fun_sum
+attribute [fun_prop] measurable_fun_sum measurable_down
 
 /-- A function pointwise equal to a measurable function is measurable. -/
 theorem Measurable.congr {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]

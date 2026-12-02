@@ -44,13 +44,9 @@ example (μ : Measure Nat) : twice μ =
 -- the order and number of draws.
 private def next : PseudoRand Nat Nat := fun s ↦ (s.down, ⟨s.down + 1⟩)
 
-private def run {α : Type} [MeasurableSpace α] (x : PseudoRand Nat α) (seed : Nat) : α × Nat :=
-  let (a, s) := x.run ⟨seed⟩
-  (a, s.down)
-
 -- This checks that `twice` passes the updated state to the second draw: starting at 4 gives
 -- results 4 and 5, with final state 6.
-#guard run (twice next) 4 == ((4, 5), 6)
+#guard (twice next).run 4 == ((4, 5), 6)
 
 private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
   let mut s := 0
@@ -67,9 +63,9 @@ noncomputable example (μ : Measure Nat) : Measure Nat := weightedSum [2, 3] μ
 
 -- This checks that the loop draws once per element and passes the updated state between
 -- iterations: draws 4 and 5 give `2 * 4 + 3 * 5 = 23`, with final state 6.
-#guard run (weightedSum [2, 3] next) 4 == (23, 6)
+#guard (weightedSum [2, 3] next).run 4 == (23, 6)
 
 -- This checks that an empty loop makes no draws and leaves the state unchanged.
-#guard run (weightedSum [] next) 4 == (0, 4)
+#guard (weightedSum [] next).run 4 == (0, 4)
 
 end Test.Instances
