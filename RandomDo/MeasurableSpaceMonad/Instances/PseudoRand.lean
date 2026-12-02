@@ -9,7 +9,7 @@ public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.ForIn
 
 /-!
-# Pseudorandom sampling monads
+# Measurable space monads for pseudorandom sampling
 
 This file defines the `PseudoRandT` measurable space monad for specifying samplers for `rdo`
 programs. It is simply defined as a wrapper around a `MStateT` monad with a tag
@@ -18,16 +18,16 @@ implimentation of samplers which are defined by providing instances such as `Has
 or `HasUniform`. The tag ensures that different samplers can share the same underlying state
 type but have different sampler instances.
 
-As in mathlib’s `RandGT`, `ULift` allows the state to be used with result types in larger
-universes. The public runners and state conversions use ordinary state values.
-
 ## Main definitions
 
 * `PseudoRandT tag σ m`: a pseudorandom generator with state `σ` and base monad `m`.
-* `PseudoRandM tag σ`: a pure pseudorandom generator with state `σ`.
-* `ofState`, `toState`: convert between generators and functions on their state.
-* `run`, `run'`: run from an initial state, returning the result with or without the final state.
-* `runWithSeed`: initialize a generator from a seed and return only the result.
+* `PseudoRandM tag σ`: a pseudorandom generator with state `σ`.
+* `PseudoRandT.run`, `PseudoRandM.run`: run a pseudorandom generator from an initial state,
+returning its result and final state.
+* `PseudoRandT.run'`, `PseudoRandM.run'`: run a pseudorandom generator from an initial state,
+returning only its result.
+* `PseudoRandT.runWithSeed`, `PseudoRandM.runWithSeed`: initialize a pseudorandom generator
+from a natural number seed, run it and return the result.
 
 -/
 
