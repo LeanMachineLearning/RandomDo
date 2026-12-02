@@ -101,7 +101,7 @@ lemma bernoulliMeasure {x y : γ → α} {p : γ → unitInterval} (hx : Measura
     (hy : Measurable y) (hp : Measurable p) :
     IsMarkov fun c ↦ ProbabilityTheory.bernoulliMeasure (x c) (y c) (p c) := by
   refine ⟨Measure.measurable_of_measurable_coe _ fun s hs ↦ ?_, fun _ ↦ inferInstance⟩
-  simp only [bernoulliMeasure_def, Measure.add_apply, Measure.smul_apply,
+  simp only [bernoulliMeasure_def, add_apply, smul_apply,
     Measure.dirac_apply' _ hs, ENNReal.smul_def, smul_eq_mul]
   have hp' : Measurable fun c ↦ ((unitInterval.toNNReal (p c) : ℝ≥0∞)) := by fun_prop
   have hq' : Measurable fun c ↦ ((unitInterval.toNNReal (unitInterval.symm (p c)) : ℝ≥0∞)) := by
@@ -235,7 +235,7 @@ private lemma loop_eq_listLoop (g : ι → σ → Measure (ForInStep σ)) :
     rfl
   | cons a l ih =>
     intro b as f hf h
-    rw [List.mForIn'.loop.eq_2, hf]
+    simp only [List.mForIn'.loop.eq_2, hf]
     change _ = g a b >>=ₘ _
     refine MeasurableSpaceBind.bind_congr fun step ↦ ?_
     cases step with
@@ -282,7 +282,7 @@ private lemma arrayLoop_eq_listLoop (g : ι → σ → Measure (ForInStep σ)) (
     have hi : i < as.size := Nat.lt_of_lt_of_le (Nat.lt_succ_self i) h
     have hk : as.size - (i + 1) < as.toList.length := by
       simp only [Array.length_toList]; omega
-    rw [Array.mForIn'.loop.eq_2, hf, List.drop_eq_getElem_cons hk]
+    simp only [Array.mForIn'.loop.eq_2, hf, List.drop_eq_getElem_cons hk]
     have hidx : as.toList[as.size - (i + 1)] = as[as.size - 1 - i] := by
       rw [Array.getElem_toList]; congr 1; omega
     have hnext : as.size - (i + 1) + 1 = as.size - i := by omega

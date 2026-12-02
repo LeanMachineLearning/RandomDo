@@ -248,7 +248,7 @@ theorem Spec.repeatM_of_eq
     rintro (a' | b)
     · refine Triple.intro <| iSup_meet_le fun ma' ↦ ?_
       rw [meet_comm (P := measure.EvalsTo a' ma'), meet_assoc]
-      exact ofProp_meet_le_left fun hlt ↦ ih ma' hlt
+      exact CompleteLattice.ofProp_meet_le fun hlt ↦ ih ma' hlt
     · exact Triple.mPure b PartialOrder.rel_refl hinv
 
 variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
@@ -276,7 +276,7 @@ variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
     · exact Triple.mPure b' PartialOrder.rel_refl hinv
     · refine Triple.intro <| iSup_meet_le fun mb' ↦ ?_
       rw [meet_comm (P := measure.EvalsTo b' mb'), meet_assoc]
-      exact ofProp_meet_le_left fun hlt ↦ ih mb' hlt
+      exact CompleteLattice.ofProp_meet_le fun hlt ↦ ih mb' hlt
 
 @[spec]
 theorem Spec.mForInLoop_invariant_variant {Fun : Type} {γ : Type uγ'}

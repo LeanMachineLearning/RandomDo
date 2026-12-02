@@ -56,8 +56,8 @@ noncomputable instance : MeasurableSpaceMonad Measure where
 instance : LawfulMeasurableSpaceMonad Measure where
   mMap_const := by simp [mMapConst, mMap]
   id_mMap μ := by simp [mMap]
-  measurable_mPure := by unfold mPure; fun_prop
-  measurable_mBind := by unfold mBind; fun_prop
+  measurable_mPure := @Measure.measurable_dirac
+  measurable_mBind := Measure.measurable_bind'
   mBind_mPure_comp _ _ := rfl
   mPure_mBind x _ hf := Measure.dirac_bind hf x
   mBind_assoc _ _ _ hf hg := Measure.bind_bind hf.aemeasurable hg.aemeasurable
@@ -120,7 +120,7 @@ theorem lintegral_loop {f : α → Measure (ForInStep α)} (hf : Measurable f)
     (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
     ∫⁻ a, Q a ∂loop f b =
       ∫⁻ t, ForInStep.elim Q (fun a ↦ ∫⁻ x, Q x ∂loop f a) t ∂f b := by
-  rw [loop, lintegral_sum_measure, tsum_eq_zero_add' ENNReal.summable]
+  rw [loop, lintegral_sum_measure, tsum_eq_zero_add' CompleteLattice.summable]
   simp only [lintegral_loopExit_zero _ _ hQ, lintegral_loopExit_succ hf _ _ hQ]
   rw [← lintegral_tsum (by fun_prop), ← lintegral_add_left (by fun_prop)]
   exact lintegral_congr fun t ↦ by cases t <;> simp [loop, lintegral_sum_measure]
@@ -190,8 +190,8 @@ theorem lintegral_loopUpTo_succ {f : α → Measure (ForInStep α)} (hf : Measur
 theorem loopUpTo_le_loop (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) :
     loopUpTo f n b ≤ loop f b := by
   refine le_iff.mpr fun s hs ↦ ?_
-  rw [loopUpTo_apply, loop, sum_apply _ hs]
-  exact ENNReal.sum_le_tsum _
+  rw [loopUpTo_apply, loop, Measure.sum_apply _ hs]
+  exact sum_le_tsum _
 
 theorem loop_eq_iSup_loopUpTo (f : α → Measure (ForInStep α)) (b : α) :
     loop f b = ⨆ n, loopUpTo f n b := by
