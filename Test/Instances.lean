@@ -40,12 +40,8 @@ example (μ : Measure Nat) : twice μ =
 
 private def next : PseudoRand Nat Nat := fun s ↦ (s.down, ⟨s.down + 1⟩)
 
-private def run {α : Type} [MeasurableSpace α] (x : PseudoRand Nat α) (seed : Nat) : α × Nat :=
-  let (a, s) := x.run ⟨seed⟩
-  (a, s.down)
-
 -- Two stateful draws return consecutive values in order and advance the state exactly twice.
-#guard run (twice next) 4 == ((4, 5), 6)
+#guard (twice next).run 4 == ((4, 5), 6)
 
 private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
   let mut s := 0
@@ -61,9 +57,9 @@ noncomputable example (μ : Measure Nat) : Measure Nat := weightedSum [2, 3] μ
 #guard (weightedSum (m := MId) [2, 3] (3 : Nat)).run == 15
 
 -- Unequal weights expose swapped draws; the final state checks that exactly two draws ran.
-#guard run (weightedSum [2, 3] next) 4 == (23, 6)
+#guard (weightedSum [2, 3] next).run 4 == (23, 6)
 
 -- An empty loop returns zero without advancing the initial state.
-#guard run (weightedSum [] next) 4 == (0, 4)
+#guard (weightedSum [] next).run 4 == (0, 4)
 
 end Test.Instances

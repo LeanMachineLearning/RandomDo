@@ -36,30 +36,26 @@ private def visit (xs : ρ) (record : Nat → m PUnit) : m (Nat × Nat) := rdo
 
 private def record (x : Nat) : PseudoRand (List Nat) PUnit := fun s ↦ (⟨⟩, ⟨s.down ++ [x]⟩)
 
-private def run {α : Type} [MeasurableSpace α] (x : PseudoRand (List Nat) α) : α × List Nat :=
-  let (a, s) := x.run ⟨[]⟩
-  (a, s.down)
-
 -- List iteration visits each element once, in order, and carries both mutable variables.
-#guard run (visit [1, 2, 3] record) == ((123, 3), [1, 2, 3])
+#guard (visit [1, 2, 3] record).run [] == ((123, 3), [1, 2, 3])
 
 -- An empty list leaves the initial accumulators and effect log unchanged.
-#guard run (visit ([] : List Nat) record) == ((0, 0), [])
+#guard (visit ([] : List Nat) record).run [] == ((0, 0), [])
 
 -- Kernel reduction checks the reference array implementation.
-example : run (visit #[1, 2, 3] record) = ((123, 3), [1, 2, 3]) := rfl
+example : (visit #[1, 2, 3] record).run [] = ((123, 3), [1, 2, 3]) := rfl
 
 -- The optimized array implementation produces the same result and effect log at runtime.
-#guard run (visit #[1, 2, 3] record) == ((123, 3), [1, 2, 3])
+#guard (visit #[1, 2, 3] record).run [] == ((123, 3), [1, 2, 3])
 
 -- An empty array runs no body and retains the initial accumulators.
-#guard run (visit (#[] : Array Nat) record) == ((0, 0), [])
+#guard (visit (#[] : Array Nat) record).run [] == ((0, 0), [])
 
 -- Vector iteration preserves the element order and all effects of the delegated array loop.
-#guard run (visit #v[1, 2, 3] record) == ((123, 3), [1, 2, 3])
+#guard (visit #v[1, 2, 3] record).run [] == ((123, 3), [1, 2, 3])
 
 -- A zero-length vector runs no body.
-#guard run (visit (#v[] : Vector Nat 0) record) == ((0, 0), [])
+#guard (visit (#v[] : Vector Nat 0) record).run [] == ((0, 0), [])
 
 -- The body must receive a membership proof for the original collection.
 private def withProof {ρ : Type} [Membership Nat ρ]
@@ -89,10 +85,10 @@ private def breakContinue (xs : ρ) (record : Nat → m PUnit) : m (Nat × Nat) 
   return (digits, count)
 
 -- `continue` skips both updates at zero; `break` stops before the effect for seven.
-#guard run (breakContinue [1, 0, 2, 9, 7] record) == ((12, 2), [1, 0, 2, 9])
+#guard (breakContinue [1, 0, 2, 9, 7] record).run [] == ((12, 2), [1, 0, 2, 9])
 
 -- The optimized array loop preserves the same `continue` and `break` behavior.
-#guard run (breakContinue #[1, 0, 2, 9, 7] record) == ((12, 2), [1, 0, 2, 9])
+#guard (breakContinue #[1, 0, 2, 9, 7] record).run [] == ((12, 2), [1, 0, 2, 9])
 
 -- Early return keeps the accumulated value and effects, and bypasses the trailing action.
 private def earlyReturn (xs : ρ) (record : Nat → m PUnit) : m (Option Nat) := rdo
@@ -105,13 +101,13 @@ private def earlyReturn (xs : ρ) (record : Nat → m PUnit) : m (Option Nat) :=
   return none
 
 -- Returning at sum six retains prior effects and skips both the loop tail and the trailing action.
-#guard run (earlyReturn [1, 2, 3, 4] record) == (some 6, [1, 2, 3])
+#guard (earlyReturn [1, 2, 3, 4] record).run [] == (some 6, [1, 2, 3])
 
 -- Early return also escapes an array loop with its accumulated value and effects intact.
-#guard run (earlyReturn #[1, 2, 3, 4] record) == (some 6, [1, 2, 3])
+#guard (earlyReturn #[1, 2, 3, 4] record).run [] == (some 6, [1, 2, 3])
 
 -- If the threshold is never reached, execution falls through and records the trailing 99.
-#guard run (earlyReturn [1, 2] record) == (none, [1, 2, 99])
+#guard (earlyReturn [1, 2] record).run [] == (none, [1, 2, 99])
 
 -- Inner loops must report their control flow and mutable-variable updates to the outer loop.
 private def nested : MId Nat := rdo

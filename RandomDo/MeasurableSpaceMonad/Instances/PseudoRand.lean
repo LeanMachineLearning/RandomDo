@@ -24,6 +24,8 @@ semantics and `PseudoRand` to make it executable.
 * `PseudoRandT σ m`: a measurable space monad transformer for pseudorandom sampling with state `σ`
 and base monad `m`.
 * `PseudoRand σ`: a measurable space monad for pseudorandom sampling with state `σ`.
+* `PseudoRandT.run`, `PseudoRand.run`: run a sampler from an initial state, returning its result
+and final state.
 
 -/
 
@@ -51,26 +53,42 @@ namespace PseudoRandT
 variable {σ : Type} {m : Type u → Type v} {α β : Type u}
   [MeasurableSpace α] [MeasurableSpace β]
 
-@[simp, grind =] theorem run_mPure [Monad m] (a : α) (s : ULift σ) :
-    (mPure a : PseudoRandT σ m α).run s = pure (a, s) := rfl
+/-- Run a sampler from an initial state, returning its result and final state in the base monad.
+The `ULift` used internally by `RandGT` is removed from the final state. -/
+@[inline] def run [Functor m] (x : PseudoRandT σ m α) (s : σ) : m (α × σ) :=
+  (fun p ↦ (p.1, p.2.down)) <$> StateT.run x ⟨s⟩
 
-@[simp, grind =] theorem run_mBind [Monad m] (x : PseudoRandT σ m α) (f : α → PseudoRandT σ m β)
-    (s : ULift σ) : (x >>=ₘ f).run s = x.run s >>= fun p ↦ (f p.1).run p.2 := rfl
+@[simp, grind =] theorem run_mPure [Monad m] [LawfulMonad m] (a : α) (s : σ) :
+    (mPure a : PseudoRandT σ m α).run s = pure (a, s) := by
+  simp [run, mPure]
 
-@[simp, grind =] theorem run_mMonadLift {n : Type u → Type*} [Monad m] [MonadLiftT n m]
-    (x : Monad.toMeasurableSpaceMonad n α) (s : ULift σ) :
+@[simp, grind =] theorem run_mBind [Monad m] [LawfulMonad m]
+    (x : PseudoRandT σ m α) (f : α → PseudoRandT σ m β) (s : σ) :
+    (x >>=ₘ f).run s = x.run s >>= fun p ↦ (f p.1).run p.2 := by
+  simp [run, mBind, Bind.bind, StateT.run, StateT.bind, map_bind, bind_map_left]
+
+@[simp, grind =] theorem run_mMonadLift {n : Type u → Type*} [Monad m] [LawfulMonad m]
+    [MonadLiftT n m] (x : Monad.toMeasurableSpaceMonad n α) (s : σ) :
     (mMonadLift x : PseudoRandT σ m α).run s =
-      (monadLift x : m α) >>= fun a ↦ pure (a, s) := rfl
+      (monadLift x : m α) >>= fun a ↦ pure (a, s) := by
+  simp [run, mMonadLift, monadLift, MonadLift.monadLift, StateT.run, StateT.lift]
 
 variable [MeasurableSpace σ]
+
+theorem run_def [Monad m] [LawfulMonad m] :
+    (run : PseudoRandT σ m α → σ → m (α × σ)) =
+      fun x s ↦ (x ⟨s⟩ : Monad.toMeasurableSpaceMonad m (α × ULift σ)) >>=ₘ
+        fun p ↦ (mPure (p.1, p.2.down) : Monad.toMeasurableSpaceMonad m (α × σ)) := by
+  funext x s
+  exact map_eq_pure_bind _ _
 
 theorem mPure_def [Monad m] : (mPure : α → PseudoRandT σ m α) =
     fun a s ↦ (mPure (a, s) : Monad.toMeasurableSpaceMonad m (α × ULift σ)) := rfl
 
 theorem mBind_def [Monad m] :
     (mBind : PseudoRandT σ m α → (α → PseudoRandT σ m β) → PseudoRandT σ m β) =
-      fun x f s ↦ (x.run s : Monad.toMeasurableSpaceMonad m (α × ULift σ)) >>=ₘ
-        fun p ↦ (f p.1).run p.2 := rfl
+      fun x f s ↦ (x s : Monad.toMeasurableSpaceMonad m (α × ULift σ)) >>=ₘ
+        fun p ↦ f p.1 p.2 := rfl
 
 theorem mMonadLift_def [Monad m] :
     (mMonadLift : Monad.toMeasurableSpaceMonad m α → PseudoRandT σ m α) =
@@ -84,18 +102,21 @@ theorem mMonadLift_def [Monad m] :
   rw [mMonadLift_def]
   fun_prop
 
-@[fun_prop] theorem measurable_run_apply
+@[fun_prop] theorem measurable_run_apply [Monad m] [LawfulMonad m]
     [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)]
-    (s : ULift σ) :
-    Measurable (β := Monad.toMeasurableSpaceMonad m (α × ULift σ))
-      (fun x : PseudoRandT σ m α ↦ x.run s) :=
-  measurable_pi_apply (X := fun _ : ULift σ ↦ Monad.toMeasurableSpaceMonad m (α × ULift σ)) s
+    [LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m)] (s : σ) :
+    Measurable (β := Monad.toMeasurableSpaceMonad m (α × σ))
+      (fun x : PseudoRandT σ m α ↦ x.run s) := by
+  rw [run_def]
+  fun_prop
 
 @[fun_prop] theorem measurable_run [Countable σ] [MeasurableSingletonClass σ]
-    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)] :
-    Measurable (β := Monad.toMeasurableSpaceMonad m (α × ULift σ))
-      (fun p : PseudoRandT σ m α × ULift σ ↦ p.1.run p.2) :=
-  measurable_id.uncurry
+    [Monad m] [LawfulMonad m]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)]
+    [LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m)] :
+    Measurable (β := Monad.toMeasurableSpaceMonad m (α × σ))
+      (fun p : PseudoRandT σ m α × σ ↦ p.1.run p.2) :=
+  measurable_from_prod_countable_left fun s ↦ measurable_run_apply s
 
 instance {σ : Type} [MeasurableSpace σ] [Countable σ] [MeasurableSingletonClass σ]
     {m : Type u → Type v} [Monad m] [LawfulMonad m]
@@ -108,6 +129,7 @@ instance {σ : Type} [MeasurableSpace σ] [Countable σ] [MeasurableSingletonCla
     fun_prop
   · intro α β _ _ f hf
     rw [PseudoRandT.mBind_def]
+    have := hf.uncurry (γ := Monad.toMeasurableSpaceMonad m (β × ULift σ))
     fun_prop
 
 instance {σ : Type} [MeasurableSpace σ] {m : Type u → Type v} [Monad m] [LawfulMonad m]
@@ -117,5 +139,10 @@ instance {σ : Type} [MeasurableSpace σ] {m : Type u → Type v} [Monad m] [Law
   .ofLawfulMonadLiftT m (RandGT σ m) (by fun_prop)
 
 end PseudoRandT
+
+/-- Run a sampler from an initial state, returning its result and final state. -/
+abbrev PseudoRand.run {σ : Type} {α : Type u} [MeasurableSpace α]
+    (x : PseudoRand σ α) (s : σ) : α × σ :=
+  (PseudoRandT.run x s).run
 
 end MeasureTheory
