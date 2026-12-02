@@ -127,8 +127,7 @@ variable {f : α → Measure (ForInStep α)}
 theorem wp_loop_eq_tsum (f : α → Measure (ForInStep α)) (b : α)
     (Q : α → ℝ≥0∞) (E : EStack⟨⟩) :
     wp (loop f b) Q E = ∑' n, wp (loopExit f n b) Q E := by
-  simp only [wp_eq_lintegral]
-  exact lintegral_sum_measure _ _
+  simp [wp_eq_lintegral, loop]
 
 theorem wp_loop (hf : Measurable f) (b : α)
     {Q : α → ℝ≥0∞} (hQ : Measurable Q) (E : EStack⟨⟩) :
