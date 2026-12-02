@@ -22,7 +22,7 @@ set_option experimental.intrinsic true
 set_option experimental.vcgen true
 
 open MeasureTheory Std.WP
-open scoped ENNReal
+open scoped ENNReal Lean.Order
 
 namespace Test.Verification
 
@@ -50,18 +50,65 @@ example : Triple (rdo assert False : MId PUnit) True (fun _ ↦ True) estack⟨�
 example {m : Type → Type} [Monad m] [WPMonad m Prop EStack⟨⟩] (P : Prop) :
     (do assert P : m PUnit) = Gadget.assertGadget P := rfl
 
-private def sumWithInvariant (xs : List Nat) : MId Nat := rdo
+-- `bound` lets the same invariant use `True` for propositional assertions or `1` for `Measure`.
+private noncomputable def sumWithInvariant {m : (α : Type) → [MeasurableSpace α] → Type}
+    [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
+    {Pred : Type} [Assertion Pred] [MeasurableSpace Pred]
+    [WPMeasurableSpaceMonad m Pred EStack⟨⟩] (bound : Pred) (xs : List Nat) : m Nat := rdo
   let mut total := 0
-  for x in xs invariant pref _ => total = pref.sum rdo
+  for x in xs invariant pref _ => bound ⊓ ⌜total = pref.sum⌝ rdo
     total := total + x
+  assert ⌜total = xs.sum⌝
   return total
 
--- This checks that `vcgen` uses the written invariant to prove that the loop returns `xs.sum`.
--- The invariant refers to both the mutable total and the prefix already visited.
-example (xs : List Nat) : Triple (sumWithInvariant xs) True (fun r ↦ r = xs.sum) estack⟨⟩ := by
+-- This checks that `vcgen` uses assertions and loop invariants while the monad is still abstract.
+-- The invariant tracks the mutable total, and the final assertion follows from it.
+example {m : (α : Type) → [MeasurableSpace α] → Type}
+    [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
+    [WPMeasurableSpaceMonad m Prop EStack⟨⟩]
+    (xs : List Nat) : Triple (sumWithInvariant (m := m) True xs)
+      True (fun r ↦ r = xs.sum) estack⟨⟩ := by
   unfold sumWithInvariant
   vcgen
-  all_goals first | fun_prop | grind
+  all_goals first | fun_prop | exact measurable_from_nat | grind
+
+-- This checks that the same annotated program also verifies with `Measure`'s ENNReal assertions.
+-- The postcondition is 1 exactly when the returned total is `xs.sum`.
+example (xs : List Nat) : Triple (sumWithInvariant (m := Measure) 1 xs)
+    1 (fun r ↦ if r = xs.sum then 1 else 0) estack⟨⟩ := by
+  unfold sumWithInvariant
+  vcgen
+  all_goals first
+    | fun_prop
+    | exact measurable_from_nat
+    | exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
+    | simp_all +zetaDelta [Lean.Order.ofProp_ennreal_eq_ite]
+
+private noncomputable def fairCoin : Measure Bool :=
+  (1 / 2 : ℝ≥0∞) • Measure.dirac true + (1 / 2 : ℝ≥0∞) • Measure.dirac false
+
+private theorem fairCoin_spec (Q : Bool → ℝ≥0∞) :
+    Triple fairCoin ((1 / 2) * Q true + (1 / 2) * Q false) Q estack⟨⟩ := by
+  constructor
+  simp [fairCoin, Measure.wp_eq_lintegral, lintegral_add_measure,
+    lintegral_smul_measure, lintegral_dirac]
+
+private noncomputable def coinWithCounter (n : Nat) : Measure (Bool × Nat) := rdo
+  let mut count := n
+  count := count + 1
+  assert (1 / 2 : ℝ≥0∞)
+  assert ⌜count = n + 1⌝
+  let heads ← fairCoin
+  return (heads, count)
+
+-- This checks that a `Measure` program can combine a numerical assertion with a fact about an
+-- updated mutable variable. `vcgen` proves a probability lower bound of 1/2 for heads and the
+-- correct counter value.
+example (n : Nat) : Triple (coinWithCounter n) (1 / 2)
+    (fun (heads, count) ↦ if heads ∧ count = n + 1 then 1 else 0) estack⟨⟩ := by
+  unfold coinWithCounter
+  vcgen [fairCoin_spec]
+  all_goals first | fun_prop | simp_all [Measure.wp_eq_lintegral, mPure]
 
 private def countdown (n : Nat) : MId Nat := rdo
   let mut remaining := n
