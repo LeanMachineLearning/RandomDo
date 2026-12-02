@@ -11,9 +11,6 @@ import RandomDo.RDo.Loop
 # Type inference in `rdo`
 
 These tests check inference of the monad, result type, and measurable spaces.
-
-Core references: `tests/elab/newdo.lean`, `doNotationIndexedMonad.lean`,
-`doMatchDependent.lean`, and `doForMutUniv.lean` in Lean v4.35.0.
 -/
 
 set_option linter.privateModule false
@@ -27,66 +24,53 @@ universe u v w w'
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
   {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
 
-private def inferredMap (xs : List (m α)) (f : α → β) := xs.map fun x ↦ rdo
-  let a ← x
-  return f a
-
 -- This checks that `rdo` infers the monad from `x` and the result type from `f a`, without
--- a result type annotation on the definition or the callback.
+-- a result type annotation on the local `let` or the callback.
 example (xs : List (m α)) (f : α → β) :
-    inferredMap xs f = xs.map (fun x ↦ x >>=ₘ fun a ↦ mPure (f a)) := rfl
+    let result := xs.map fun x ↦ rdo
+      let a ← x
+      return f a
+    result = xs.map (fun x ↦ x >>=ₘ fun a ↦ mPure (f a)) := rfl
 
 private abbrev TaggedResult (_tag : Type) (n : (α : Type) → [MeasurableSpace α] → Type v) := n Nat
-
-private def aliasedReturn {n : (α : Type) → [MeasurableSpace α] → Type v}
-    [MeasurableSpaceMonad n] : TaggedResult Unit n := rdo
-  return 1
 
 -- This checks that `rdo` unfolds `TaggedResult Unit n` to recognize `n Nat`.
 -- The abbreviation has two arguments of its own, which must not be mistaken for those of `n Nat`.
 example {n : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad n] :
-    aliasedReturn (n := n) = (mPure 1 : n Nat) := rfl
-
-private def expectsInt {n : Type → Type v} (x : Monad.toMeasurableSpaceMonad n Int) := x
-
-private def inferredAdapter {n : Type → Type v} [Monad n] (x : n Nat) := expectsInt (rdo
-  let a ← x
-  return a)
+    (rdo return 1 : TaggedResult Unit n) = (mPure 1 : n Nat) := rfl
 
 -- This checks that inferring the monad from `x` preserves the expected result type `Int`,
 -- so `return a` coerces the value from `Nat` to `Int`.
 example {n : Type → Type v} [Monad n] (x : n Nat) :
-    inferredAdapter x = x >>= fun a ↦ pure (a : Int) := rfl
-
-private def dependentResult {γ : Bool → Type u} [∀ b, MeasurableSpace (γ b)]
-    (b : Bool) (x : Option (γ true)) (fallback : γ true) (onFalse : γ false) : m (γ b) := rdo
-  match (dependent := true) b with
-  | true =>
-    match (dependent := true) x with
-    | none => return fallback
-    | some a => (rdo return a)
-  | false => return onFalse
+    let expectsInt {n : Type → Type v} (x : Monad.toMeasurableSpaceMonad n Int) := x
+    let result := expectsInt (rdo
+      let a ← x
+      return a)
+    result = x >>= fun a ↦ pure (a : Int) := rfl
 
 -- This checks that nested dependent matches and nested `rdo` blocks use the result type
 -- and measurable space appropriate to each branch.
 example {γ : Bool → Type u} [∀ b, MeasurableSpace (γ b)]
     (b : Bool) (x : Option (γ true)) (fallback : γ true) (onFalse : γ false) :
-    dependentResult (m := m) b x fallback onFalse =
+    (rdo
+      match (dependent := true) b with
+      | true =>
+        match (dependent := true) x with
+        | none => return fallback
+        | some a => (rdo return a)
+      | false => return onFalse : m (γ b)) =
       (match b with | true => mPure (x.getD fallback) | false => mPure onFalse) := by
   cases b <;> cases x <;> rfl
-
-private def polymorphicLoop {ρ : Type w} {ι : Type w'} [MeasurableSpaceForIn m ρ ι]
-    (xs : ρ) (init : α) (step : ι → α → m α) : m α := rdo
-  let mut state := init
-  for a in xs rdo
-    state ← step a state
-  return state
 
 -- This checks that a loop allows independent universes for the collection, elements, and
 -- accumulator, without requiring measurable spaces on the collection or its elements.
 example {ρ : Type w} {ι : Type w'} [MeasurableSpaceForIn m ρ ι]
     (xs : ρ) (init : α) (step : ι → α → m α) :
-    polymorphicLoop xs init step =
+    (rdo
+      let mut state := init
+      for a in xs rdo
+        state ← step a state
+      return state : m α) =
       (mForIn xs init fun a state ↦
         step a state >>=ₘ fun state ↦ mPure (ForInStep.yield state)) >>=ₘ mPure := rfl
 

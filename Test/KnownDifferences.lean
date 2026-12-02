@@ -11,9 +11,9 @@ import RandomDo.RDo.Core
 /-!
 # Known differences between `do` and `rdo`
 
-These examples compare `do` and `rdo` on Lean v4.37.0-rc1. Each pair shows a feature that works for
-a general core monad but currently fails for a general measurable space monad. Where possible,
-another example shows how to write the program using supported syntax.
+These examples compare `do` and `rdo`. Each pair shows a feature that works for a general core
+monad but currently fails for a general measurable space monad. Where possible, another example
+shows how to write the program using supported syntax.
 
 -/
 
@@ -81,9 +81,8 @@ example :
 
 /-! ## Automatic monad lifting
 
-Core inserts lifts using `MonadLiftT`. It does not use `MeasurableSpaceMonadLiftT`, so measurable
-lifts must be written explicitly with `mMonadLift`. The insertion happens in
-`Lean/Meta/Coe.lean`, `coerceMonadLift?`, and also applies to terms outside `do` notation.
+Core inserts lifts using `MonadLiftT`. The insertion happens in `Lean/Meta/Coe.lean`,
+`coerceMonadLift?`, and also applies to terms outside `do` notation.
 -/
 
 -- This checks that ordinary `do` automatically lifts an `Id` action into the surrounding monad.
