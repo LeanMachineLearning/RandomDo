@@ -62,10 +62,12 @@ class WPMeasurableSpaceMonad (m : (α : Type u) → [MeasurableSpace α] → Typ
 attribute [fun_prop] WPMeasurableSpaceMonad.measurable_wp
 
 instance : WPMeasurableSpaceMonad MId Prop EStack⟨⟩ where
-  toWP _ := inferInstanceAs (WP (Id _) _ Prop EStack⟨⟩)
-  measurable_wp hpost _ := hpost
-  mPure_le_wp_mPure _ _ _ _ := PartialOrder.rel_refl
-  mBind_le_wp_mBind _ _ _ _ _ _ := PartialOrder.rel_refl
+  toWP _ := Id.wpInst
+  measurable_wp hpost _ := by
+    simp only [WP.wp, WP.trans, PredTrans.apply_mk]
+    exact hpost
+  mPure_le_wp_mPure a post epost _ := WPMonad.pure_le_wp_pure (m := Id) a post epost
+  mBind_le_wp_mBind x f post epost _ _ := WPMonad.bind_le_wp_bind (m := Id) x f post epost
 
 /-- A monadic `WP` interpretation is sourced from the monad's `WPMeasurableSpaceMonad` instance.
 Low priority so a program type with a bespoke `WP` (e.g. a non-monadic one) is preferred. -/
