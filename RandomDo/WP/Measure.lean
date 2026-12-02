@@ -75,20 +75,11 @@ variable {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
 
 theorem wp_eq_lintegral (μ : Measure α) (Q : α → ℝ≥0∞) (E : EStack⟨⟩) :
     wp μ Q E = ∫⁻ x, Q x ∂μ := by
-  simp only [WP.wp, WP.trans, Lean.Order.PredTrans.apply_mk]
-
-noncomputable instance : WPMeasurableSpaceMonad Measure ℝ≥0∞ EStack⟨⟩ where
-  toWP _ := instWPMeasure
-  measurable_wp hQ _ := by simpa only [wp_eq_lintegral] using measurable_lintegral hQ
-  mPure_le_wp_mPure a _ _ hQ := by
-    rw [wp_eq_lintegral]; exact (lintegral_dirac' a hQ).symm.le
-  mBind_le_wp_mBind _ _ _ _ hf hQ := by
-    simp only [wp_eq_lintegral]; exact (lintegral_bind hf.aemeasurable hQ.aemeasurable).symm.le
+  simp [WP.wp, WP.trans, Lean.Order.PredTrans.apply_mk]
 
 theorem triple_iff (μ : Measure α) (p : ℝ≥0∞) (Q : α → ℝ≥0∞) (E : EStack⟨⟩) :
     Triple μ p Q E ↔ p ≤ ∫⁻ x, Q x ∂μ := by
-  rw [← wp_eq_lintegral _ _ E]
-  exact ⟨fun h ↦ h.le_wp, fun h ↦ ⟨h⟩⟩
+  simp [Triple.iff, wp_eq_lintegral]
 
 @[simp] theorem wp_dirac (a : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) (E : EStack⟨⟩) :
     wp (dirac a) Q E = Q a := (wp_eq_lintegral _ _ _).trans (lintegral_dirac' a hQ)
@@ -96,8 +87,13 @@ theorem triple_iff (μ : Measure α) (p : ℝ≥0∞) (Q : α → ℝ≥0∞) (E
 @[simp] theorem wp_bind (μ : Measure α) (f : α → Measure β)
     (Q : β → ℝ≥0∞) (E : EStack⟨⟩) (hf : Measurable f) (hQ : Measurable Q) :
     wp (μ.bind f) Q E = wp μ (fun a ↦ wp (f a) Q E) E := by
-  simp only [wp_eq_lintegral]
-  exact lintegral_bind hf.aemeasurable hQ.aemeasurable
+  simpa [wp_eq_lintegral] using lintegral_bind hf.aemeasurable hQ.aemeasurable
+
+noncomputable instance : WPMeasurableSpaceMonad Measure ℝ≥0∞ EStack⟨⟩ where
+  toWP _ := instWPMeasure
+  measurable_wp hQ _ := by simpa [wp_eq_lintegral] using measurable_lintegral hQ
+  mPure_le_wp_mPure a _ E hQ := (wp_dirac a hQ E).symm.le
+  mBind_le_wp_mBind _ _ _ E hf hQ := (wp_bind _ _ _ E hf hQ).symm.le
 
 theorem wp_indicator (μ : Measure α) {s : Set α} (hs : MeasurableSet s) (E : EStack⟨⟩) :
     wp μ (s.indicator 1) E = μ s := (wp_eq_lintegral _ _ _).trans (lintegral_indicator_one hs)
@@ -184,10 +180,8 @@ theorem le_wp_loop_of_tendsto_lintegral (I Q : α → ℝ≥0∞) (E : EStack⟨
     (htail : Tendsto (fun n ↦ ∫⁻ a, I a ∂loopContinue f n b) atTop (𝓝 0)) :
     I b ≤ wp (loop f b) Q E := by
   have hlim := (tendsto_lintegral_loopUpTo f b Q).add htail
-  rw [add_zero] at hlim
-  rw [wp_eq_lintegral]
-  refine ge_of_tendsto' hlim fun n ↦ ?_
-  simpa only [wp_eq_lintegral] using le_wp_loopUpTo_add_wp_loopContinue I Q E hf hQ hI step n b
+  simp_rw [add_zero, ← wp_eq_lintegral (E := E)] at hlim
+  exact ge_of_tendsto' hlim (fun n ↦ le_wp_loopUpTo_add_wp_loopContinue I Q E hf hQ hI step n b)
 
 theorem le_wp_loopUpTo_add_loopContinue (I Q : α → ℝ≥0∞) (C : ℝ≥0) (E : EStack⟨⟩)
     (hf : Measurable f) (hQ : Measurable Q) (hbound : ∀ b, I b ≤ C)
@@ -207,10 +201,9 @@ theorem le_wp_loop_of_tendsto (I Q : α → ℝ≥0∞) (C : ℝ≥0) (E : EStac
     I b ≤ wp (loop f b) Q E := by
   have hlim := (tendsto_lintegral_loopUpTo f b Q).add
     (ENNReal.Tendsto.const_mul htail (a := (C : ℝ≥0∞)) (Or.inr ENNReal.coe_ne_top))
-  rw [mul_zero, add_zero] at hlim
-  rw [wp_eq_lintegral]
-  refine ge_of_tendsto' hlim fun n ↦ ?_
-  simpa only [wp_eq_lintegral] using le_wp_loopUpTo_add_loopContinue I Q C E hf hQ hbound step n b
+  simp_rw [mul_zero, add_zero, ← wp_eq_lintegral (E := E)] at hlim
+  exact ge_of_tendsto' hlim
+    (fun n ↦ le_wp_loopUpTo_add_loopContinue I Q C E hf hQ hbound step n b)
 
 theorem loop_spec_of_tendsto_lintegral (f : α → Measure (ForInStep α)) (b : α)
     (inv : WhileInvariant α ℝ≥0∞) (E : EStack⟨⟩)
