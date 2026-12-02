@@ -15,17 +15,6 @@ These examples compare `do` and `rdo` on Lean v4.37.0-rc1. Each pair shows a fea
 a general core monad but currently fails for a general measurable space monad. Where possible,
 another example shows how to write the program using supported syntax.
 
-The failure checks document missing features. When a feature is implemented, replace its failure
-check with a test that it works.
-
-Previously missing features that now have positive tests:
-* inference without a result annotation and dependent matching: `Test.Inference`;
-* terminal pattern bindings with fallback: `Test.Control`;
-* comma loops, while and repeat: `Test.Loops`;
-* verification assertions and loop annotations: `Test.Verification`.
-
-Dependent matching currently uses a workaround for leanprover/lean4#16561. `Test.Verification`
-also checks assertion-type aliases that `rdo` supports but core 4.37.0-rc1 rejects.
 -/
 
 set_option linter.privateModule false
@@ -44,7 +33,7 @@ bound first and then coerced. Core implements this in `Lean/Meta/Coe.lean`, `coe
 -/
 
 -- This checks that ordinary `do` accepts `let a : Int ← x` when `x` returns a `Nat`.
-private def coreResultCoercion (x : n Nat) : n Int := do
+example (x : n Nat) : n Int := do
   let a : Int ← x
   return a
 
@@ -56,16 +45,15 @@ has type
 but is expected to have type
   m ℤ -/
 #guard_msgs (substring := true) in
-private def resultCoercion (x : m Nat) : m Int := rdo
+example (x : m Nat) : m Int := rdo
   let a : Int ← x
   return a
 
-private def coerceAfterBind (x : m Nat) : m Int := rdo
-  let a ← x
-  return (a : Int)
-
 -- This checks that coercing the value after binding it works in `rdo`.
-example (x : m Nat) : coerceAfterBind x = x >>=ₘ fun a ↦ mPure (a : Int) := rfl
+example (x : m Nat) :
+    (rdo
+      let a ← x
+      return (a : Int) : m Int) = (x >>=ₘ fun a ↦ mPure (a : Int)) := rfl
 
 /-! ## Parenthesized `return`
 
@@ -74,23 +62,22 @@ The macro is `expandTermReturn` in `Lean/Elab/Do/Switch.lean`.
 -/
 
 -- This checks that ordinary `do` accepts `(return 1)` as the action in a binding.
-private def coreTermReturn : n Nat := do
+example : n Nat := do
   let a ← (return 1)
   return a
 
 -- This checks that `(return 1)` currently fails inside `rdo`.
 /-- error: invalid `do` notation, expected type is not a monad application -/
 #guard_msgs (substring := true) in
-private def termReturn : m Nat := rdo
+example : m Nat := rdo
   let a ← (return 1)
   return a
 
-private def explicitNestedBlock : m Nat := rdo
-  let a ← (rdo return 1)
-  return a
-
 -- This checks that writing `(rdo return 1)` explicitly works and the block returns `mPure 1`.
-example : explicitNestedBlock (m := m) = (mPure 1 : m Nat) := rfl
+example :
+    (rdo
+      let a ← (rdo return 1)
+      return a : m Nat) = (mPure 1 : m Nat) := rfl
 
 /-! ## Automatic monad lifting
 
@@ -100,7 +87,7 @@ lifts must be written explicitly with `mMonadLift`. The insertion happens in
 -/
 
 -- This checks that ordinary `do` automatically lifts an `Id` action into the surrounding monad.
-private def coreLift (x : Id Nat) : n Nat := do
+example (x : Id Nat) : n Nat := do
   let a ← x
   return a + 1
 
@@ -111,17 +98,16 @@ has type
   Id ℕ
 but is expected to have type -/
 #guard_msgs (substring := true) in
-private def automaticLift (x : Id Nat) : m Nat := rdo
+example (x : Id Nat) : m Nat := rdo
   let a ← x
-  return a + 1
-
-private def explicitLift (x : Id Nat) : m Nat := rdo
-  let a ← mMonadLift (m := MId) x
   return a + 1
 
 -- This checks that an explicit `mMonadLift` works using the existing lift instance.
 example (x : Id Nat) :
-    explicitLift (m := m) x = mMonadLift (m := MId) x >>=ₘ fun a ↦ mPure (a + 1) := rfl
+    (rdo
+      let a ← mMonadLift (m := MId) x
+      return a + 1 : m Nat) =
+      (mMonadLift (m := MId) x >>=ₘ fun a ↦ mPure (a + 1)) := rfl
 
 /-! ## Forwarding control flow through a wrapper
 
@@ -131,7 +117,7 @@ block. It uses core's `EffectForwarder` in `Lean/Elab/BuiltinDo/Forward.lean`,
 -/
 
 -- This checks that ordinary `do` accepts a wrapper around an early return using `do←`.
-private def coreForward (wrap : ∀ {α : Type}, n α → n α) : n Nat := do
+example (wrap : ∀ {α : Type}, n α → n α) : n Nat := do
   wrap do←
     return 1
   return 2
@@ -141,7 +127,7 @@ private def coreForward (wrap : ∀ {α : Type}, n α → n α) : n Nat := do
 /-- error: failed to synthesize instance of type class
   Monad m -/
 #guard_msgs (substring := true) in
-private def forward [MeasurableSpace (Except Nat Unit)]
+example [MeasurableSpace (Except Nat Unit)]
     (wrap : ∀ {α : Type} [MeasurableSpace α], m α → m α) : m Nat := rdo
   wrap do←
     return 1
@@ -155,25 +141,25 @@ in `Lean/Elab/BuiltinDo/TryCatch.lean`.
 -/
 
 -- This checks that ordinary `do` accepts `try ... catch` with a `MonadExceptOf` instance.
-private def coreCatch [MonadExceptOf Nat n] (x fallback : n Nat) : n Nat := do
+example [MonadExceptOf Nat n] (x fallback : n Nat) : n Nat := do
   try x catch _e : Nat => fallback
 
 -- This checks that `try ... catch` currently fails for a general measurable space monad.
 /-- error: failed to synthesize instance of type class
   Monad m -/
 #guard_msgs (substring := true) in
-private def catchException (x fallback : m Nat) : m Nat := rdo
+example (x fallback : m Nat) : m Nat := rdo
   try x catch _e : Nat => fallback
 
 -- This checks that ordinary `do` accepts `try ... finally` with a `MonadFinally` instance.
-private def coreFinally [MonadFinally n] (x : n Nat) (cleanup : n Unit) : n Nat := do
+example [MonadFinally n] (x : n Nat) (cleanup : n Unit) : n Nat := do
   try x finally cleanup
 
 -- This checks that `try ... finally` currently fails for a general measurable space monad.
 /-- error: failed to synthesize instance of type class
   Monad m -/
 #guard_msgs (substring := true) in
-private def finalization (x : m Nat) (cleanup : m Unit) : m Nat := rdo
+example (x : m Nat) (cleanup : m Unit) : m Nat := rdo
   try x finally cleanup
 
 end Test.KnownDifferences

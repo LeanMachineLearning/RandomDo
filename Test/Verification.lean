@@ -14,7 +14,7 @@ import Lean.Elab.Tactic.VCGen
 # Verification annotations in `rdo`
 
 These tests check that `vcgen` uses assertions, loop invariants, and decreasing clauses written
-in `rdo` programs. They are inspired by Lean v4.35.0's `tests/elab/intrinsicVerification.lean`.
+in `rdo` programs.
 -/
 
 set_option linter.privateModule false
@@ -26,20 +26,16 @@ open scoped ENNReal
 
 namespace Test.Verification
 
-private def positiveSucc (n : Nat) : MId Nat := rdo
-  let k := n + 1
-  assert k > 0
-  return k
-
 -- This checks that `assert` can refer to a local variable and that `vcgen` generates goals
 -- for both the assertion and the postcondition.
-example (n : Nat) : Triple (positiveSucc n) True (fun k ↦ k > 0) estack⟨⟩ := by
-  unfold positiveSucc
+example (n : Nat) : Triple
+    (rdo
+      let k := n + 1
+      assert k > 0
+      return k : MId Nat)
+    True (fun k ↦ k > 0) estack⟨⟩ := by
   vcgen
   all_goals first | fun_prop | omega
-
-private def falseAssertion : MId PUnit := rdo
-  assert False
 
 -- This checks that `vcgen` requires us to prove `False` for `assert False`, even when the
 -- postcondition is just `True`.
@@ -47,17 +43,12 @@ private def falseAssertion : MId PUnit := rdo
 case vc1
 ⊢ False -/
 #guard_msgs in
-example : Triple falseAssertion True (fun _ ↦ True) estack⟨⟩ := by
-  unfold falseAssertion
+example : Triple (rdo assert False : MId PUnit) True (fun _ ↦ True) estack⟨⟩ := by
   vcgen
-
-private def coreAssertion {m : Type → Type} [Monad m] [WPMonad m Prop EStack⟨⟩]
-    (P : Prop) : m PUnit := do
-  assert P
 
 -- This checks that importing `rdo` preserves the translation of `assert` in ordinary `do`.
 example {m : Type → Type} [Monad m] [WPMonad m Prop EStack⟨⟩] (P : Prop) :
-    coreAssertion (m := m) P = Gadget.assertGadget P := rfl
+    (do assert P : m PUnit) = Gadget.assertGadget P := rfl
 
 private def sumWithInvariant (xs : List Nat) : MId Nat := rdo
   let mut total := 0
@@ -120,14 +111,12 @@ example (a b c : ℝ≥0∞) (h : min a b ≤ c) :
     Lean.Order.PartialOrder.rel (Lean.Order.meet a b) c := by
   grind
 
-private noncomputable def returnUnit : Measure PUnit := rdo
-  return ⟨⟩
-
 -- This checks that `vcgen` simplifies the ENNReal lattice inequality automatically,
 -- leaving only measurability of the postcondition to prove.
 example (a b : ℝ≥0∞) :
-    Triple returnUnit (Lean.Order.meet a b) (fun _ ↦ min a b) estack⟨⟩ := by
-  vcgen [returnUnit]
+    Triple (rdo return ⟨⟩ : Measure PUnit) (Lean.Order.meet a b)
+      (fun _ ↦ min a b) estack⟨⟩ := by
+  vcgen
   guard_target = Measurable (fun _ : PUnit ↦ min a b)
   fun_prop
 
@@ -135,10 +124,8 @@ private abbrev PairAssertions := (Nat × Nat) → Prop
 private abbrev Assertions := Nat → PairAssertions
 
 -- This checks that invariant binders `n` and `(lo, hi)` get their types from the assertion
--- language, even when two nested aliases hide its function type.
--- The WP instance is used only while elaborating the annotation, hence the linter exception.
-@[nolint unusedArguments]
-private def inferredAssertion {m : (α : Type) → [MeasurableSpace α] → Type}
+-- language, even when two nested abbreviations hide its function type.
+example {m : (α : Type) → [MeasurableSpace α] → Type}
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
     [WPMeasurableSpaceMonad m Assertions EStack⟨⟩]
     (xs : List Nat) : m Unit := rdo
