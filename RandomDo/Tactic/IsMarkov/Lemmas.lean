@@ -235,8 +235,7 @@ private lemma loop_eq_listLoop (g : ι → σ → Measure (ForInStep σ)) :
     rfl
   | cons a l ih =>
     intro b as f hf h
-    rw [List.mForIn'.loop.eq_2]
-    simp only [hf]
+    simp only [List.mForIn'.loop.eq_2, hf]
     change _ = g a b >>=ₘ _
     refine MeasurableSpaceBind.bind_congr fun step ↦ ?_
     cases step with
