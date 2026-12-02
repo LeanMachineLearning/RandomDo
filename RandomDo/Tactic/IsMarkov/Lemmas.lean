@@ -101,7 +101,7 @@ lemma bernoulliMeasure {x y : γ → α} {p : γ → unitInterval} (hx : Measura
     (hy : Measurable y) (hp : Measurable p) :
     IsMarkov fun c ↦ ProbabilityTheory.bernoulliMeasure (x c) (y c) (p c) := by
   refine ⟨Measure.measurable_of_measurable_coe _ fun s hs ↦ ?_, fun _ ↦ inferInstance⟩
-  simp only [bernoulliMeasure_def, Measure.add_apply, Measure.smul_apply,
+  simp only [bernoulliMeasure_def, add_apply, smul_apply,
     Measure.dirac_apply' _ hs, ENNReal.smul_def, smul_eq_mul]
   have hp' : Measurable fun c ↦ ((unitInterval.toNNReal (p c) : ℝ≥0∞)) := by fun_prop
   have hq' : Measurable fun c ↦ ((unitInterval.toNNReal (unitInterval.symm (p c)) : ℝ≥0∞)) := by

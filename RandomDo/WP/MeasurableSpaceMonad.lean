@@ -81,7 +81,7 @@ theorem WPMeasurableSpaceMonad.mMap_le_wp_mMap [WPMeasurableSpaceMonad m Pred EP
   rw [← mBind_mPure_comp hf]
   apply PartialOrder.rel_trans; rotate_left
   · exact mBind_le_wp_mBind x (mPure <| f ·) post epost (by fun_prop) hpost
-  apply WP.wp_consequence
+  apply WP.wp_monotone_post
   intro a; exact mPure_le_wp_mPure (f a) post epost hpost
 
 end MeasureTheory
@@ -100,7 +100,7 @@ theorem mBind {post : β → Pred} (x : m α) (f : α → m β) (mid : α → Pr
     Triple (x >>=ₘ f) pre post epost :=
   ⟨PartialOrder.rel_trans hx.le_wp
     (PartialOrder.rel_trans
-      (WP.wp_consequence x mid (fun a ↦ wp (f a) post epost) epost (fun a ↦ (hf a).le_wp))
+      (WP.wp_monotone_post (x := x) (post := mid) fun a ↦ (hf a).le_wp)
       (WPMeasurableSpaceMonad.mBind_le_wp_mBind x f post epost hf_meas hpost))⟩
 
 theorem mMap {post : β → Pred} (f : α → β) (x : m α)
