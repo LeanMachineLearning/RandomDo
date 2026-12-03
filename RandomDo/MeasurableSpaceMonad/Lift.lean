@@ -5,8 +5,9 @@ Authors: David Ledvinka
 -/
 module
 
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Constructions
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.MeasurableSpaceMonad.Defs
+
 import Init.Data.Iterators.Internal.LawfulMonadLiftFunction
 
 /-!
