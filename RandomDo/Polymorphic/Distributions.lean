@@ -41,7 +41,7 @@ universe u v
 
 variable (m : (α : Type u) → [MeasurableSpace α] → Type v)
 
-/-- A typeclass for monads that can draw from a Gaussian distribution. -/
+/-- A typeclass for measurable space monads that can draw from a Gaussian distribution. -/
 class HasGaussian (α β : Type*) (R : Type u) [MeasurableSpace R] where
   /-- Draw a sample from a Gaussian distribution with mean `μ` and variance `v`. -/
   gaussian : α → β → m R
