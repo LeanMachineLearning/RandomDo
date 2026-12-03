@@ -15,9 +15,10 @@ public import Mathlib.Probability.UniformOn
 /-!
 # Distributions of polymorphic programs
 
-Each typeclass of this file equips a measurable space monad `m` with a way to sample from a known distribution, that
-is a function which takes the parameters of the distribution and returns an element of `m R`, where
-`R` is the type of the samples. On `Measure`, these functions are the distributions of Mathlib.
+Each typeclass of this file equips a measurable space monad `m` with a way to sample from a known
+distribution, that is a function which takes the parameters of the distribution and returns an
+element of `m R`, where `R` is the type of the samples. On `Measure`, these functions are the
+distributions of Mathlib.
 
 ## Main definitions
 
