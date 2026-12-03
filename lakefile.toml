@@ -1,7 +1,7 @@
 name = "RandomDo"
 defaultTargets = ["RandomDo"]
 lintDriver = "batteries/runLinter"
-testDriver = "Test"
+testDriver = "RandomDoTest"
 
 [leanOptions]
 pp.unicode.fun = true
@@ -14,8 +14,13 @@ name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.37.0-rc1"
 
+[[require]]
+name = "sampler"
+git = "https://github.com/LeanMachineLearning/Sampler"
+rev = "main"
+
 [[lean_lib]]
 name = "RandomDo"
 
 [[lean_lib]]
-name = "Test"
+name = "RandomDoTest"
