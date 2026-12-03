@@ -1,8 +1,9 @@
 module
 
-public import Test.IsMarkov
+public import RandomDoTest.IsMarkov
 public meta import RandomDo
 import Batteries.Data.Float.Basic
+import Lean.Elab.Command
 
 set_option linter.style.header false
 
@@ -19,17 +20,21 @@ measure, checked by `is_markov`, and is the program of `Test.IsMarkov` when ther
 
 namespace Test.Polymorphic
 
-open Test.IsMarkov NumLean Lean.Elab.Command MeasureTheory ProbabilityTheory
+open Test.IsMarkov Sampler Lean.Elab.Command MeasureTheory ProbabilityTheory
 
 universe v
 
 variable {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
-  {R V : Type} [Scalar R] [Scalar V]
+  {R V : Type} [Numeric R] [Numeric V]
+
+def test (prog : RandM Float) : IO Unit := do
+  let x ← IO.runRandPCG prog
+  IO.println s!"x = {x}"
 
 def logPolymorphic {α : Type} [MeasurableSpace α] [Lean.ToMessageData α] (prog : RandM α) :
     CommandElabM Unit := do
-  let x ← (IO.runRandPCG prog : IO α)
-  let y ← (IO.runRandPCGWith 42 prog : IO α)
+  let x ← IO.runRandPCG (m := IO) prog
+  let y ← prog.runWith 42
   Lean.logInfo m!"x = {x}"
   Lean.logInfo m!"y (seed 42) = {y}"
 
@@ -113,6 +118,44 @@ def ex1 [HasGaussian m R V R] : m R := rdo
 example : IsProbabilityMeasure (ex1 (m := Measure) (R := ℝ) (V := NNReal)) := by is_markov
 
 run_cmd logPolymorphic (ex1 (m := RandM) (R := Float) (V := Float))
+
+-- The other distributions. On `Measure`, each one is a probability measure for valid parameters.
+
+def waitingTime [HasExponential m R R] (s : R) : m R := rdo
+  let x ← HasExponential.exponential (m := m) s
+  return x
+
+example : IsProbabilityMeasure (HasExponential.exponential (m := Measure) (R := ℝ) (2 : ℝ)) :=
+  isProbabilityMeasure_expMeasure (by norm_num)
+
+run_cmd logPolymorphic (waitingTime (m := RandM) (2 : Float))
+
+def uniformUnit [HasUniform m R] : m R := rdo
+  let x ← HasUniform.uniform (m := m) (0 : R) 1
+  return x
+
+example : IsProbabilityMeasure (HasUniform.uniform (m := Measure) (0 : ℝ) 1) :=
+  cond_isProbabilityMeasure_of_finite (by simp) (by simp)
+
+run_cmd logPolymorphic (uniformUnit (m := RandM) (R := Float))
+
+def die [HasUniformInt m] : m ℤ := rdo
+  let k ← HasUniformInt.uniformInt (m := m) 1 7
+  return k
+
+example : IsProbabilityMeasure (HasUniformInt.uniformInt (m := Measure) 1 7) :=
+  isProbabilityMeasure_uniformOn' (Set.finite_Ico 1 7) ⟨1, by simp⟩ (by measurability)
+
+run_cmd logPolymorphic (die (m := RandM))
+
+def successes [HasBinomial m R] (p : R) : m ℕ := rdo
+  let k ← HasBinomial.binomial (m := m) 10 p
+  return k
+
+example : IsProbabilityMeasure (HasBinomial.binomial (m := Measure) 10 (1 / 2 : ℝ)) :=
+  isProbabilityMeasure_binomial
+
+run_cmd logPolymorphic (successes (m := RandM) (0.5 : Float))
 
 end Test.Polymorphic
 
