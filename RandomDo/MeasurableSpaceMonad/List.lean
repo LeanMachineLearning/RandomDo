@@ -5,9 +5,9 @@ Authors: David Ledvinka
 -/
 module
 
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Constructions
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.List
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.List
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Option
 public import RandomDo.RDo.Core
 
 /-!

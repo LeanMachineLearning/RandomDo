@@ -6,10 +6,11 @@ Authors: David Ledvinka, Gaëtan Serré
 module
 
 public meta import Lean.Meta.ProdN
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Erased
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Erased
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Option
 public import RandomDo.MeasurableSpaceMonad.ForIn
 public import RandomDo.RDo.Core
+
 meta import all Lean.Elab.BuiltinDo.For
 meta import RandomDo.WP.ForIn
 

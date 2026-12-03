@@ -5,8 +5,9 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
-public import RandomDo.ForMathlib.MeasureTheory.Measure.GiryMonad
+public import RandomDo.Utils.MeasureTheory.Measure.GiryMonad
 public import RandomDo.MeasurableSpaceMonad.ForIn
+
 import RandomDo.RDo.Core
 
 /-!
