@@ -15,17 +15,7 @@ scope = "leanprover-community"
 rev = "v4.37.0-rc1"
 
 [[lean_lib]]
-name = "FFI"
-precompileModules = true
-
-[[lean_lib]]
 name = "RandomDo"
 
 [[lean_lib]]
 name = "Test"
-
-# Used to run the tests in `scripts`
-[[lean_exe]]
-name = "dump"
-root = "Dump"
-srcDir = "test_data"
