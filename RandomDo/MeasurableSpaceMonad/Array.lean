@@ -1445,7 +1445,7 @@ end
     (H : ∀ a, a ∈ xs → q a) {f : {x // q x} → β → m β} {b : β} {start : Nat}
     (w : start = xs.size) :
     (xs.attachWith q H).mFoldrM f b start 0 =
-      xs.attach.mFoldrM (fun a acc => f ⟨a.1, H _ a.2⟩ acc) b := by
+      xs.attach.mFoldrM (fun a acc => f ⟨a.val, H _ a.property⟩ acc) b := by
   subst w
   rcases xs with ⟨xs⟩
   simp [List.mFoldrM_map]

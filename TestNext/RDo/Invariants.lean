@@ -5,6 +5,8 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
+import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
+meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 import RandomDo.RDo.Loop
 import RandomDo.WP.ForIn
 meta import RandomDo.RDo.Loop
@@ -27,6 +29,8 @@ open MeasureTheory MeasureTheory.Internal
 universe v uρ
 
 namespace TestNext.RDo.Invariants
+
+private inductive TestTag
 
 variable {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
 
@@ -128,12 +132,12 @@ private def coreControl (xs : List Nat) : StateM Nat Nat := do
   return total
 
 private def measurableControl (xs : List Nat) :
-    Monad.toMeasurableSpaceMonad (StateM Nat) Nat := rdo
+    PseudoRandM TestTag Nat Nat := rdo
   let mut total := 0
   for x in xs
     invariant _ _ => True
   rdo
-    (modify (· + 1) : StateM Nat Unit)
+    PseudoRandT.ofState (modify (· + 1) : StateM Nat Unit)
     if x = 0 then continue
     for y in [x, x + 1]
       invariant _ _ => True
@@ -143,8 +147,8 @@ private def measurableControl (xs : List Nat) :
     if total ≥ 4 then return total
   return total
 
-#guard Id.run (measurableControl [1, 0, 3, 8] 0) == Id.run (coreControl [1, 0, 3, 8] 0)
-#guard Id.run (measurableControl [1, 2] 0) == Id.run (coreControl [1, 2] 0)
+#guard (measurableControl [1, 0, 3, 8]).run 0 == Id.run (coreControl [1, 0, 3, 8] 0)
+#guard (measurableControl [1, 2]).run 0 == Id.run (coreControl [1, 2] 0)
 
 -- Exercise each annotation branch while the unbounded-loop implementation remains abstract.
 section Loop

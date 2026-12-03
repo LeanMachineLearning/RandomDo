@@ -52,6 +52,7 @@ set_option experimental.intrinsic true
 @[expose] public section
 
 open MeasureTheory Measure ProbabilityTheory HasBernoulli Std.WP
+open Lean.Order (PredTrans)
 open scoped ENNReal NNReal ProbabilityTheory
 
 section ForMathlib
@@ -228,20 +229,29 @@ theorem lintegral_mBind (x : CostM α) (f : α → CostM β) (Q : β → ℕ →
 
 -- Core has no writer-WP instance to reuse. This interpretation integrates a postexpectation
 -- at the old cost plus the emitted log. The following equalities also prove the WP laws.
-noncomputable instance : WPMeasurableSpaceMonad CostM (ℕ → ℝ≥0∞) EStack⟨⟩ where
-  toWP _ :=
-    { wpTrans := fun x => ⟨fun Q _ c => ∫⁻ p, Q p.1 (c + p.2) ∂x.run⟩
-      wp_trans_monotone := fun _ _ _ _ _ _ hQ c => lintegral_mono fun p => hQ p.1 (c + p.2) }
-  measurable_wp hQ _ := Measurable.of_eval fun c => measurable_lintegral (measurable_post hQ c)
-  mPure_le_wp_mPure a Q _ hQ c := (lintegral_mPure a Q hQ c).symm.le
-  mBind_le_wp_mBind x f Q _ hf hQ c := (lintegral_mBind x f Q hf hQ c).symm.le
+noncomputable instance : WP (CostM α) α (ℕ → ℝ≥0∞) EStack⟨⟩ where
+  trans x := PredTrans.mk (fun Q _ c => ∫⁻ p, Q p.1 (c + p.2) ∂x.run)
+    fun hQ _ c => lintegral_mono fun p => hQ p.1 (c + p.2)
 
 theorem wp_eq_lintegral (x : CostM α) (Q : α → ℕ → ℝ≥0∞) (E : EStack⟨⟩) (c : ℕ) :
-    wp x Q E c = ∫⁻ p, Q p.1 (c + p.2) ∂x.run := rfl
+    wp x Q E c = ∫⁻ p, Q p.1 (c + p.2) ∂x.run := by
+  simp [WP.wp, WP.trans, PredTrans.apply_mk]
+
+noncomputable instance : WPMeasurableSpaceMonad CostM (ℕ → ℝ≥0∞) EStack⟨⟩ where
+  toWP _ := inferInstance
+  measurable_wp hQ _ := by
+    refine Measurable.of_eval fun c => ?_
+    simp only [wp_eq_lintegral]
+    exact (measurable_lintegral (measurable_post hQ c)).comp measurable_run
+  mPure_le_wp_mPure a Q _ hQ c := by
+    simpa [wp_eq_lintegral] using (lintegral_mPure a Q hQ c).symm.le
+  mBind_le_wp_mBind x f Q _ hf hQ c := by
+    simpa [wp_eq_lintegral] using (lintegral_mBind x f Q hf hQ c).symm.le
 
 @[simp] theorem wp_tell (c : ℕ) (Q : PUnit → ℕ → ℝ≥0∞) (E : EStack⟨⟩) :
     wp (tell c) Q E = fun d => Q ⟨⟩ (d + c) := by
   funext d
+  rw [wp_eq_lintegral]
   exact lintegral_dirac (f := fun p : PUnit × ℕ => Q p.1 (d + p.2)) (⟨⟩, c)
 
 @[simp] theorem wp_lift (μ : Measure α) (Q : α → ℕ → ℝ≥0∞) (hQ : Measurable Q)
@@ -255,23 +265,25 @@ theorem wp_eq_lintegral (x : CostM α) (Q : α → ℕ → ℝ≥0∞) (E : ESta
 @[spec] theorem tell_spec (c : ℕ) (Q : PUnit → ℕ → ℝ≥0∞) :
     ⦃ fun d => Q ⟨⟩ (d + c) ⦄ tell c ⦃ Q ⦄ := by
   constructor
+  intro c
   simp [wp_tell]
 
 @[spec] theorem lift_spec (μ : Measure α) (Q : α → ℕ → ℝ≥0∞) (hQ : Measurable Q) :
     ⦃ fun c => wp μ (fun a => Q a c) estack⟨⟩ ⦄ lift μ ⦃ Q ⦄ := by
   constructor
+  intro c
   simp [wp_lift, hQ]
 
 @[simp] theorem wp_mPure (a : α) (Q : α → ℕ → ℝ≥0∞) (hQ : Measurable Q)
     (E : EStack⟨⟩) : wp (mPure a : CostM α) Q E = Q a := by
   funext c
-  exact lintegral_mPure a Q hQ c
+  exact (wp_eq_lintegral _ _ _ _).trans (lintegral_mPure a Q hQ c)
 
 @[simp] theorem wp_mBind (x : CostM α) (f : α → CostM β) (hf : Measurable f)
     (Q : β → ℕ → ℝ≥0∞) (hQ : Measurable Q) (E : EStack⟨⟩) :
     wp (x >>=ₘ f) Q E = wp x (fun a => wp (f a) Q E) E := by
   funext c
-  exact lintegral_mBind x f Q hf hQ c
+  simpa [wp_eq_lintegral] using lintegral_mBind x f Q hf hQ c
 
 @[simp] theorem wp_mMap (f : α → β) (x : CostM α) (hf : Measurable f)
     (Q : β → ℕ → ℝ≥0∞) (hQ : Measurable Q) (E : EStack⟨⟩) :
@@ -495,7 +507,7 @@ lemma search_expected_cost_le (n : ℕ) (p : unitInterval) :
     ∑ k ∈ Finset.range n, (unitInterval.toNNReal (unitInterval.symm p) : ℝ≥0∞) ^ k
       ≤ ∑ _k ∈ Finset.range n, (1 : ℝ≥0∞) := by
         gcongr with k hk
-        exact pow_le_one₀ zero_le (by exact_mod_cast (unitInterval.symm p).2.2)
+        exact pow_le_one₀ zero_le (by exact_mod_cast (unitInterval.symm p).property.2)
     _ = n := by simp
 
 -- Boundary cases: no attempts, impossible success, and certain success.

@@ -215,28 +215,6 @@ example {γ : Bool → Type u} [∀ b, MeasurableSpace (γ b)] (b : Bool)
     (match b with | true => mPure (x.getD fallback) | false => mPure onFalse) := by
   cases b <;> cases x <;> rfl
 
--- The workaround must preserve effects and agree with ordinary `do` for an adapted core monad.
-example (x : Option Nat) :
-    (rdo
-      let start ← (get : StateM Nat Nat)
-      match (dependent := true) x with
-      | none =>
-        (set (start + 1) : StateM Nat Unit)
-        return start
-      | some k =>
-        (set (start + k) : StateM Nat Unit)
-        return k : Monad.toMeasurableSpaceMonad (StateM Nat) Nat) =
-    (do
-      let start ← get
-      match (dependent := true) x with
-      | none =>
-        set (start + 1)
-        return start
-      | some k =>
-        set (start + k)
-        return k : StateM Nat Nat) := by
-  cases x <;> rfl
-
 -- Capture the block's actual starting depth, rather than assuming it starts at depth zero.
 open Lean Elab Meta in
 run_cmd Command.liftTermElabM do

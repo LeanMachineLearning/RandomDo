@@ -46,7 +46,7 @@ the definition of intermediate classes `MeasurableSpaceFunctor`, `MeasurableSpac
 defining a `MeasurableSpaceApplicative` would require defining an analogue of
 `Seq.seq : m (α → β) → (Unit → m α) → m β`, and we would like such an operation to be jointly
 measurable in `m (α → β)` and `Unit → m α`, but requiring this operation to be jointly measurable
-would already fail for the identity monad: there, `seq f (fun _ => x) = f x`, so `seq` reduces to
+would already fail for the identity monad: there, `seq f (fun _ ↦ x) = f x`, so `seq` reduces to
 function evaluation. No σ-algebra on the space of all measurable functions makes evaluation
 jointly measurable in general;
 see R. J. Aumann, [*Borel structures for function spaces*](https://doi.org/10.1215/ijm/1255631584),
@@ -91,7 +91,7 @@ class MeasurableSpaceFunctor (f : (α : Type u) → [MeasurableSpace α] → Typ
   /--
   Mapping a constant function.
 
-  Given `a : α` and `v : f β`, `mMapConst a v` is equivalent to `(fun _ => a) <$>ₘ v`. For some
+  Given `a : α` and `v : f β`, `mMapConst a v` is equivalent to `(fun _ ↦ a) <$>ₘ v`. For some
   functors where executable code is relevant, this can be implemented more efficiently; for all
   other functors, the default implementation may be used.
   -/
@@ -217,11 +217,11 @@ variable {f : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpac
   [∀ α, [MeasurableSpace α] → MeasurableSpace (f α)] [LawfulMeasurableSpaceFunctor f]
   {α β γ : Type u} [MeasurableSpace α] [MeasurableSpace β] [MeasurableSpace γ]
 
-@[simp] theorem id_mMap' (x : f α) : (fun a => a) <$>ₘ x = x := id_mMap x
+@[simp] theorem id_mMap' (x : f α) : (fun a ↦ a) <$>ₘ x = x := id_mMap x
 
 @[simp] theorem mMap_mMap {g₀ : α → β} {g₁ : β → γ} (x : f α)
     (hg₀ : Measurable g₀) (hg₁ : Measurable g₁) :
-    g₁ <$>ₘ g₀ <$>ₘ x = (fun a => g₁ (g₀ a)) <$>ₘ x :=
+    g₁ <$>ₘ g₀ <$>ₘ x = (fun a ↦ g₁ (g₀ a)) <$>ₘ x :=
   (comp_mMap x hg₀ hg₁).symm
 
 /-- A `MeasurableSpaceMonad` satisfies the measurable space monad laws. -/
@@ -233,12 +233,12 @@ class LawfulMeasurableSpaceMonad
   measurable_mPure {α : Type u} [MeasurableSpace α] : Measurable (mPure : α → m α)
   /-- `mBind` of a measurable function is a measurable function. -/
   measurable_mBind {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
-      {f : α → m β} (hf : Measurable f) : Measurable (fun x : m α => x >>=ₘ f)
+      {f : α → m β} (hf : Measurable f) : Measurable (fun x : m α ↦ x >>=ₘ f)
   /-- A `mBind` followed by `mPure` composed with a measurable function is equivalent to a
   functorial map. -/
   mBind_mPure_comp {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
       {f : α → β} (hf : Measurable f) (x : m α) :
-    x >>=ₘ (fun a => mPure (f a)) = f <$>ₘ x
+    x >>=ₘ (fun a ↦ mPure (f a)) = f <$>ₘ x
   /-- Binding `mPure x` to a measurable function `f` is equivalent to applying `f` to `x`. -/
   mPure_mBind {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
       (x : α) {f : α → m β} (hf : Measurable f) :
@@ -246,7 +246,7 @@ class LawfulMeasurableSpaceMonad
   /-- `mBind` is associative on measurable functions. -/
   mBind_assoc {α β γ : Type u} [MeasurableSpace α] [MeasurableSpace β] [MeasurableSpace γ]
       (x : m α) {f : α → m β} {g : β → m γ} (hf : Measurable f) (hg : Measurable g) :
-    x >>=ₘ f >>=ₘ g = x >>=ₘ fun x => f x >>=ₘ g
+    x >>=ₘ f >>=ₘ g = x >>=ₘ fun x ↦ f x >>=ₘ g
   measurable_mMap hg := (by
     convert measurable_mBind (measurable_mPure.comp hg)
     exact (mBind_mPure_comp hg _).symm)
@@ -263,14 +263,25 @@ attribute [fun_prop] measurable_mPure measurable_mBind
 attribute [simp] mPure_mBind mBind_assoc mBind_mPure_comp
 attribute [grind <=] mPure_mBind
 
-instance : LawfulMeasurableSpaceMonad MId where
+theorem LawfulMeasurableSpaceMonad.ofLawfulMonad (m : Type u → Type v)
+    [Monad m] [LawfulMonad m]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)]
+    (hpure : ∀ {α : Type u} [MeasurableSpace α],
+      Measurable (mPure : α → Monad.toMeasurableSpaceMonad m α))
+    (hbind : ∀ {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+      {f : α → Monad.toMeasurableSpaceMonad m β}, Measurable f →
+        Measurable (fun x : Monad.toMeasurableSpaceMonad m α ↦ x >>=ₘ f)) :
+    LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m) where
   mMap_const := rfl
-  id_mMap _ := rfl
-  measurable_mPure {_} _ := measurable_id
-  measurable_mBind hf := hf
+  id_mMap x := bind_pure x
+  measurable_mPure := @hpure
+  measurable_mBind := @hbind
   mBind_mPure_comp _ _ := rfl
-  mPure_mBind _ _ _ := rfl
-  mBind_assoc _ _ _ _ _ := rfl
+  mPure_mBind x f _ := pure_bind x f
+  mBind_assoc x f g _ _ := bind_assoc x f g
+
+instance : LawfulMeasurableSpaceMonad MId :=
+  .ofLawfulMonad Id (fun {_} _ ↦ measurable_id) (fun {_ _} _ _ _ hf ↦ hf)
 
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
   [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
@@ -281,24 +292,24 @@ variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpac
   rw [← mBind_mPure_comp hf, mPure_mBind _ (by fun_prop)]
 
 @[simp] theorem mBind_mPure (x : m α) : x >>=ₘ mPure = x := by
-  change x >>=ₘ (fun a => (mPure (id a))) = x
+  change x >>=ₘ (fun a ↦ (mPure (id a))) = x
   rw [mBind_mPure_comp (by fun_prop), id_mMap]
 
 theorem mMap_eq_mPure_mBind {f : α → β} (hf : Measurable f) (x : m α) :
-    f <$>ₘ x = x >>=ₘ fun a => mPure (f a) := by
+    f <$>ₘ x = x >>=ₘ fun a ↦ mPure (f a) := by
   rw [← mBind_mPure_comp hf x]
 
-theorem mBind_mPure_unit {x : m PUnit} : (x >>=ₘ fun _ => mPure ⟨⟩) = x := by rw [mBind_mPure]
+theorem mBind_mPure_unit {x : m PUnit} : (x >>=ₘ fun _ ↦ mPure ⟨⟩) = x := by rw [mBind_mPure]
 
 @[simp] theorem mMap_mBind {f : β → γ} (hf : Measurable f) (x : m α)
       {g : α → m β} (hg : Measurable g) :
-    f <$>ₘ (x >>=ₘ g) = x >>=ₘ fun a => f <$>ₘ g a := by
+    f <$>ₘ (x >>=ₘ g) = x >>=ₘ fun a ↦ f <$>ₘ g a := by
   rw [← mBind_mPure_comp hf, mBind_assoc _ hg (by fun_prop)]
   simp (disch := fun_prop) [mBind_mPure_comp]
 
 @[simp] theorem mBind_mMap_left {f : α → β} (hf : Measurable f) (x : m α)
     {g : β → m γ} (hg : Measurable g) :
-    ((f <$>ₘ x) >>=ₘ fun b => g b) = (x >>=ₘ fun a => g (f a)) := by
+    ((f <$>ₘ x) >>=ₘ fun b ↦ g b) = (x >>=ₘ fun a ↦ g (f a)) := by
   rw [← mBind_mPure_comp hf]
   simp (disch := fun_prop) only [mBind_assoc, mPure_mBind]
 

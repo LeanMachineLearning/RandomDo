@@ -62,10 +62,12 @@ class WPMeasurableSpaceMonad (m : (α : Type u) → [MeasurableSpace α] → Typ
 attribute [fun_prop] WPMeasurableSpaceMonad.measurable_wp
 
 instance : WPMeasurableSpaceMonad MId Prop EStack⟨⟩ where
-  toWP _ := inferInstanceAs (WP (Id _) _ Prop EStack⟨⟩)
-  measurable_wp hpost _ := hpost
-  mPure_le_wp_mPure _ _ _ _ := PartialOrder.rel_refl
-  mBind_le_wp_mBind _ _ _ _ _ _ := PartialOrder.rel_refl
+  toWP _ := Id.wpInst
+  measurable_wp hpost _ := by
+    simp only [WP.wp, WP.trans, PredTrans.apply_mk]
+    exact hpost
+  mPure_le_wp_mPure a post epost _ := WPMonad.pure_le_wp_pure (m := Id) a post epost
+  mBind_le_wp_mBind x f post epost _ _ := WPMonad.bind_le_wp_bind (m := Id) x f post epost
 
 /-- A monadic `WP` interpretation is sourced from the monad's `WPMeasurableSpaceMonad` instance.
 Low priority so a program type with a bespoke `WP` (e.g. a non-monadic one) is preferred. -/
@@ -76,12 +78,12 @@ instance (priority := low) WPMeasurableSpaceMonad.instWP
 theorem WPMeasurableSpaceMonad.mMap_le_wp_mMap [WPMeasurableSpaceMonad m Pred EPred]
     (f : α → β) (x : m α) (hf : Measurable f) :
     ∀ post epost, Measurable post →
-      wp x (fun a => post (f a)) epost ⊑ wp (f <$>ₘ x) post epost := by
+      wp x (fun a ↦ post (f a)) epost ⊑ wp (f <$>ₘ x) post epost := by
   intro post epost hpost
   rw [← mBind_mPure_comp hf]
   apply PartialOrder.rel_trans; rotate_left
   · exact mBind_le_wp_mBind x (mPure <| f ·) post epost (by fun_prop) hpost
-  apply WP.wp_consequence
+  apply WP.wp_monotone_post
   intro a; exact mPure_le_wp_mPure (f a) post epost hpost
 
 end MeasureTheory
@@ -100,11 +102,11 @@ theorem mBind {post : β → Pred} (x : m α) (f : α → m β) (mid : α → Pr
     Triple (x >>=ₘ f) pre post epost :=
   ⟨PartialOrder.rel_trans hx.le_wp
     (PartialOrder.rel_trans
-      (WP.wp_consequence x mid (fun a => wp (f a) post epost) epost (fun a => (hf a).le_wp))
+      (WP.wp_monotone_post (x := x) (post := mid) fun a ↦ (hf a).le_wp)
       (WPMeasurableSpaceMonad.mBind_le_wp_mBind x f post epost hf_meas hpost))⟩
 
 theorem mMap {post : β → Pred} (f : α → β) (x : m α)
-    (h : Triple x pre (fun a => post (f a)) epost)
+    (h : Triple x pre (fun a ↦ post (f a)) epost)
     (hf : Measurable f) (hpost : Measurable post) :
     Triple (f <$>ₘ x) pre post epost :=
   ⟨PartialOrder.rel_trans h.le_wp
@@ -124,14 +126,14 @@ variable [WPMeasurableSpaceMonad m Pred EPred]
 
 @[spec] theorem Spec.mBind (x : m α) (f : α → m β) {post : β → Pred}
     (hf : Measurable f) (hpost : Measurable post) :
-    Triple (x >>=ₘ f) (wp x (fun a => binderNameHint a f (wp (f a) post epost)) epost)
+    Triple (x >>=ₘ f) (wp x (fun a ↦ binderNameHint a f (wp (f a) post epost)) epost)
       post epost :=
-  Triple.mBind x f (fun a => wp (f a) post epost)
-    (Triple.intro PartialOrder.rel_refl) (fun _ => Triple.intro PartialOrder.rel_refl) hf hpost
+  Triple.mBind x f (fun a ↦ wp (f a) post epost)
+    (Triple.intro PartialOrder.rel_refl) (fun _ ↦ Triple.intro PartialOrder.rel_refl) hf hpost
 
 @[spec] theorem Spec.mMap (f : α → β) (x : m α) {post : β → Pred}
     (hf : Measurable f) (hpost : Measurable post) :
-    Triple (f <$>ₘ x) (wp x (fun a => post (f a)) epost) post epost :=
+    Triple (f <$>ₘ x) (wp x (fun a ↦ post (f a)) epost) post epost :=
   Triple.mMap f x (Triple.intro PartialOrder.rel_refl) hf hpost
 
 end MonadSpec
@@ -149,7 +151,7 @@ def assertGadget [WPMeasurableSpaceMonad m Pred EPred] (as : Pred) : m PUnit := 
 variable [WPMeasurableSpaceMonad m Pred EPred]
 
 @[fun_prop] theorem measurable_assertGadget {α : Type*} [MeasurableSpace α] (as : α → Pred) :
-    Measurable (fun a => assertGadget (m := m) (as a)) := measurable_const
+    Measurable (fun a ↦ assertGadget (m := m) (as a)) := measurable_const
 
 @[spec] theorem Spec.assertGadget (as : Pred) [Heyting Pred]
     {post : PUnit → Pred} :

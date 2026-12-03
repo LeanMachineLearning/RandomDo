@@ -21,13 +21,6 @@ instance of `MeasurableSpaceMonadLift`, but `MeasurableSpaceMonadLiftT` (which i
 transitive closure of `MeasurableSpaceMonadLift`) should be the instance used in a computation
 when lifting from one measurable space monad to another.
 
-It also defines classes `Internal.LawfulMeasurableSpaceMonadLiftBindFunction` and
-`Internal.LawfulMeasurableSpaceMonadLiftFunction` which are measurable space monad
-analogues of `Std.Internal.LawfulMonadLiftBindFunction` and `Std.Internal.LawfulMonadLiftFunction`
-respectively. These describe explicitly supplied lifting functions, using the measurable spaces
-on their source and target types. Their bind laws require measurable functions, just as the laws
-of `LawfulMeasurableSpaceMonad` do.
-
 ## Main definitions
 
 * `MeasurableSpaceMonadLift`: a lifting operation between two measurable space monads.
@@ -109,7 +102,7 @@ class LawfulMeasurableSpaceMonadLift
   /-- Lifting preserves `mBind` of measurable functions. -/
   mMonadLift_mBind {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
       (ma : m α) (f : α → m β) (hf : Measurable f) :
-    inst.mMonadLift (ma >>=ₘ f) = inst.mMonadLift ma >>=ₘ (fun a => inst.mMonadLift (f a))
+    inst.mMonadLift (ma >>=ₘ f) = inst.mMonadLift ma >>=ₘ (fun a ↦ inst.mMonadLift (f a))
 
 /-- Asserts that the `mMonadLift` of a `MeasurableSpaceMonadLiftT` is measurable and preserves
 `mPure` and `mBind` of measurable functions. -/
@@ -129,11 +122,27 @@ class LawfulMeasurableSpaceMonadLiftT
   /-- Lifting preserves `mBind` of measurable functions. -/
   mMonadLift_mBind {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
       (ma : m α) (f : α → m β) (hf : Measurable f) :
-    inst.mMonadLift (ma >>=ₘ f) = mMonadLift ma >>=ₘ (fun a => mMonadLift (f a))
+    inst.mMonadLift (ma >>=ₘ f) = mMonadLift ma >>=ₘ (fun a ↦ mMonadLift (f a))
 
 export LawfulMeasurableSpaceMonadLiftT (measurable_mMonadLift mMonadLift_mPure mMonadLift_mBind)
 
 attribute [fun_prop] LawfulMeasurableSpaceMonadLift.measurable_mMonadLift measurable_mMonadLift
+
+/-- Construct a lawful measurable space monad lift from a lawful core monad lift and
+measurability of the inherited lifting operation. -/
+theorem LawfulMeasurableSpaceMonadLiftT.ofLawfulMonadLiftT
+    (m : Type u → Type v) (n : Type u → Type w) [Monad m] [Monad n]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad n α)]
+    [MonadLiftT m n] [LawfulMonadLiftT m n]
+    (h : ∀ {α : Type u} [MeasurableSpace α],
+      Measurable (mMonadLift : Monad.toMeasurableSpaceMonad m α →
+        Monad.toMeasurableSpaceMonad n α)) :
+    LawfulMeasurableSpaceMonadLiftT (Monad.toMeasurableSpaceMonad m)
+      (Monad.toMeasurableSpaceMonad n) where
+  measurable_mMonadLift := @h
+  mMonadLift_mPure a := monadLift_pure a
+  mMonadLift_mBind x f _ := monadLift_bind x f
 
 section
 
@@ -145,13 +154,23 @@ variable {m : (α : Type u) → [MeasurableSpace α] → Type v}
   [MeasurableSpaceMonadLiftT m n] [LawfulMeasurableSpaceMonadLiftT m n]
   {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
 
--- As in core, duplicate the laws for the alias so that `rw` matches either spelling.
+theorem mMonadLift_mMap [LawfulMeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad n]
+    (f : α → β) (ma : m α) (hf : Measurable f) :
+    mMonadLift (f <$>ₘ ma) = f <$>ₘ (mMonadLift ma : n α) := by
+  rw [← mBind_mPure_comp hf, ← mBind_mPure_comp hf, mMonadLift_mBind _ _ (by fun_prop)]
+  simp [mMonadLift_mPure]
+
 @[simp] theorem mLiftM_mPure (a : α) : mLiftM (mPure a : m α) = mPure (f := n) a :=
   mMonadLift_mPure _
 
 @[simp] theorem mLiftM_mBind (ma : m α) (f : α → m β) (hf : Measurable f) :
-    mLiftM (n := n) (ma >>=ₘ f) = mLiftM ma >>=ₘ fun a => mLiftM (f a) :=
+    mLiftM (n := n) (ma >>=ₘ f) = mLiftM ma >>=ₘ fun a ↦ mLiftM (f a) :=
   mMonadLift_mBind _ _ hf
+
+@[simp] theorem mLiftM_mMap [LawfulMeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad n]
+    (f : α → β) (ma : m α) (hf : Measurable f) :
+    mLiftM (f <$>ₘ ma) = f <$>ₘ (mLiftM ma : n α) :=
+  mMonadLift_mMap _ _ hf
 
 end
 
@@ -212,7 +231,7 @@ class LawfulMeasurableSpaceMonadLiftBindFunction
   /-- `liftBind` is associative with `mBind` on measurable functions. -/
   liftBind_mBind {β γ δ} [MeasurableSpace β] [MeasurableSpace γ] [MeasurableSpace δ]
       (f : γ → n δ) (x : m β) (g : β → m γ) (hf : Measurable f) (hg : Measurable g) :
-    liftBind γ δ f (x >>=ₘ g) = liftBind β δ (fun b => liftBind γ δ f (g b)) x
+    liftBind γ δ f (x >>=ₘ g) = liftBind β δ (fun b ↦ liftBind γ δ f (g b)) x
 
 /-- Asserts that the lifting function `lift` is measurable and preserves `mPure` and `mBind`
 of measurable functions. -/
@@ -230,12 +249,12 @@ class LawfulMeasurableSpaceMonadLiftFunction
   /-- Lifting preserves `mBind` of measurable functions. -/
   lift_mBind {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
       (ma : m α) (f : α → m β) (hf : Measurable f) :
-    lift (ma >>=ₘ f) = lift ma >>=ₘ (fun a => lift (f a))
+    lift (ma >>=ₘ f) = lift ma >>=ₘ (fun a ↦ lift (f a))
 
 
 instance {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
     [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] :
-    LawfulMeasurableSpaceMonadLiftFunction (fun ⦃α⦄ _ => (id : m α → m α)) where
+    LawfulMeasurableSpaceMonadLiftFunction (fun ⦃α⦄ _ ↦ (id : m α → m α)) where
   measurable_lift := by fun_prop
   lift_mPure := by simp
   lift_mBind := by simp
@@ -247,7 +266,7 @@ instance {m : (α : Type u) → [MeasurableSpace α] → Type v}
     [∀ α, [MeasurableSpace α] → MeasurableSpace (n α)]
     [MeasurableSpaceMonadLiftT m n] [LawfulMeasurableSpaceMonadLiftT m n] :
     LawfulMeasurableSpaceMonadLiftFunction
-      (fun ⦃α⦄ _ => (mMonadLift : m α → n α)) where
+      (fun ⦃α⦄ _ ↦ (mMonadLift : m α → n α)) where
   measurable_lift := by fun_prop
   lift_mPure := mMonadLift_mPure
   lift_mBind := mMonadLift_mBind
@@ -291,11 +310,24 @@ instance [LawfulMeasurableSpaceMonadLiftFunction lift] :
 
 section LiftBind
 
+instance [LawfulMeasurableSpaceMonadLiftBindFunction (n := n) (fun _ _ _ _ f x ↦ lift x >>=ₘ f)]
+    [LawfulMeasurableSpaceMonad n] : LawfulMeasurableSpaceMonadLiftFunction lift where
+  measurable_lift {α} _ := by
+    simpa using LawfulMeasurableSpaceMonadLiftBindFunction.measurable_liftBind (m := m) (n := n)
+      (liftBind := fun _ _ _ _ f x ↦ lift x >>=ₘ f) (γ := α) (δ := α) mPure (by fun_prop)
+  lift_mPure {α} _ a := by
+    simpa using LawfulMeasurableSpaceMonadLiftBindFunction.liftBind_mPure (m := m) (n := n)
+      (liftBind := fun _ _ _ _ f x ↦ lift x >>=ₘ f) (γ := α) (δ := α) mPure a (by fun_prop)
+  lift_mBind {α β} _ _ ma f hf := by
+    simpa using LawfulMeasurableSpaceMonadLiftBindFunction.liftBind_mBind (m := m) (n := n)
+      (liftBind := fun _ _ _ _ f x ↦ lift x >>=ₘ f) (β := α) (γ := β) (δ := β)
+      mPure ma f (by fun_prop) hf
+
 theorem LawfulMeasurableSpaceMonadLiftBindFunction.id
     {m : (α : Type w) → [MeasurableSpace α] → Type x} [MeasurableSpaceMonad m]
     [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] :
     LawfulMeasurableSpaceMonadLiftBindFunction (m := MId) (n := m)
-      (fun _ _ _ _ f x => f x.run) where
+      (fun _ _ _ _ f x ↦ f x.run) where
   measurable_liftBind _ hf := hf
   liftBind_mPure _ _ _ := rfl
   liftBind_mBind _ _ _ _ _ := rfl
@@ -308,7 +340,7 @@ instance {m : (γ : Type w) → [MeasurableSpace γ] → Type w'}
     [MeasurableSpaceMonadLiftT m n] [LawfulMeasurableSpaceMonadLiftT m n]
     [LawfulMeasurableSpaceMonad n] :
     LawfulMeasurableSpaceMonadLiftBindFunction (m := m) (n := n)
-      (fun _ _ _ _ f x => mMonadLift x >>=ₘ f) where
+      (fun _ _ _ _ f x ↦ mMonadLift x >>=ₘ f) where
   measurable_liftBind _ hf := (measurable_mBind hf).comp measurable_mMonadLift
   liftBind_mPure f a hf := by rw [mMonadLift_mPure, mPure_mBind _ hf]
   liftBind_mBind f x g hf hg := by
@@ -318,12 +350,12 @@ instance {m : (γ : Type w) → [MeasurableSpace γ] → Type w'}
 instance {n : (γ : Type x) → [MeasurableSpace γ] → Type x'} [MeasurableSpaceMonad n]
     [∀ γ, [MeasurableSpace γ] → MeasurableSpace (n γ)] :
     LawfulMeasurableSpaceMonadLiftBindFunction (m := MId) (n := n)
-      (fun _ _ _ _ f x => f x.run) := .id
+      (fun _ _ _ _ f x ↦ f x.run) := .id
 
 instance {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
     [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m] :
     LawfulMeasurableSpaceMonadLiftBindFunction (m := m) (n := m)
-      (fun _ _ _ _ f x => x >>=ₘ f) where
+      (fun _ _ _ _ f x ↦ x >>=ₘ f) where
   measurable_liftBind _ hf := measurable_mBind hf
   liftBind_mPure _ _ hf := mPure_mBind _ hf
   liftBind_mBind _ _ _ hf hg := mBind_assoc _ hg hf

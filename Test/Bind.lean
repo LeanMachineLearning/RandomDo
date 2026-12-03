@@ -1,84 +1,58 @@
 module
 
-public import Test.Common
+import RandomDo.RDo.Core
 
 set_option linter.style.header false
+set_option linter.privateModule false
 
 /-!
-# `rdo`: binding, sequencing and `return`
+# Binding and sequencing in `rdo`
 
-`rdo` elaborates to `MeasurableSpacePure.mPure` and `MeasurableSpaceBind.mBind` rather than to
-`pure` and `bind`, so every shape a `do` block can take has to be re-checked here.
+These tests check how `rdo` translates `return`, bindings, and sequencing to `mPure` and `mBind`.
 -/
 
-open MeasureTheory ProbabilityTheory
-
-@[expose] public section
+open MeasureTheory
 
 namespace Test.Bind
 
-/-- A single bind. -/
-def one (xs : List ℕ) : MId ℕ := rdo
-  let x ← (xs.headD 0 : MId ℕ)
-  return x + 1
+universe u v
 
-example : Id.run (one [4, 5]) = 5 := rfl
+variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
+  {α β γ : Type u} [MeasurableSpace α] [MeasurableSpace β] [MeasurableSpace γ]
 
-/-- A chain of binds. -/
-def chain (a b : ℕ) : MId ℕ := rdo
-  let x ← (a : MId ℕ)
-  let y ← (b : MId ℕ)
-  return x * y
+-- This checks that `return a` inside `rdo` translates to `mPure a`.
+example (a : α) : (rdo return a : m α) = mPure a := rfl
 
-example : Id.run (chain 6 7) = 42 := rfl
+-- This checks that successive `←` bindings translate to `mBind` in order, with each result
+-- available to the rest of the block.
+example (x : m α) (f : α → m β) (g : α → β → γ) :
+    (rdo
+      let a ← x
+      let b ← f a
+      return g a b : m γ) =
+      x >>=ₘ fun a ↦ f a >>=ₘ fun b ↦ mPure (g a b) := rfl
 
-/-- `←` nested inside a larger expression is lifted out of it. -/
-def nested (a b : ℕ) : MId ℕ := rdo
-  return (← (a : MId ℕ)) + (← (b : MId ℕ)) * 2
+-- This checks that `(← x)` and `(← y)` inside an expression run once each, from left to right.
+example (x : m α) (y : m β) (f : α → β → γ) :
+    (rdo return f (← x) (← y) : m γ) =
+      x >>=ₘ fun a ↦ y >>=ₘ fun b ↦ mPure (f a b) := rfl
 
-example : Id.run (nested 3 4) = 11 := rfl
+-- This checks that `let (a, b) ← x` runs `x` once and binds the two components of its result.
+example (x : m (α × β)) (f : α → β → γ) :
+    (rdo
+      let (a, b) ← x
+      return f a b : m γ) = x >>=ₘ fun p ↦ mPure (f p.1 p.2) := rfl
 
-/-- A pure `let`, and a `have`, alongside the monadic ones. -/
-def mixedLets (a : ℕ) : MId ℕ := rdo
-  let x ← (a : MId ℕ)
-  let y := x + 1
-  have : 0 < y + 1 := Nat.succ_pos y
-  return y * 2
+-- This checks that an action whose result is unused still runs before the next action.
+example (action : m PUnit) (next : m α) :
+    (rdo
+      action
+      next : m α) = action >>=ₘ fun _ ↦ next := rfl
 
-example : Id.run (mixedLets 5) = 12 := rfl
-
-/-- Destructuring a bound pair. -/
-def destructure (p : ℕ × ℕ) : MId ℕ := rdo
-  let (a, b) ← (p : MId (ℕ × ℕ))
-  return a + b
-
-example : Id.run (destructure (3, 4)) = 7 := rfl
-
-/-- A statement in the middle of a block is sequenced, not dropped. -/
-def sequenced (a : ℕ) : MId ℕ := rdo
-  let mut s := 0
-  (pure () : MId PUnit)
-  s := s + a
-  return s
-
-example : Id.run (sequenced 9) = 9 := rfl
-
-/-- `return` in straight-line code drops the rest of the block. -/
-def earlyReturn (a : ℕ) : MId ℕ := rdo
-  if a = 0 then
-    return 100
-  return a
-
-example : Id.run (earlyReturn 0) = 100 := rfl
-
-example : Id.run (earlyReturn 7) = 7 := rfl
-
-/-- The same shapes at `Measure`, where the binds are genuine integrals. -/
-noncomputable def twoCoins : Measure Bool := rdo
-  let x ← fairCoin
-  let y ← fairCoin
-  return x && y
+-- This checks that `let a ← action; return a` elaborates to `action` without adding a bind.
+example (action : m α) :
+    (rdo
+      let a ← action
+      return a : m α) = action := rfl
 
 end Test.Bind
-
-end

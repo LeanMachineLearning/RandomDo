@@ -270,7 +270,7 @@ private theorem IterM.DefaultConsumers.measurable_mForIn'
         apply measurable_fun_forInStep
         · exact measurable_mPure
         · exact ihy h _
-      convert (measurable_mBind (hm.comp measurable_subtype_coe)).comp
+      convert (measurable_mBind (hm.comp measurable_subtypeVal)).comp
         (hf out (hP out (.direct ⟨_, h⟩))) using 1
       funext init
       apply MeasurableSpaceBind.bind_congr
@@ -354,7 +354,7 @@ theorem Iter.mForIn_eq_match_step {α β : Type w} [Iterator α Id β]
         | .yield c => mForIn it'.toIter c f
         | .done c => mPure c) := by
       fun_prop
-    have hm := hm.comp (measurable_subtype_coe (p := fun _ => True))
+    have hm := hm.comp (measurable_subtypeVal (p := fun _ => True))
     simp only [mForIn, mForIn'] at hm
     simp only [Std.Iter.toIterM_toIter] at hm ⊢
     rw [mBind_assoc]

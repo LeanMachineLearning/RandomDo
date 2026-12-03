@@ -40,7 +40,7 @@ namespace MeasureTheory.Measure
 theorem measurable_sum {ι : Type*} [Countable ι] :
     Measurable (sum : (ι → Measure α) → Measure α) := by
   refine measurable_of_measurable_coe _ fun s hs => ?_
-  simp only [sum_apply _ hs]
+  simp only [Measure.sum_apply _ hs]
   fun_prop
 
 end MeasureTheory.Measure

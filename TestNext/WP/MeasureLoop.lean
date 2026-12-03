@@ -97,7 +97,7 @@ noncomputable def holdStep (x : ℝ) : Measure (ForInStep ℝ) :=
 
 @[fun_prop] lemma measurable_holdStep : Measurable holdStep := by
   refine measurable_of_measurable_coe _ fun s hs => ?_
-  simp only [holdStep, Measure.add_apply, Measure.smul_apply, smul_eq_mul]
+  simp only [holdStep, add_apply, smul_apply, smul_eq_mul]
   fun_prop
 
 lemma holdStep_residual (n : ℕ) (x : ℝ) :
@@ -246,7 +246,7 @@ lemma partialStep_exit (n : Nat) :
 
 example : loop partialStep true = (2 : ℝ≥0∞)⁻¹ • dirac true := by
   ext s hs
-  simp only [loop, sum_apply _ hs, partialStep_exit]
+  simp only [loop, Measure.sum_apply _ hs, partialStep_exit]
   have h (n : Nat) : (if n = 0 then (2 : ℝ≥0∞)⁻¹ • dirac true else 0) s =
       if n = 0 then ((2 : ℝ≥0∞)⁻¹ • dirac true) s else 0 := by split_ifs <;> rfl
   simp_rw [h]
@@ -269,7 +269,7 @@ example (x : ℝ) : Triple (realLoop x) 1 (fun _ => 1) estack⟨⟩ := by
     | fun_prop
     | exact ⟨1, by simp⟩
     | simp
-  simpa using Measure.tendsto_loopContinue_apply_univ_done (g := fun a : ℝ => a + 1) (by fun_prop) x
+  simpa using Measure.tendsto_loopContinue_apply_univ_done (g := fun a : ℝ => a + 1) x
 
 -- A well-founded variant works with the quantitative Measure interpretation.
 noncomputable def countdown (n : ℕ) : Measure ℕ := rdo

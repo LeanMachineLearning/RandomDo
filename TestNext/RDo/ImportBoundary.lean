@@ -15,7 +15,8 @@ semantics, or random-number implementations. These checks also catch transitive 
 -/
 
 assert_not_exists MeasurableSpaceMonad MeasureTheory.Measure PseudoRandomM
-  MeasureTheory.PseudoRandT MeasureTheory.PseudoRand NumLean.RandPCG
+  MeasureTheory.MStateT MeasureTheory.MStateM MeasureTheory.PseudoRandT MeasureTheory.PseudoRandM
+  NumLean.RandPCG
 
 -- The notation import does not require annotation wrappers or a measurable WP interpretation.
 assert_not_exists MeasureTheory.WP.mForInPureWithInvariant MeasureTheory.WP.assertGadget

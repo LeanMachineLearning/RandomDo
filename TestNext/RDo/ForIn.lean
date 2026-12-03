@@ -5,6 +5,8 @@ Authors: David Ledvinka
 -/
 module
 
+import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
+meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 import RandomDo.RDo.Loop
 -- Executable checks also need interpreter access to the imported declarations.
 meta import RandomDo.RDo.Loop
@@ -81,19 +83,17 @@ end Inference
 
 namespace TestNext.RDo
 
-private def TraceM (α : Type) [_mα : MeasurableSpace α] := StateM (List Nat) α
+private inductive TestTag
 
-local instance : MeasurableSpaceMonad TraceM where
-  mPure := pure
-  mBind := bind
+private abbrev TraceM := PseudoRandM TestTag (List Nat)
 
 local instance {α : Type} : MeasurableSpaceForIn' TraceM (List α) α inferInstance where
-  mForIn' := _root_.ForIn'.forIn' (m := StateM (List Nat))
+  mForIn' := _root_.ForIn'.forIn' (m := StateM (ULift (List Nat)))
 
 private def run {α : Type} [MeasurableSpace α] (action : TraceM α) : α × List Nat :=
-  Id.run (action [])
+  action.run []
 
-private def record (n : Nat) : TraceM Unit := fun log => ((), log ++ [n])
+private def record (n : Nat) : TraceM Unit := PseudoRandT.ofState fun log => ((), log ++ [n])
 
 -- A standalone loop uses the same measurable operations as a loop inside an explicit `rdo`.
 private def standalone (xs : List Nat) : TraceM Unit :=

@@ -159,6 +159,12 @@ def elabRDoWith (ops : DoOps) (rdoSeq : DoSeq)
   let `(rdo $rdoSeq) := e | throwError "unexpected `rdo` block syntax{indentD e}"
   elabRDoWith (randOps (← getMCtx).depth) rdoSeq expectedType?
 
+-- TODO: If core's `Lean.Elab.Do.elabDoLetElse` builds the omitted success body through
+-- the active `DoOps.mkPureApp`, preserving the inference and coercions of `pure PUnit.unit`,
+-- remove this handler. Core would then choose `pure` for `do` and `mPure` for `rdo`,
+-- so we would no longer register a handler for their shared `doLetElse` syntax.
+-- This would also cover `let pat ← action | fallback`, which core reduces to `doLetElse`.
+
 /-- Elaborate a terminal pattern binding with a fallback in `rdo`.
 This delegates to `Lean.Elab.Do.elabDoLetElse`, using `mPure PUnit.unit` in place of
 core's default success body, `pure PUnit.unit`. -/

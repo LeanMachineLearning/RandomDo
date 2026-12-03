@@ -15,7 +15,7 @@ public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.List
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Option
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.StdGen
 public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.UInt
-public import RandomDo.Measurable
+public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Vector
 public import RandomDo.MeasurableSpaceMonad.Array
 public import RandomDo.MeasurableSpaceMonad.Defs
 public import RandomDo.MeasurableSpaceMonad.ForIn
@@ -30,6 +30,7 @@ public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Ranges
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure
 public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
+public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.Lift
 public import RandomDo.MeasurableSpaceMonad.List
 public import RandomDo.NumLean.Binomial
@@ -47,7 +48,6 @@ public import RandomDo.Sampling.Float
 public import RandomDo.Sampling.Measure
 public import RandomDo.Sampling.PCG64
 public import RandomDo.Sampling.StdGen
-public import RandomDo.Sampling.WithSampling
 public import RandomDo.Tactic.IsMarkov.Defs
 public import RandomDo.Tactic.IsMarkov.Deriving
 public import RandomDo.Tactic.IsMarkov.Elab

@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 David Ledvinka, Gaëtan Serré. All rights reserved.
+Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: David Ledvinka, Gaëtan Serré
 -/
@@ -62,7 +62,7 @@ namespace ForInStep
 /-- Case analysis for loop steps that applies the appropriate function `done` or `yield`
 after checking which constructor is present. -/
 protected def elim {α β : Type*} (done yield : α → β) : ForInStep α → β :=
-  fun t => ForInStep.casesOn t done yield
+  fun t ↦ ForInStep.casesOn t done yield
 
 @[simp, grind =] theorem elim_done {α β : Type*} (done yield : α → β) (a : α) :
     ForInStep.elim done yield (.done a) = done a := rfl
@@ -82,17 +82,17 @@ instance instMeasurableSpaceForInStep {β : Type u} [mβ : MeasurableSpace β] :
 
 @[fun_prop]
 theorem measurable_forInStep_yield {β : Type*} [MeasurableSpace β] :
-    Measurable (@ForInStep.yield β) := fun _ hs => hs.1
+    Measurable (@ForInStep.yield β) := fun _ hs ↦ hs.1
 
 @[fun_prop]
 theorem measurable_forInStep_done {β : Type*} [MeasurableSpace β] :
-    Measurable (@ForInStep.done β) := fun _ hs => hs.2
+    Measurable (@ForInStep.done β) := fun _ hs ↦ hs.2
 
 @[fun_prop]
 theorem measurable_fun_forInStep {β γ : Type*} [MeasurableSpace β] [MeasurableSpace γ]
-    {f : ForInStep β → γ} (hd : Measurable (fun b => f (.done b)))
-    (hy : Measurable (fun b => f (.yield b))) : Measurable f :=
-  fun _ hs => ⟨hy hs, hd hs⟩
+    {f : ForInStep β → γ} (hd : Measurable (fun b ↦ f (.done b)))
+    (hy : Measurable (fun b ↦ f (.yield b))) : Measurable f :=
+  fun _ hs ↦ ⟨hy hs, hd hs⟩
 
 @[fun_prop]
 theorem _root_.Measurable.forInStepElim {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
@@ -155,7 +155,7 @@ membership proof. We set the priority to 500 so it is below the default.
 @[default_instance]
 instance (priority := 500) instMeasurableSpaceForInOfForIn' {d : Membership α ρ}
     [MeasurableSpaceForIn' m ρ α d] : MeasurableSpaceForIn m ρ α where
-  mForIn xs b f := mForIn' xs b fun a _ => f a
+  mForIn xs b f := mForIn' xs b fun a _ ↦ f a
 
 @[simp] theorem mForIn'_eq_mForIn [d : Membership α ρ] [MeasurableSpaceForIn' m ρ α d]
     {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β)
@@ -169,7 +169,7 @@ instance (priority := 500) instMeasurableSpaceForInOfForIn' {d : Membership α �
 
 @[wf_preprocess] theorem mForIn_eq_mForIn' [d : Membership α ρ] [MeasurableSpaceForIn' m ρ α d]
     {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β) (f : α → β → m (ForInStep β)) :
-    mForIn xs b f = mForIn' xs b (fun x h => binderNameHint x f <| binderNameHint h () <| f x) := by
+    mForIn xs b f = mForIn' xs b (fun x h ↦ binderNameHint x f <| binderNameHint h () <| f x) := by
   rfl
 
 section Loop
@@ -192,9 +192,9 @@ class LawfulMeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → 
   -/
   mForIn_eq {β : Type u} [MeasurableSpace β] (l : Lean.Loop) (b : β)
     (f : β → m (ForInStep β)) (hf : Measurable f) :
-    mForIn l b (fun _ => f) = f b >>=ₘ fun
+    mForIn l b (fun _ ↦ f) = f b >>=ₘ fun
       | .done b' => mPure b'
-      | .yield b' => mForIn l b' (fun _ => f)
+      | .yield b' => mForIn l b' (fun _ ↦ f)
 
 instance {m : Type u → Type v} [Monad m] :
     MeasurableSpaceLoop (Monad.toMeasurableSpaceMonad m) where

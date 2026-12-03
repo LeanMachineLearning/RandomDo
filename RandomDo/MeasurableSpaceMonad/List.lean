@@ -181,7 +181,7 @@ reverse order, using `f`. Analogue of core's `List.foldrM`. -/
 @[inline] def mFoldrM {m : (α : Type u) → [MeasurableSpace α] → Type v}
     [MeasurableSpaceMonad m] {s : Type u} [MeasurableSpace s] {α : Type w}
     (f : α → s → m s) (init : s) (l : List α) : m s :=
-  List.mFoldlM (fun s a => f a s) init l.reverse
+  List.mFoldlM (fun s a ↦ f a s) init l.reverse
 
 @[simp, grind =] theorem mFoldrM_nil
     {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
@@ -242,16 +242,16 @@ variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasur
 section Measurability
 
 @[fun_prop] theorem measurable_mFoldlM (l : List α) {f : β → α → m β}
-    (hf : ∀ a, Measurable (fun b => f b a)) :
-    Measurable (fun init => l.mFoldlM f init) := by
+    (hf : ∀ a, Measurable (fun b ↦ f b a)) :
+    Measurable (fun init ↦ l.mFoldlM f init) := by
   induction l <;> simp only [mFoldlM_nil, mFoldlM_cons] <;> fun_prop
 
 @[fun_prop] theorem measurable_mFoldrM (l : List α) {f : α → β → m β}
-    (hf : ∀ a, Measurable (f a)) : Measurable (fun init => l.mFoldrM f init) :=
+    (hf : ∀ a, Measurable (f a)) : Measurable (fun init ↦ l.mFoldrM f init) :=
   measurable_mFoldlM l.reverse hf
 
 @[fun_prop] theorem measurable_mMapM_loop (l : List α) {f : α → m β}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
     Measurable (mMapM.loop f l) := by
   induction l with
   | nil => simp only [mMapM.loop]; fun_prop
@@ -261,7 +261,7 @@ section Measurability
 
 @[fun_prop] theorem measurable_mZipWithM_loop {α' : Type x} (as : List α) (bs : List α')
     {f : α → α' → m β}
-    (hf : ∀ a b, Measurable (fun acc : Array β => (fun c => acc.push c) <$>ₘ f a b)) :
+    (hf : ∀ a b, Measurable (fun acc : Array β ↦ (fun c ↦ acc.push c) <$>ₘ f a b)) :
     Measurable (mZipWithM.loop f as bs) := by
   induction as generalizing bs with
   | nil => simp only [mZipWithM.loop]; fun_prop
@@ -273,18 +273,18 @@ section Measurability
         (measurable_mBind (ih bs)).comp (hf a b)
 
 @[fun_prop] theorem measurable_mFilterMapM_loop (l : List α) {f : α → m (Option β)}
-    (hf : ∀ a, Measurable (fun bs =>
-      (fun b => match b with | none => bs | some b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦
+      (fun b ↦ match b with | none => bs | some b => b :: bs) <$>ₘ f a)) :
     Measurable (mFilterMapM.loop f l) := by
   induction l with
   | nil => simp only [mFilterMapM.loop]; fun_prop
   | cons a l ih =>
-    refine ((measurable_mBind ih).comp (hf a)).congr fun bs => ?_
+    refine ((measurable_mBind ih).comp (hf a)).congr fun bs ↦ ?_
     simp (disch := fun_prop) only [Function.comp_apply, mFilterMapM.loop, mBind_mMap_left]
-    exact MeasurableSpaceBind.bind_congr fun b => by cases b <;> rfl
+    exact MeasurableSpaceBind.bind_congr fun b ↦ by cases b <;> rfl
 
 @[fun_prop] theorem measurable_mFlatMapM_loop (l : List α) {f : α → m (List β)}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
     Measurable (mFlatMapM.loop f l) := by
   induction l with
   | nil => simp only [mFlatMapM.loop]; fun_prop
@@ -296,8 +296,8 @@ section Measurability
     {m : (γ : Type) → [MeasurableSpace γ] → Type v} [MeasurableSpaceMonad m]
     [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
     {α : Type} [MeasurableSpace α] (l : List α) {f : α → m Bool}
-    (hf : ∀ a, Measurable (fun bs =>
-      (fun b => cond b (a :: bs) bs) <$>ₘ f a)) : Measurable (mFilterAuxM f l) := by
+    (hf : ∀ a, Measurable (fun bs ↦
+      (fun b ↦ cond b (a :: bs) bs) <$>ₘ f a)) : Measurable (mFilterAuxM f l) := by
   induction l with
   | nil => simp only [mFilterAuxM]; fun_prop
   | cons a l ih =>
@@ -307,7 +307,7 @@ section Measurability
 end Measurability
 
 @[simp] theorem mFoldlM_append {f : β → α → m β} {b : β} {l l' : List α}
-    (hf : ∀ a, Measurable (fun b => f b a)) :
+    (hf : ∀ a, Measurable (fun b ↦ f b a)) :
     (l ++ l').mFoldlM f b = l.mFoldlM f b >>=ₘ l'.mFoldlM f := by
   induction l generalizing b <;> simp (disch := fun_prop) [*]
 
@@ -317,7 +317,7 @@ end Measurability
   simp (disch := fun_prop) [mFoldrM]
 
 @[simp] theorem mFoldlM_pure {f : β → α → β} {b : β} {l : List α}
-    (hf : ∀ a, Measurable (fun b => f b a)) :
+    (hf : ∀ a, Measurable (fun b ↦ f b a)) :
     l.mFoldlM (m := m) (mPure <| f · ·) b = mPure (l.foldl f b) := by
   induction l generalizing b with
   | nil => rfl
@@ -351,10 +351,10 @@ theorem idRun_mFoldrM {f : α → β → Id β} {b : β} {l : List α} :
   foldr_eq_mFoldrM.symm
 
 @[simp] theorem mFoldlM_reverse {l : List α} {f : β → α → m β} {b : β} :
-    l.reverse.mFoldlM f b = l.mFoldrM (fun x y => f y x) b := rfl
+    l.reverse.mFoldlM f b = l.mFoldrM (fun x y ↦ f y x) b := rfl
 
 @[simp] theorem mFoldrM_reverse {l : List α} {f : α → β → m β} {b : β} :
-    l.reverse.mFoldrM f b = l.mFoldlM (fun x y => f y x) b := by
+    l.reverse.mFoldrM f b = l.mFoldlM (fun x y ↦ f y x) b := by
   simp [mFoldrM]
 
 @[simp] theorem mFoldrM_append
@@ -367,7 +367,7 @@ theorem idRun_mFoldrM {f : α → β → Id β} {b : β} {l : List α} :
     List.mForM [] f = mPure ⟨⟩ := rfl
 
 @[simp, grind =] theorem mForM_cons {f : α → m PUnit} {a : α} {as : List α} :
-    List.mForM (a :: as) f = f a >>=ₘ fun _ => List.mForM as f := rfl
+    List.mForM (a :: as) f = f a >>=ₘ fun _ ↦ List.mForM as f := rfl
 
 @[simp] theorem mFindM?_pure
     {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
@@ -415,7 +415,7 @@ theorem mFindM?_eq_mFindSomeM?
     {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
     [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [LawfulMeasurableSpaceMonad m]
     {α : Type} [MeasurableSpace α] {p : α → m Bool} {as : List α} :
-    as.mFindM? p = as.mFindSomeM? fun a => rdo return if (← p a) then some a else none := by
+    as.mFindM? p = as.mFindSomeM? fun a ↦ rdo return if (← p a) then some a else none := by
   induction as with
   | nil => rfl
   | cons a as ih =>
@@ -444,32 +444,32 @@ section
 variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasurableSpaceMonad m]
 
 theorem mMapM_loop_eq {f : α → m β} (l : List α) (acc : List β)
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
     mMapM.loop f l acc = (acc.reverse ++ ·) <$>ₘ mMapM' f l := by
   induction l generalizing acc with
   | nil => simp (disch := fun_prop) [mMapM.loop, mMapM']
   | cons a l ih =>
-    have hcons : Measurable (fun b => (fun bs => b :: bs) <$>ₘ mMapM' f l) := by
+    have hcons : Measurable (fun b ↦ (fun bs ↦ b :: bs) <$>ₘ mMapM' f l) := by
       simpa [Function.comp_def, ih] using (measurable_mMapM_loop l hf).comp
-        (show Measurable (fun b : β => [b]) by fun_prop)
+        (show Measurable (fun b : β ↦ [b]) by fun_prop)
     simp (disch := fun_prop) [mMapM.loop, mMapM', ih, mMap_mBind, mMap_mMap]
 
 theorem mMapM'_eq_mMapM {f : α → m β} {l : List α}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
     mMapM' f l = mMapM f l := by
   simp [mMapM, mMapM_loop_eq _ _ hf]
 
 @[fun_prop] theorem measurable_append_mMapM (l : List α) {f : α → m β}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
-    Measurable (fun bs => (bs ++ ·) <$>ₘ l.mMapM f) := by
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
+    Measurable (fun bs ↦ (bs ++ ·) <$>ₘ l.mMapM f) := by
   simpa [Function.comp_def, mMapM_loop_eq _ _ hf, mMapM'_eq_mMapM hf] using
     (measurable_mMapM_loop l hf).comp measurable_list_reverse
 
 @[fun_prop] theorem measurable_cons_mMapM (l : List α) {f : α → m β}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
-    Measurable (fun b => (fun bs => b :: bs) <$>ₘ l.mMapM f) := by
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
+    Measurable (fun b ↦ (fun bs ↦ b :: bs) <$>ₘ l.mMapM f) := by
   simpa [Function.comp_def] using (measurable_append_mMapM l hf).comp
-    (show Measurable (fun b : β => [b]) by fun_prop)
+    (show Measurable (fun b : β ↦ [b]) by fun_prop)
 
 end
 
@@ -480,7 +480,7 @@ section
 variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasurableSpaceMonad m]
 
 @[simp, grind =] theorem mMapM_cons {f : α → m β} {a : α} {l : List α}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
     (a :: l).mMapM f = (rdo return (← f a) :: (← l.mMapM f)) := by
   simp [← mMapM'_eq_mMapM hf]
 
@@ -508,7 +508,7 @@ section
 variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasurableSpaceMonad m]
 
 @[simp, grind =] theorem mMapM_append {f : α → m β} {l₁ l₂ : List α}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
     (l₁ ++ l₂).mMapM f = (rdo return (← l₁.mMapM f) ++ (← l₂.mMapM f)) := by
   induction l₁ with
   | nil => simp (disch := fun_prop)
@@ -516,9 +516,9 @@ variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasur
     simp (disch := fun_prop) [mMapM_cons hf, ih, mMap_mBind, mBind_mMap_left, mMap_mMap]
 
 theorem mFoldlM_cons_eq_append {f : α → m β} {as : List α} {b : β} {bs : List β}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
-    (as.mFoldlM (init := b :: bs) fun acc a => (· :: acc) <$>ₘ f a) =
-      (· ++ b :: bs) <$>ₘ as.mFoldlM (init := []) fun acc a => (· :: acc) <$>ₘ f a := by
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
+    (as.mFoldlM (init := b :: bs) fun acc a ↦ (· :: acc) <$>ₘ f a) =
+      (· ++ b :: bs) <$>ₘ as.mFoldlM (init := []) fun acc a ↦ (· :: acc) <$>ₘ f a := by
   induction as generalizing b bs with
   | nil => simp (disch := fun_prop)
   | cons a as ih =>
@@ -526,8 +526,8 @@ theorem mFoldlM_cons_eq_append {f : α → m β} {as : List α} {b : β} {bs : L
     simp (disch := fun_prop) [ih]
 
 theorem mMapM_eq_reverse_mFoldlM_cons {f : α → m β} {l : List α}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
-    mMapM f l = reverse <$>ₘ (l.mFoldlM (fun acc a => (· :: acc) <$>ₘ f a) []) := by
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
+    mMapM f l = reverse <$>ₘ (l.mFoldlM (fun acc a ↦ (· :: acc) <$>ₘ f a) []) := by
   rw [← mMapM'_eq_mMapM hf]
   induction l with
   | nil => simp (disch := fun_prop)
@@ -545,14 +545,14 @@ section
 variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasurableSpaceMonad m]
 
 theorem mFilterMapM_loop_eq {f : α → m (Option β)} {l : List α} {acc : List β}
-    (hf : ∀ a, Measurable (fun bs =>
-      (fun b => match b with | none => bs | some b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦
+      (fun b ↦ match b with | none => bs | some b => b :: bs) <$>ₘ f a)) :
     mFilterMapM.loop f l acc = (acc.reverse ++ ·) <$>ₘ mFilterMapM.loop f l [] := by
   induction l generalizing acc with
   | nil => simp (disch := fun_prop) [mFilterMapM.loop]
   | cons a l ih =>
     simp only [mFilterMapM.loop]
-    rw [mMap_mBind (f := fun xs => acc.reverse ++ xs) (by fun_prop) (f a)]
+    rw [mMap_mBind (f := fun xs ↦ acc.reverse ++ xs) (by fun_prop) (f a)]
     · apply MeasurableSpaceBind.bind_congr
       intro b
       cases b with
@@ -564,8 +564,8 @@ theorem mFilterMapM_loop_eq {f : α → m (Option β)} {l : List α} {acc : List
     · fun_prop
 
 @[simp, grind =] theorem mFilterMapM_cons {f : α → m (Option β)} {a : α} {l : List α}
-    (hf : ∀ a, Measurable (fun bs =>
-      (fun b => match b with | none => bs | some b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦
+      (fun b ↦ match b with | none => bs | some b => b :: bs) <$>ₘ f a)) :
     (a :: l).mFilterMapM f = (rdo
       match ← f a with
       | none => mFilterMapM f l
@@ -610,7 +610,7 @@ variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasur
 
 theorem mZipWithM_loop_eq
     {α' : Type x} {f : α → α' → m β} (as : List α) (bs : List α') (acc : Array β)
-    (hf : ∀ a b, Measurable (fun acc : Array β => (fun c => acc.push c) <$>ₘ f a b)) :
+    (hf : ∀ a b, Measurable (fun acc : Array β ↦ (fun c ↦ acc.push c) <$>ₘ f a b)) :
     mZipWithM.loop f as bs acc = (acc.toList ++ ·) <$>ₘ mZipWithM' f as bs := by
   induction as generalizing bs acc with
   | nil => simp (disch := fun_prop) [mZipWithM.loop]
@@ -618,14 +618,14 @@ theorem mZipWithM_loop_eq
     cases bs with
     | nil => simp (disch := fun_prop) [mZipWithM.loop]
     | cons b bs =>
-      have hcons : Measurable (fun c => (fun cs => c :: cs) <$>ₘ mZipWithM' f as bs) := by
+      have hcons : Measurable (fun c ↦ (fun cs ↦ c :: cs) <$>ₘ mZipWithM' f as bs) := by
         simpa [Function.comp_def, ih] using (measurable_mZipWithM_loop as bs hf).comp
-          (show Measurable (fun c : β => #[c]) by fun_prop)
+          (show Measurable (fun c : β ↦ #[c]) by fun_prop)
       simp (disch := fun_prop) [mZipWithM.loop, mZipWithM', ih, mMap_mBind, mMap_mMap]
 
 @[grind =] theorem mZipWithM'_eq_mZipWithM
     {α' : Type x} {f : α → α' → m β} {l : List α} {l' : List α'}
-    (hf : ∀ a b, Measurable (fun acc : Array β => (fun c => acc.push c) <$>ₘ f a b)) :
+    (hf : ∀ a b, Measurable (fun acc : Array β ↦ (fun c ↦ acc.push c) <$>ₘ f a b)) :
     mZipWithM' f l l' = mZipWithM f l l' := by
   simp [mZipWithM, mZipWithM_loop_eq _ _ _ hf]
 
@@ -643,13 +643,13 @@ variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasur
 
 @[simp, grind =] theorem mZipWithM_cons_cons
     {α' : Type x} {f : α → α' → m β} {a : α} {as : List α} {b : α'} {bs : List α'}
-    (hf : ∀ a b, Measurable (fun acc : Array β => (fun c => acc.push c) <$>ₘ f a b)) :
+    (hf : ∀ a b, Measurable (fun acc : Array β ↦ (fun c ↦ acc.push c) <$>ₘ f a b)) :
     mZipWithM f (a :: as) (b :: bs) = (rdo return (← f a b) :: (← mZipWithM f as bs)) := by
   simp [← mZipWithM'_eq_mZipWithM hf]
 
 @[simp, grind =] theorem mZipWithM'_eq_mMapM_id_zipWith
     {α' : Type x} {f : α → α' → m β} {as : List α} {bs : List α'}
-    (hf : ∀ a b, Measurable (fun acc : Array β => (fun c => acc.push c) <$>ₘ f a b)) :
+    (hf : ∀ a b, Measurable (fun acc : Array β ↦ (fun c ↦ acc.push c) <$>ₘ f a b)) :
     mZipWithM' f as bs = mMapM id (zipWith f as bs) := by
   rw [mZipWithM'_eq_mZipWithM hf]
   suffices h : ∀ as bs acc, mZipWithM.loop f as bs acc =
@@ -667,7 +667,7 @@ section
 variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasurableSpaceMonad m]
 
 theorem mFlatMapM_loop_eq {f : α → m (List β)} {l : List α} {acc : List (List β)}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
     mFlatMapM.loop f l acc = (acc.reverse.flatten ++ ·) <$>ₘ mFlatMapM.loop f l [] := by
   induction l generalizing acc with
   | nil => simp (disch := fun_prop) [mFlatMapM.loop]
@@ -679,7 +679,7 @@ theorem mFlatMapM_loop_eq {f : α → m (List β)} {l : List α} {acc : List (Li
     simp (disch := fun_prop)
 
 @[simp, grind =] theorem mFlatMapM_cons {f : α → m (List β)} {a : α} {l : List α}
-    (hf : ∀ a, Measurable (fun bs => (fun b => b :: bs) <$>ₘ f a)) :
+    (hf : ∀ a, Measurable (fun bs ↦ (fun b ↦ b :: bs) <$>ₘ f a)) :
     (a :: l).mFlatMapM f = (rdo
       let bs ← f a
       return bs ++ (← l.mFlatMapM f)) := by
@@ -693,12 +693,12 @@ end
 
 theorem mFoldlM_map {α' : Type x} {f : α → α'} {g : β → α' → m β}
     {l : List α} {init : β} :
-    (l.map f).mFoldlM g init = l.mFoldlM (fun x y => g x (f y)) init := by
+    (l.map f).mFoldlM g init = l.mFoldlM (fun x y ↦ g x (f y)) init := by
   induction l generalizing g init <;> simp [*]
 
 theorem mFoldrM_map {α' : Type x} {f : α → α'} {g : α' → β → m β}
     {l : List α} {init : β} :
-    (l.map f).mFoldrM g init = l.mFoldrM (fun x y => g (f x) y) init := by
+    (l.map f).mFoldrM g init = l.mFoldrM (fun x y ↦ g (f x) y) init := by
   rw [mFoldrM, ← map_reverse, mFoldlM_map, mFoldrM]
 
 section
@@ -707,10 +707,10 @@ variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] [LawfulMeasur
 
 theorem mFoldlM_filterMap
     {α' : Type x} {f : α → Option α'} {g : β → α' → m β} {l : List α} {init : β}
-    (hg : ∀ a, Measurable (fun b => g b a)) :
+    (hg : ∀ a, Measurable (fun b ↦ g b a)) :
     (l.filterMap f).mFoldlM g init =
-      l.mFoldlM (fun x y => match f y with | some b => g x b | none => mPure x) init := by
-  have hstep : ∀ a, Measurable (fun x =>
+      l.mFoldlM (fun x y ↦ match f y with | some b => g x b | none => mPure x) init := by
+  have hstep : ∀ a, Measurable (fun x ↦
       match f a with | some b => g x b | none => mPure x) := by
     intro a
     cases f a <;> fun_prop
@@ -724,13 +724,13 @@ theorem mFoldrM_filterMap
     {α' : Type x} {f : α → Option α'} {g : α' → β → m β} {l : List α} {init : β}
     (hg : ∀ a, Measurable (g a)) :
     (l.filterMap f).mFoldrM g init =
-      l.mFoldrM (fun x y => match f x with | some b => g b y | none => mPure y) init := by
+      l.mFoldrM (fun x y ↦ match f x with | some b => g b y | none => mPure y) init := by
   rw [mFoldrM, ← filterMap_reverse, mFoldlM_filterMap hg, mFoldrM]
 
 theorem mFoldlM_filter {p : α → Bool} {g : β → α → m β} {l : List α} {init : β}
-    (hg : ∀ a, Measurable (fun b => g b a)) :
+    (hg : ∀ a, Measurable (fun b ↦ g b a)) :
     (l.filter p).mFoldlM g init =
-      l.mFoldlM (fun x y => if p y then g x y else mPure x) init := by
+      l.mFoldlM (fun x y ↦ if p y then g x y else mPure x) init := by
   induction l generalizing init with
   | nil => rfl
   | cons a l ih =>
@@ -740,7 +740,7 @@ theorem mFoldlM_filter {p : α → Bool} {g : β → α → m β} {l : List α} 
 theorem mFoldrM_filter {p : α → Bool} {g : α → β → m β} {l : List α} {init : β}
     (hg : ∀ a, Measurable (g a)) :
     (l.filter p).mFoldrM g init =
-      l.mFoldrM (fun x y => if p x then g x y else mPure y) init := by
+      l.mFoldrM (fun x y ↦ if p x then g x y else mPure y) init := by
   rw [mFoldrM, ← filter_reverse, mFoldlM_filter hg, mFoldrM]
 
 end
@@ -749,7 +749,7 @@ end
     {l : List α} {q : α → Prop} (H : ∀ a, a ∈ l → q a)
     {f : β → {x // q x} → m β} {b : β} :
     (l.attachWith q H).mFoldlM f b =
-      l.attach.mFoldlM (fun b ⟨a, h⟩ => f b ⟨a, H _ h⟩) b := by
+      l.attach.mFoldlM (fun b ⟨a, h⟩ ↦ f b ⟨a, H _ h⟩) b := by
   induction l generalizing b with
   | nil => simp
   | cons a l ih => simp [ih, mFoldlM_map]
@@ -758,7 +758,7 @@ end
     {l : List α} {q : α → Prop} (H : ∀ a, a ∈ l → q a)
     {f : {x // q x} → β → m β} {b : β} :
     (l.attachWith q H).mFoldrM f b =
-      l.attach.mFoldrM (fun a acc => f ⟨a.1, H _ a.2⟩ acc) b := by
+      l.attach.mFoldrM (fun a acc ↦ f ⟨a.val, H _ a.property⟩ acc) b := by
   simp only [mFoldrM, reverse_attachWith, reverse_attach, mFoldlM_map]
   exact mFoldlM_attachWith _
 
@@ -770,7 +770,7 @@ end
 
 @[simp, grind =] theorem mForM_map {α' : Type x}
     {l : List α} {g : α → α'} {f : α' → m PUnit} :
-    List.mForM (l.map g) f = List.mForM l (fun a => f (g a)) := by
+    List.mForM (l.map g) f = List.mForM l (fun a ↦ f (g a)) := by
   induction l <;> simp [*]
 
 section
@@ -838,7 +838,7 @@ end
 
 @[wf_preprocess] theorem mFoldlM_unattach
     {P : α → Prop} {xs : List (Subtype P)} {f : β → α → m β} {init : β} :
-    xs.unattach.mFoldlM f init = xs.mFoldlM (init := init) fun b ⟨x, h⟩ =>
+    xs.unattach.mFoldlM f init = xs.mFoldlM (init := init) fun b ⟨x, h⟩ ↦
       binderNameHint b f <| binderNameHint x (f b) <| binderNameHint h () <|
       f b (wfParam x) := by
   simp [wfParam]
@@ -847,7 +847,7 @@ end
     {f : {x // p x} → β → m β} {g : α → β → m β} {x : β}
     (hf : ∀ x h b, f ⟨x, h⟩ b = g x b) :
     l.mFoldrM f x = l.unattach.mFoldrM g x := by
-  rw [mFoldrM, mFoldlM_subtype (fun b x h => hf x h b), unattach_reverse, mFoldrM]
+  rw [mFoldrM, mFoldlM_subtype (fun b x h ↦ hf x h b), unattach_reverse, mFoldrM]
 
 @[wf_preprocess] theorem mFoldrM_wfParam {xs : List α} {f : α → β → m β} {init : β} :
     (wfParam xs).mFoldrM f init = xs.attach.unattach.mFoldrM f init := by
@@ -855,7 +855,7 @@ end
 
 @[wf_preprocess] theorem mFoldrM_unattach
     {P : α → Prop} {xs : List (Subtype P)} {f : α → β → m β} {init : β} :
-    xs.unattach.mFoldrM f init = xs.mFoldrM (init := init) fun ⟨x, h⟩ b =>
+    xs.unattach.mFoldrM f init = xs.mFoldrM (init := init) fun ⟨x, h⟩ b ↦
       binderNameHint x f <| binderNameHint h () <| binderNameHint b (f x) <|
       f (wfParam x) b := by
   simp [wfParam]
@@ -872,7 +872,7 @@ end
   simp [wfParam]
 
 @[wf_preprocess] theorem mMapM_unattach {P : α → Prop} {xs : List (Subtype P)} {f : α → m β} :
-    xs.unattach.mMapM f = xs.mMapM fun ⟨x, h⟩ =>
+    xs.unattach.mMapM f = xs.mMapM fun ⟨x, h⟩ ↦
       binderNameHint x f <| binderNameHint h () <| f (wfParam x) := by
   simp [wfParam]
 
@@ -889,7 +889,7 @@ end
 
 @[wf_preprocess] theorem mFilterMapM_unattach
     {P : α → Prop} {xs : List (Subtype P)} {f : α → m (Option β)} :
-    xs.unattach.mFilterMapM f = xs.mFilterMapM fun ⟨x, h⟩ =>
+    xs.unattach.mFilterMapM f = xs.mFilterMapM fun ⟨x, h⟩ ↦
       binderNameHint x f <| binderNameHint h () <| f (wfParam x) := by
   simp [wfParam]
 
@@ -906,7 +906,7 @@ end
 
 @[wf_preprocess] theorem mFlatMapM_unattach
     {P : α → Prop} {xs : List (Subtype P)} {f : α → m (List β)} :
-    xs.unattach.mFlatMapM f = xs.mFlatMapM fun ⟨x, h⟩ =>
+    xs.unattach.mFlatMapM f = xs.mFlatMapM fun ⟨x, h⟩ ↦
       binderNameHint x f <| binderNameHint h () <| f (wfParam x) := by
   simp [wfParam]
 

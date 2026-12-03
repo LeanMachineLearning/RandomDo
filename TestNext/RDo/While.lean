@@ -27,6 +27,10 @@ set_option experimental.intrinsic true
 open MeasureTheory
 
 namespace TestNext.RDo.While
+
+/-- Selects the deterministic counter used to compare `rdo` with core's loops. -/
+inductive TestTag
+
 universe v
 
 def untilHeads {m : (α : Type) → [MeasurableSpace α] → Type v}
@@ -49,13 +53,15 @@ def untilHeadsDo {m : Type → Type v} [Monad m] (coin : m Bool) : m Nat := do
 example {m : Type → Type v} [Monad m] (coin : m Bool) :
     untilHeads (m := Monad.toMeasurableSpaceMonad m) coin = untilHeadsDo coin := rfl
 
-def everyThird : PseudoRand Nat Bool := fun s => (decide (s.down % 3 = 2), ⟨s.down + 1⟩)
+def everyThird : PseudoRandM TestTag Nat Bool :=
+  PseudoRandT.ofState fun s => (decide (s % 3 = 2), s + 1)
 def sampledRDo (seed : Nat) : Nat × Nat :=
-  let (n, s) := (untilHeads (m := PseudoRand Nat) everyThird).run ⟨seed⟩
-  (n, s.down)
+  (untilHeads (m := PseudoRandM TestTag Nat) everyThird).run seed
+-- The core reference uses the same lifted state representation as `RandGT`.
 def sampledDo (seed : Nat) : Nat × Nat :=
-  let (n, s) := (untilHeadsDo (m := RandGT Nat Id) everyThird).run ⟨seed⟩
-  (n, s.down)
+  let (result, state) := (untilHeadsDo (m := StateM (ULift Nat))
+    (PseudoRandT.Internal.toState everyThird)).run ⟨seed⟩
+  (result, state.down)
 example : sampledRDo = sampledDo := rfl
 #guard sampledRDo 0 == (3, 3)
 #guard sampledRDo 4 == (2, 6)

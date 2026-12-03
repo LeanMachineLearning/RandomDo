@@ -88,8 +88,8 @@ noncomputable def randomBinomialMeasure (n : Nat) : Measure (ℝ × Nat) :=
 
 -- Keep the final state to resume sampling, rather than restarting from the seed.
 #eval Id.run do
-  let (first, state) := PCG64M.run (randomBinomial 10) (NumLean.mkPCG64 42)
-  let (second, _) := PCG64M.run (randomBinomial 10) state
+  let (first, state) := (randomBinomial 10 : PCG64M _).run (NumLean.mkPCG64 42)
+  let (second, _) := (randomBinomial 10 : PCG64M _).run state
   return (first, second)
 
 end TestNext.Examples

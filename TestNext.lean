@@ -31,6 +31,6 @@ public import TestNext.WP.ForIn
 public import TestNext.RDo.While
 public import TestNext.WP.Loop
 public import TestNext.WP.MeasureLoop
-public import TestNext.WP.PseudoRand
+public import TestNext.WP.State
 public import TestNext.WP.PseudoRandomLoop
-public import TestNext.WP.WithSampling
+public import TestNext.WP.PseudoRand

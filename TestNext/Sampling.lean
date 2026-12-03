@@ -23,9 +23,31 @@ open MeasureTheory HasBernoulli HasUniform
 
 namespace TestNext.Sampling
 
+universe u
+
 -- Both named interpretations inherit the generic measurable monad laws.
 example : LawfulMeasurableSpaceMonad PCG64M := inferInstance
 example : LawfulMeasurableSpaceMonad StdGenM := inferInstance
+
+-- These check that `fun_prop` uses the shared runner lemmas through both generator
+-- abbreviations, with the program and initial state varying together. The result type
+-- may live in a higher universe than the generator state.
+example {α : Type u} [MeasurableSpace α] :
+    Measurable (fun p : PCG64M α × NumLean.PCG64 ↦ p.1.run p.2) := by
+  fun_prop
+
+example {α : Type u} [MeasurableSpace α] :
+    Measurable (fun p : StdGenM α × StdGen ↦ p.1.run p.2) := by
+  fun_prop
+
+-- These check the same reuse for the seeded runners, including their different initializers.
+example {α : Type u} [MeasurableSpace α] :
+    Measurable (fun p : PCG64M α × Nat ↦ PCG64M.runWithSeed p.2 p.1) := by
+  fun_prop
+
+example {α : Type u} [MeasurableSpace α] :
+    Measurable (fun p : StdGenM α × Nat ↦ StdGenM.runWithSeed p.2 p.1) := by
+  fun_prop
 
 -- The surrounding block determines the primitive's monad, including for a genuine bind.
 example {m : (α : Type) → [MeasurableSpace α] → Type*} [MeasurableSpaceMonad m]
@@ -44,7 +66,7 @@ example : Measurable (fun p : ℝ => (rdo
 -- A fresh tag inherits the monad infrastructure, but not another tag's sampling choices.
 private inductive OtherPCG64M.Tag
 
-private abbrev OtherPCG64M := WithSampling OtherPCG64M.Tag (PseudoRand NumLean.PCG64)
+private abbrev OtherPCG64M := PseudoRandM OtherPCG64M.Tag NumLean.PCG64
 
 example : LawfulMeasurableSpaceMonad OtherPCG64M := inferInstance
 
@@ -59,7 +81,7 @@ example : True := by
 instance : HasUniform OtherPCG64M Float := ⟨mPure 0.0⟩
 instance : HasBernoulli OtherPCG64M Float := ⟨bernoulliOfUniform⟩
 
-#guard ((bernoulli 0.5 : OtherPCG64M Bool) ⟨NumLean.mkPCG64 42⟩).1
+#guard ((bernoulli 0.5 : OtherPCG64M Bool).run (NumLean.mkPCG64 42)).1
 #guard (PCG64M.runWithSeed 42 uniform).toBits ==
   ((NumLean.random (m := Id)).run ⟨NumLean.mkPCG64 42⟩).1.toBits
 
@@ -72,32 +94,32 @@ private def twoUniforms {m : (α : Type) → [MeasurableSpace α] → Type}
 -- Resuming from the returned state agrees with sequencing both draws in one program.
 #guard Id.run do
   let g := NumLean.mkPCG64 42
-  let (x, g') := PCG64M.run uniform g
-  let (y, g'') := PCG64M.run uniform g'
-  let ((a, b), final) := PCG64M.run twoUniforms g
+  let (x, g') := (uniform : PCG64M Float).run g
+  let (y, g'') := (uniform : PCG64M Float).run g'
+  let ((a, b), final) := (twoUniforms : PCG64M _).run g
   return x.toBits == a.toBits && y.toBits == b.toBits && g'' == final && g' != g
 
 #guard Id.run do
   let g := mkStdGen 42
-  let (x, g') := StdGenM.run uniform g
-  let (y, g'') := StdGenM.run uniform g'
-  let ((a, b), final) := StdGenM.run twoUniforms g
+  let (x, g') := (uniform : StdGenM Float).run g
+  let (y, g'') := (uniform : StdGenM Float).run g'
+  let ((a, b), final) := (twoUniforms : StdGenM _).run g
   return x.toBits == a.toBits && y.toBits == b.toBits &&
     g''.s1 == final.s1 && g''.s2 == final.s2 && (g'.s1 != g.s1 || g'.s2 != g.s2)
 
 -- Even a certain/impossible Bernoulli consumes one draw. This fixes stream alignment explicitly.
 #guard Id.run do
   let g := NumLean.mkPCG64 42
-  let (_, next) := PCG64M.run uniform g
+  let (_, next) := (uniform : PCG64M Float).run g
   return ([-1.0, 0.0, 1.0, 2.0, Float.nan] : List Float).all fun p =>
-    let (b, final) := PCG64M.run (bernoulli p) g
+    let (b, final) := (bernoulli p : PCG64M Bool).run g
     b == Float.le 1.0 p && final == next
 
 #guard Id.run do
   let g := mkStdGen 42
-  let (_, next) := StdGenM.run uniform g
+  let (_, next) := (uniform : StdGenM Float).run g
   return ([-1.0, 0.0, 1.0, 2.0, Float.nan] : List Float).all fun p =>
-    let (b, final) := StdGenM.run (bernoulli p) g
+    let (b, final) := (bernoulli p : StdGenM Bool).run g
     b == Float.le 1.0 p && final.s1 == next.s1 && final.s2 == next.s2
 
 -- The conversion must never round up to one or produce a nonfinite value.

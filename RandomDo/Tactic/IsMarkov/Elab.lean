@@ -15,7 +15,7 @@ This file implements `is_markov`, which proves that an `rdo` program is a Markov
 program taking no parameter, a probability measure.
 
 The tactic reads a program as a tree of `rdo` constructs. At each node it applies a lemma of
-`LeanMachineLearning.RDo.Tactic.Lemmas` propagating the Markov property through that construct, and
+`RandomDo.Tactic.IsMarkov.Lemmas` propagating the Markov property through that construct, and
 recurses into the `IsMarkov` hypotheses that lemma leaves behind. The rest — the measurability side
 conditions the lemmas ask for, and the leaves the tactic was not taught about — is handed back to
 the user, after a last attempt by `fun_prop` and `assumption`. Definitions heading the program are

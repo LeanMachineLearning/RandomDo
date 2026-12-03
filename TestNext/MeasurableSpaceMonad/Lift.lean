@@ -27,6 +27,8 @@ open MeasureTheory
 
 namespace TestNext.MeasurableSpaceMonad.Lift
 
+private inductive TestTag
+
 private structure Source (α : Type) [MeasurableSpace α] where
   value : α
 
@@ -76,8 +78,10 @@ example : LawfulMeasurableSpaceMonadLiftT MId Measure :=
   inferInstance
 
 -- A non-Id base exercises the transformer instance rather than the generic Id lift.
-example : LawfulMeasurableSpaceMonadLiftT (PseudoRand Bool)
-    (PseudoRandT Nat (RandGT Bool Id)) := inferInstance
+-- Lifting is lawful without countability or measurable singletons on the outer state.
+example {σ : Type} [MeasurableSpace σ] :
+    LawfulMeasurableSpaceMonadLiftT (PseudoRandM TestTag Bool)
+    (PseudoRandT TestTag σ (StateM Bool)) := inferInstance
 
 section Lawful
 

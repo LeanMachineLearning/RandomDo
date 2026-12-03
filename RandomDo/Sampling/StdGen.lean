@@ -5,8 +5,10 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
+public import Mathlib.Control.Random
+public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.StdGen
 public import RandomDo.Sampling.Float
-public import RandomDo.Sampling.WithSampling
+public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 
 /-!
 # Sampling with `StdGenM`
@@ -14,12 +16,12 @@ public import RandomDo.Sampling.WithSampling
 ## Main definitions
 
 * `StdGenM`: a pure state sampler with its own primitive instances.
-* `StdGenM.run`: run from an explicit generator state and return the value and final state.
+* `PseudoRandM.run`: run from an explicit generator state and return the value and final state.
 * `StdGenM.runWithSeed`: sample from a fresh generator initialized with a given seed.
 
-`StdGenM` is an abbreviation for `WithSampling StdGenM.Tag (PseudoRand StdGen)`.
+`StdGenM` is an abbreviation for `PseudoRandM StdGenM.Tag StdGen`.
 The shared wrapper supplies the measurable monad structure and laws, while the tag selects this
-interpretation's sampling primitives. The runners are aliases of the shared implementations;
+interpretation's sampling primitives. The shared `run` and `run'` use ordinary state values;
 `runWithSeed` selects `mkStdGen` to initialize the generator.
 
 Uniform sampling uses core's `randNat` through `Random.rand (Fin (2 ^ 53))`, then scales by
@@ -38,10 +40,10 @@ universe u
 inductive StdGenM.Tag
 
 /-- A pure `StdGen` sampler with independently selected primitive instances. -/
-abbrev StdGenM := WithSampling StdGenM.Tag (PseudoRand StdGen)
+abbrev StdGenM := PseudoRandM StdGenM.Tag StdGen
 
 instance : HasUniform StdGenM Float where
-  uniform := (do
+  uniform := PseudoRandT.Internal.ofState (do
     let x ← Random.rand (Fin (2 ^ 53))
     return x.val.toFloat * (Float.ofBits <| 0x3CA <<< (52 : UInt64)) : Rand Float)
 
@@ -50,13 +52,9 @@ instance : HasBernoulli StdGenM Float where
 
 namespace StdGenM
 
-@[inherit_doc WithSampling.run]
-abbrev run {α : Type u} [MeasurableSpace α] : StdGenM α → StdGen → α × StdGen :=
-  WithSampling.run
-
 /-- Run a sampler from a fresh seeded generator, returning only its result. -/
 abbrev runWithSeed {α : Type u} [MeasurableSpace α] : Nat → StdGenM α → α :=
-  WithSampling.runWithSeed @mkStdGen
+  PseudoRandM.runWithSeed (mkStdGen ·)
 
 end StdGenM
 

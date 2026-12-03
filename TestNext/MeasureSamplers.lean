@@ -114,8 +114,8 @@ lemma le_of_singleton_le {α : Type*} [MeasurableSpace α] [MeasurableSingletonC
     [Countable α] {μ ν : Measure α} (h : ∀ a, μ {a} ≤ ν {a}) : μ ≤ ν := by
   rw [← sum_smul_dirac μ, ← sum_smul_dirac ν]
   refine Measure.le_iff.mpr fun s hs => ?_
-  simp only [sum_apply _ hs, Measure.smul_apply, smul_eq_mul]
-  exact ENNReal.tsum_le_tsum fun a => mul_le_mul' (h a) le_rfl
+  simp only [Measure.sum_apply _ hs, smul_apply, smul_eq_mul]
+  exact tsum_le_tsum fun a => mul_le_mul' (h a) le_rfl
 
 end MeasureTheory.Measure
 
@@ -170,7 +170,7 @@ theorem wp_mForIn_list {α β : Type*} [MeasurableSpace β]
 lemma wp_bernoulli (p : unitInterval) (Q : Bool → ℝ≥0∞) :
     wp (bernoulli (m := Measure) p) Q estack⟨⟩ =
       toNNReal p * Q true + toNNReal (σ p) * Q false :=
-  lintegral_bernoulliMeasure true false p Q
+  (wp_eq_lintegral _ _ _).trans (lintegral_bernoulliMeasure true false p Q)
 
 -- Supplied explicitly to `vcgen` while the sampling specification API is under review.
 lemma bernoulli_spec (p : unitInterval) (Q : Bool → ℝ≥0∞) :
@@ -236,8 +236,8 @@ noncomputable def hitProbability (p : unitInterval) (target tails : ℕ) : ℝ�
 
 lemma hitProbability_le_one (p : unitInterval) (target tails : ℕ) :
     hitProbability p target tails ≤ 1 := by
-  have hp : (toNNReal p : ℝ≥0∞) ≤ 1 := by exact_mod_cast p.2.2
-  have hq : (toNNReal (σ p) : ℝ≥0∞) ≤ 1 := by exact_mod_cast (σ p).2.2
+  have hp : (toNNReal p : ℝ≥0∞) ≤ 1 := by exact_mod_cast p.property.2
+  have hq : (toNNReal (σ p) : ℝ≥0∞) ≤ 1 := by exact_mod_cast (σ p).property.2
   simp only [hitProbability]
   split_ifs
   · exact mul_le_one' (pow_le_one₀ (by positivity) hq) hp
@@ -276,8 +276,9 @@ lemma geometricSampler_eq_geometricMeasure {p : unitInterval} (hp : p ≠ 0) :
   apply (Measure.eq_of_le_of_isProbabilityMeasure ?_).symm
   apply Measure.le_of_singleton_le
   intro n
-  rw [geometricMeasure_singleton hp, ENNReal.ofReal_mul (pow_nonneg (sub_nonneg.mpr p.2.2) _),
-    ENNReal.ofReal_pow (sub_nonneg.mpr p.2.2)]
+  rw [geometricMeasure_singleton hp,
+    ENNReal.ofReal_mul (pow_nonneg (sub_nonneg.mpr p.property.2) _),
+    ENNReal.ofReal_pow (sub_nonneg.mpr p.property.2)]
   rw [← coe_symm_eq p, ← coe_toNNReal (σ p), ← coe_toNNReal p,
     ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_coe_nnreal]
   exact geometricSampler_singleton_lower_bound hp n
@@ -316,8 +317,9 @@ def countState (n : Nat) : StateM Nat Nat := do
   all_goals grind
 
 -- Apply the specification at initial state zero to obtain the returned value.
-theorem countState_run' (n : Nat) : (countState n).run' 0 = n :=
-  (countState_spec n).le_wp 0 rfl
+theorem countState_run' (n : Nat) : (countState n).run' 0 = n := by
+  simpa [Std.WP.StateT.wp_apply_eq, Std.WP.Id.wp_apply_eq, Id.run, Functor.map] using
+    (countState_spec n).le_wp 0 rfl
 
 /-! ## Binomial sampler -/
 
@@ -337,7 +339,7 @@ lemma binomialSampler_spec (n : ℕ) (p : unitInterval) (Q : ℕ → ℝ≥0∞)
   all_goals first
     | exact measurable_from_nat
     | fun_prop (maxTransitionDepth := 2)
-    | simp (disch := fun_prop (maxTransitionDepth := 2))
+    | simp (disch := exact measurable_fun_forInStep measurable_from_nat measurable_from_nat)
         [wp_eq_lintegral, lintegral_dirac', binomial_zero]
   simp [lintegral_binomial_succ, Nat.add_comm, Nat.add_left_comm]
 
@@ -367,8 +369,11 @@ lemma wp_binomialSampler (n : ℕ) (p : unitInterval) (Q : ℕ → ℝ≥0∞) :
     (by intros; exact measurable_from_nat) measurable_from_nat
     (by simp) (by intro b; simp [binomial_zero]) ?_
   intro pref cur suff hxs successes
-  simp (disch := fun_prop (maxTransitionDepth := 2)) [wp_bernoulli,
-    lintegral_binomial_succ, Nat.add_comm, Nat.add_left_comm]
+  simp only [mBind, mPure]
+  rw [wp_bind _ _ _ _ (measurable_of_countable _) (by
+    exact measurable_fun_forInStep measurable_from_nat measurable_from_nat)]
+  simp (disch := exact measurable_fun_forInStep measurable_from_nat measurable_from_nat)
+    [wp_bernoulli, lintegral_binomial_succ, Nat.add_comm, Nat.add_left_comm]
 
 /-! ## API observations
 

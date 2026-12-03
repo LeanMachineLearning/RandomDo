@@ -28,29 +28,27 @@ open MeasureTheory
 
 namespace TestNext.MeasurableSpaceMonad.List
 
-private def record (n : Nat) : PseudoRand Nat Nat :=
-  fun s => (n, ⟨10 * s.down + n⟩)
+private inductive TestTag
 
-private def run {α : Type} [MeasurableSpace α] (action : PseudoRand Nat α) : α × Nat :=
-  let (a, s) := action ⟨0⟩
-  (a, s.down)
+private def record (n : Nat) : PseudoRandM TestTag Nat Nat :=
+  PseudoRandT.ofState fun s => (n, 10 * s + n)
 
 private def collect {m : (α : Type) → [MeasurableSpace α] → Type} [MeasurableSpaceMonad m]
     (sample : Nat → m Nat) (xs : List Nat) : m (List Nat) :=
   xs.mMapM sample
 
 -- Tail-recursive accumulation must preserve both output order and action order.
-#guard run (collect record [1, 3, 7]) == ([1, 3, 7], 137)
+#guard (collect record [1, 3, 7]).run 0 == ([1, 3, 7], 137)
 
 -- Reaching the shorter list must stop before the unmatched element's action runs.
-#guard run (List.mZipWithM
-    (fun a b => rdo let _ ← record a; record b) [1, 3, 7] [2, 4]) == ([2, 4], 1234)
+#guard (List.mZipWithM
+    (fun a b => rdo let _ ← record a; record b) [1, 3, 7] [2, 4]).run 0 == ([2, 4], 1234)
 
 -- Finding a result must skip later effects; `none` must continue the search.
-#guard run (List.mFindSomeM?
+#guard (List.mFindSomeM?
     (fun a => rdo
       let a ← record a
-      return if a = 3 then some a else none) [1, 3, 7]) == (some 3, 13)
+      return if a = 3 then some a else none) [1, 3, 7]).run 0 == (some 3, 13)
 
 -- The polymorphic implementation must preserve measure effects, including annihilation by zero.
 example : collect (m := Measure) (fun _ => 0) [1, 3, 7] = 0 := by

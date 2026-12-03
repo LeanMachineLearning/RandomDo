@@ -29,6 +29,8 @@ open MeasureTheory Std
 
 namespace TestNext.MeasurableSpaceMonad.Iterators
 
+private inductive TestTag
+
 -- The action is a parameter, as functions are in core's combinators. It is not stored in a
 -- function space with an invented measurable structure; the iterator state is just a counter.
 private structure Samples (m : (α : Type) → [MeasurableSpace α] → Type) (sample : m Bool) where
@@ -83,16 +85,12 @@ private def countSamples {m : (α : Type) → [MeasurableSpace α] → Type}
     if count = 2 then break
   return count
 
-private def record (digit : Nat) : PseudoRand Nat Unit :=
-  fun s => ((), ⟨10 * s.down + digit⟩)
-
-private def run (x : PseudoRand Nat Nat) (s : Nat := 0) : Nat × Nat :=
-  let (a, s') := x ⟨s⟩
-  (a, s'.down)
+private def record (digit : Nat) : PseudoRandM TestTag Nat Unit :=
+  PseudoRandT.ofState fun s => ((), 10 * s + digit)
 
 -- The trace must be producer, body, producer, body. The third producer action must not run.
-#guard run (countSamples (rdo record 1; return true) (fun _ => record 2) 3) == (2, 1212)
-#guard run (countSamples (rdo record 1; return true) (fun _ => record 2) 0) 42 == (0, 42)
+#guard (countSamples (rdo record 1; return true) (fun _ => record 2) 3).run 0 == (2, 1212)
+#guard (countSamples (rdo record 1; return true) (fun _ => record 2) 0).run 42 == (0, 42)
 
 -- A certain sample must remain a nonzero measure on the correct next step.
 example : (samples (m := Measure) (Measure.dirac true) 1).step =

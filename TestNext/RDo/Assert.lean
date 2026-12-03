@@ -6,6 +6,7 @@ Authors: David Ledvinka
 module
 
 import RandomDo.RDo.Core
+import TestNext.WP.State
 import TestNext.WP.PseudoRand
 import Lean.Elab.Tactic.VCGen
 
@@ -23,6 +24,8 @@ set_option linter.privateModule false
 open MeasureTheory Std.WP
 
 namespace TestNext.RDo.Assert
+
+private inductive TestTag
 
 -- The wrapper must remain in the elaborated program, rather than being replaced with `skip`.
 example {m : (α : Type) → [MeasurableSpace α] → Type*} [MeasurableSpaceMonad m]
@@ -61,8 +64,8 @@ example (n : Nat) : Triple (positiveSucc n) True (fun a => 0 < a) estack⟨⟩ :
 
 -- The assertion language supplies the type of the unannotated state binder.
 example (seed : Nat) :
-    Triple (rdo assert s => s.down = seed : PseudoRand Nat PUnit)
-      (fun s => s.down = seed) (fun _ s => s.down = seed) estack⟨⟩ := by
+    Triple (rdo assert s => s = seed : PseudoRandM TestTag Nat PUnit)
+      (fun s => s = seed) (fun _ s => s = seed) estack⟨⟩ := by
   vcgen
 
 example {n : Type → Type*} [Monad n] [WPMonad n Prop EStack⟨⟩] (P : Prop) :

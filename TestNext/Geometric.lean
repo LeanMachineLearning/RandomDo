@@ -105,7 +105,7 @@ lemma step_eq (p : unitInterval) (tails : ℕ) :
     lintegral_dirac]
 
 lemma step_prob (p : unitInterval) (tails : ℕ) : step p tails Set.univ = 1 := by
-  simp [step_eq]
+  simp [step_eq, ← ENNReal.coe_add]
 
 lemma hitProbability_step (p : unitInterval) (target tails : ℕ) :
     hitProbability p target tails =
@@ -137,7 +137,8 @@ lemma untilHeadsAnnotated_spec (p : unitInterval) (target : ℕ) :
   vcgen [bernoulli_spec]
   all_goals try fun_prop
   all_goals try (solve | simp_all)
-  case vc6 mb _ =>
+  case vc1 => exact measurable_from_nat
+  case vc4 mb =>
     by_cases heq : target + 1 - tails = mb
     · subst mb
       by_cases hle : tails ≤ target
@@ -147,7 +148,7 @@ lemma untilHeadsAnnotated_spec (p : unitInterval) (target : ℕ) :
           (hitProbability_step p target tails).le
       · simp [hitProbability, hle]
     · simp [heq]
-  case vc8 =>
+  case vc6 =>
     exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
 
 lemma singleton_lower_bound (p : unitInterval) (target : ℕ) :
@@ -164,12 +165,12 @@ lemma geometricMeasure_le_untilHeads {p : unitInterval} (hp : p ≠ 0) :
   rw [geometricMeasure_eq hp, ← sum_smul_dirac (untilHeads (m := Measure) p)]
   apply Measure.le_iff.mpr
   intro s hs
-  simp only [Measure.sum_apply _ hs, Measure.smul_apply, smul_eq_mul]
-  apply ENNReal.tsum_le_tsum
+  simp only [Measure.sum_apply _ hs, smul_apply, smul_eq_mul]
+  apply tsum_le_tsum
   intro n
   apply mul_le_mul' _ le_rfl
-  rw [ENNReal.ofReal_mul (pow_nonneg (sub_nonneg.mpr p.2.2) _),
-    ENNReal.ofReal_pow (sub_nonneg.mpr p.2.2)]
+  rw [ENNReal.ofReal_mul (pow_nonneg (sub_nonneg.mpr p.property.2) _),
+    ENNReal.ofReal_pow (sub_nonneg.mpr p.property.2)]
   rw [← unitInterval.coe_symm_eq p, ← unitInterval.coe_toNNReal (σ p),
     ← unitInterval.coe_toNNReal p,
     ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_coe_nnreal]

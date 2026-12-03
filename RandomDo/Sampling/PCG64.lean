@@ -7,7 +7,7 @@ module
 
 public import RandomDo.NumLean.PCG64.MeasurableSpace
 public import RandomDo.Sampling.Float
-public import RandomDo.Sampling.WithSampling
+public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 
 /-!
 # Sampling with `PCG64M`
@@ -15,12 +15,12 @@ public import RandomDo.Sampling.WithSampling
 ## Main definitions
 
 * `PCG64M`: a pure state sampler with its own primitive instances.
-* `PCG64M.run`: run from an explicit generator state and return the value and final state.
+* `PseudoRandM.run`: run from an explicit generator state and return the value and final state.
 * `PCG64M.runWithSeed`: sample from a fresh generator initialized with a given seed.
 
-`PCG64M` is an abbreviation for `WithSampling PCG64M.Tag (PseudoRand NumLean.PCG64)`.
+`PCG64M` is an abbreviation for `PseudoRandM PCG64M.Tag NumLean.PCG64`.
 The shared wrapper supplies the measurable monad structure and laws, while the tag selects this
-interpretation's sampling primitives. The runners are aliases of the shared implementations;
+interpretation's sampling primitives. The shared `run` and `run'` use ordinary state values;
 `runWithSeed` selects `mkPCG64` to initialize the generator.
 
 Uniform sampling uses NumLean's PCG64 conversion: the top 53 bits of one 64-bit output are scaled
@@ -41,23 +41,19 @@ universe u
 inductive PCG64M.Tag
 
 /-- A pure `PCG64` sampler with independently selected primitive instances. -/
-abbrev PCG64M := WithSampling PCG64M.Tag (PseudoRand PCG64)
+abbrev PCG64M := PseudoRandM PCG64M.Tag PCG64
 
 instance : HasUniform PCG64M Float where
-  uniform := NumLean.random (m := Id)
+  uniform := PseudoRandT.Internal.ofState (NumLean.random (m := Id))
 
 instance : HasBernoulli PCG64M Float where
   bernoulli := bernoulliOfUniform
 
 namespace PCG64M
 
-@[inherit_doc WithSampling.run]
-abbrev run {α : Type u} [MeasurableSpace α] : PCG64M α → PCG64 → α × PCG64 :=
-  WithSampling.run
-
 /-- Run a sampler from a fresh seeded generator, returning only its result. -/
 abbrev runWithSeed {α : Type u} [MeasurableSpace α] : Nat → PCG64M α → α :=
-  WithSampling.runWithSeed @mkPCG64
+  PseudoRandM.runWithSeed (mkPCG64 ·)
 
 end PCG64M
 

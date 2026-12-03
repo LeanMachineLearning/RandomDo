@@ -13,7 +13,7 @@ import RandomDo.WP.MeasurableSpaceMonad
 # Optional assertion-type inference for `rdo` invariants
 
 The only WP interpretation used here is an abstract class assumption. No interpretation of
-`Measure`, `PseudoRandT`, or an unbounded loop is needed to test the elaborator's interface.
+`Measure`, `MStateT`, or an unbounded loop is needed to test the elaborator's interface.
 -/
 
 set_option linter.privateModule false

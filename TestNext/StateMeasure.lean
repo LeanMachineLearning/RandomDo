@@ -23,11 +23,11 @@ Starting at zero and discarding the final state gives the existing `binomialSamp
 ## Proposed API (pending review)
 
 The supporting transformer, lifts, WP interpretation, and normalization rules are kept in this
-test file for assessment. `PseudoRandT` cannot supply this transformer: its base must be a core
+test file for assessment. `MStateT` cannot supply this transformer: its base must be a core
 monad, whereas `Measure` is a measurable space monad. The new transformer's state representation
 and WP interpretation follow core's `StateT`. Its lawful instances require countable state with
-measurable singletons, as in `PseudoRandT`; they use the supplied measurable spaces throughout.
-The WP construction also follows the state interpretation in `TestNext.WP.PseudoRand`.
+measurable singletons, as in `MStateT`; they use the supplied measurable spaces throughout.
+The WP construction also follows the state interpretation in `TestNext.WP.State`.
 
 The main specification uses the existing generic list-loop rule and unchanged `vcgen`, with
 assertions `ℕ → ℝ≥0∞`. The invariant describes the expected final reward from the remaining
@@ -46,6 +46,7 @@ set_option experimental.intrinsic true
 @[expose] public section
 
 open MeasureTheory Measure ProbabilityTheory HasBernoulli Std.WP
+open Lean.Order (PredTrans)
 open scoped ENNReal NNReal ProbabilityTheory
 
 namespace TestNext.StateMeasure
@@ -210,16 +211,18 @@ variable [Countable σ] [MeasurableSingletonClass σ]
 
 instance : WPMeasurableSpaceMonad (MStateT σ m) (σ → Pred) EPred where
   toWP α :=
-    { wpTrans := fun x => ⟨fun post epost s => wp (x.run s) (fun p => post p.1 p.2) epost⟩
-      wp_trans_monotone := fun x _ _ _ _ hepost hpost s =>
-        WP.wp_consequence_econs (x := x.run s) _ _ _ _ (fun p => hpost p.1 p.2) hepost }
-  measurable_wp hpost epost := Measurable.of_eval fun s =>
-    (WPMeasurableSpaceMonad.measurable_wp hpost.uncurry epost).comp (measurable_run s)
-  mPure_le_wp_mPure a post epost hpost s :=
-    WPMeasurableSpaceMonad.mPure_le_wp_mPure (a, s) (fun p => post p.1 p.2) epost
+    { trans := fun x => PredTrans.pushArg (fun s => WP.trans (x.run s)) }
+  measurable_wp hpost epost := by
+    refine Measurable.of_eval fun s => ?_
+    simp only [WP.wp, WP.trans, PredTrans.apply_pushArg]
+    exact (WPMeasurableSpaceMonad.measurable_wp hpost.uncurry epost).comp (measurable_run s)
+  mPure_le_wp_mPure a post epost hpost s := by
+    simp only [WP.wp, WP.trans, PredTrans.apply_pushArg]
+    exact WPMeasurableSpaceMonad.mPure_le_wp_mPure (a, s) (fun p => post p.1 p.2) epost
       hpost.uncurry
-  mBind_le_wp_mBind x f post epost hf hpost s :=
-    WPMeasurableSpaceMonad.mBind_le_wp_mBind (x.run s) (fun p => (f p.1).run p.2)
+  mBind_le_wp_mBind x f post epost hf hpost s := by
+    simp only [WP.wp, WP.trans, PredTrans.apply_pushArg]
+    exact WPMeasurableSpaceMonad.mBind_le_wp_mBind (x.run s) (fun p => (f p.1).run p.2)
       (fun p => post p.1 p.2) epost (by fun_prop) hpost.uncurry
 
 -- Kept as an explicit rewrite: automatically exposing `run` here would obscure the
@@ -228,7 +231,8 @@ instance : WPMeasurableSpaceMonad (MStateT σ m) (σ → Pred) EPred where
 
 theorem wp_apply (x : MStateT σ m α) (post : α → σ → Pred)
     (epost : EPred) (s : σ) :
-    wp x post epost s = wp (x.run s) (fun p => post p.1 p.2) epost := rfl
+    wp x post epost s = wp (x.run s) (fun p => post p.1 p.2) epost := by
+  simp [WP.wp, WP.trans, PredTrans.apply_pushArg, -WP.trans_apply_eq]
 
 #check Std.WP.Spec.monadLift_StateT
 
@@ -237,9 +241,10 @@ theorem wp_apply (x : MStateT σ m α) (post : α → σ → Pred)
     Triple (lift (σ := σ) x) (fun s => wp x (fun a => post a s) epost) post epost := by
   constructor
   intro s
+  rw [wp_apply]
   apply Lean.Order.PartialOrder.rel_trans ?_
     (WPMeasurableSpaceMonad.mBind_le_wp_mBind _ _ _ _ (by fun_prop) hpost.uncurry)
-  apply WP.wp_consequence
+  apply WP.wp_monotone_post
   intro a
   exact WPMeasurableSpaceMonad.mPure_le_wp_mPure (a, s) _ _ hpost.uncurry
 
@@ -250,6 +255,7 @@ theorem wp_apply (x : MStateT σ m α) (post : α → σ → Pred)
     Triple (liftState (m := m) x) (fun s => post (x.run s).1 (x.run s).2) post epost := by
   constructor
   intro s
+  rw [wp_apply]
   exact WPMeasurableSpaceMonad.mPure_le_wp_mPure (m := m) (α := α × σ)
     (x.run s) _ _ hpost.uncurry
 
@@ -312,12 +318,14 @@ instance : LawfulMeasurableSpaceMonadLift (Monad.toMeasurableSpaceMonad (StateM 
     (epost : EStack⟨⟩) :
     wp (mPure a : MStateT σ Measure α) post epost = post a := by
   funext s
+  rw [wp_apply, Measure.wp_eq_lintegral]
   exact lintegral_dirac' (a, s) hpost.uncurry
 
 @[simp] theorem wp_liftState (x : StateM σ α) (post : α → σ → ℝ≥0∞)
     (hpost : Measurable post) (epost : EStack⟨⟩) :
     wp (liftState (m := Measure) x) post epost = fun s => post (x.run s).1 (x.run s).2 := by
   funext s
+  rw [wp_apply, Measure.wp_eq_lintegral]
   exact lintegral_dirac' (α := α × σ) (x.run s) hpost.uncurry
 
 @[simp] theorem wp_mBind (x : MStateT σ Measure α) (f : α → MStateT σ Measure β)
@@ -327,7 +335,7 @@ instance : LawfulMeasurableSpaceMonadLift (Monad.toMeasurableSpaceMonad (StateM 
   funext s
   rw [wp_apply, run_mBind, mBind_def, wp_eq_lintegral,
     lintegral_bind (by fun_prop) (by exact hpost.uncurry.aemeasurable)]
-  rfl
+  simp [wp_apply, wp_eq_lintegral]
 
 @[simp] theorem wp_mMap (f : α → β) (x : MStateT σ Measure α) (hf : Measurable f)
     (post : β → σ → ℝ≥0∞) (hpost : Measurable post) (epost : EStack⟨⟩) :

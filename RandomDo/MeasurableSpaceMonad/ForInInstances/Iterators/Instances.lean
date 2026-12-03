@@ -228,6 +228,8 @@ instance {m : Type → Type u} {n : (γ : Type x) → [MeasurableSpace γ] → T
 
 #check String.Slice.ByteIterator.instIteratorLoopUInt8OfMonad
 
+-- This instance works with any measurable spaces supplied for the iterator and its output.
+set_option linter.concreteInstances false in
 instance {m : Type → Type u} {n : (γ : Type x) → [MeasurableSpace γ] → Type x'}
     [Monad m] [MeasurableSpaceMonad n]
     [MeasurableSpace String.Slice.ByteIterator] [MeasurableSpace UInt8] :
@@ -236,6 +238,8 @@ instance {m : Type → Type u} {n : (γ : Type x) → [MeasurableSpace γ] → T
 
 #check String.Slice.RevByteIterator.instIteratorLoopUInt8OfMonad
 
+-- This instance works with any measurable spaces supplied for the iterator and its output.
+set_option linter.concreteInstances false in
 instance {m : Type → Type u} {n : (γ : Type x) → [MeasurableSpace γ] → Type x'}
     [Monad m] [MeasurableSpaceMonad n]
     [MeasurableSpace String.Slice.RevByteIterator] [MeasurableSpace UInt8] :
@@ -255,6 +259,8 @@ instance {ρ : Type} {σ : String.Slice → Type}
 
 #check String.Slice.SplitInclusiveIterator.instIteratorLoopIdOfMonad
 
+-- This instance works with any measurable spaces supplied for the iterator and its output.
+set_option linter.concreteInstances false in
 instance {ρ : Type} {σ : String.Slice → Type}
     [∀ s, Iterator (σ s) Id (String.Slice.Pattern.SearchStep s)]
     {pat : ρ} [String.Slice.Pattern.ToForwardSearcher pat σ]
@@ -266,6 +272,8 @@ instance {ρ : Type} {σ : String.Slice → Type}
 
 #check String.Slice.RevSplitIterator.instIteratorLoopOfMonad
 
+-- This instance works with any measurable spaces supplied for the iterator and its output.
+set_option linter.concreteInstances false in
 instance {ρ : Type} {pat : ρ} {σ : String.Slice → Type}
     [∀ s, Iterator (σ s) Id (String.Slice.Pattern.SearchStep s)]
     [String.Slice.Pattern.ToBackwardSearcher pat σ]

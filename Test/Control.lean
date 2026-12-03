@@ -1,122 +1,130 @@
 module
 
-public import Test.Common
+import RandomDo.RDo.Core
 
 set_option linter.style.header false
+set_option linter.privateModule false
 
 /-!
-# `rdo`: branching
+# Branching and early return in `rdo`
 
-Every branching `do` element goes through core's elaborators, which build the block out of the
-`DoOps` that `rdo` supplies. Each shape is checked here to make sure the substituted `mPure` and
-`mBind` reach it.
+These tests check branch selection, mutable variables, early returns, and pattern fallbacks.
 -/
 
-open MeasureTheory ProbabilityTheory
-
-@[expose] public section
+open MeasureTheory
 
 namespace Test.Control
 
-/-- `if … then … else`, branching the whole rest of the block. -/
-def branch (n : ℕ) : MId ℕ := rdo
-  if n = 0 then
-    return 100
-  else
-    return n
+universe v
 
-example : Id.run (branch 0) = 100 := rfl
+variable {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
+  {α β : Type} [MeasurableSpace α] [MeasurableSpace β]
 
-example : Id.run (branch 5) = 5 := rfl
+-- This checks that `if` runs only the selected branch.
+example (choose : Bool) (left right : m α) :
+    (rdo
+      if choose then
+        left
+      else
+        right : m α) = (if choose then left else right) := by
+  cases choose <;> rfl
 
-/-- `if` with no `else`: the block carries on afterwards. -/
-def clampZero (n : ℕ) : MId ℕ := rdo
-  let mut s := n
-  if n = 0 then
-    s := 100
-  return s
+-- This checks that assignments inside an `if` update both variables when the condition is true
+-- and leave both unchanged when it is false.
+example (a : α) (b : β) (choose : Bool) (left : α → m α) (right : β → m β) :
+    (rdo
+      let mut x := a
+      let mut y := b
+      if choose then
+        x ← left x
+        y ← right y
+      return (x, y) : m (α × β)) =
+      (if choose then
+        left a >>=ₘ fun x ↦ right b >>=ₘ fun y ↦ mPure (x, y)
+      else mPure (a, b)) := by
+  cases choose <;> rfl
 
-example : Id.run (clampZero 0) = 100 := rfl
+-- This checks that `if h : ...` provides a proof usable in its branch, here to index the list.
+example (xs : List Nat) (fallback : m Nat) :
+    (rdo
+      if h : 0 < xs.length then
+        return xs[0]'h
+      else
+        fallback : m Nat) = (if h : 0 < xs.length then mPure (xs[0]'h) else fallback) := rfl
 
-example : Id.run (clampZero 5) = 5 := rfl
+-- This checks that `match ← x` runs `x` once, then selects the branch matching its result.
+example [MeasurableSpace (Option α)] (x : m (Option α)) (next : α → m β) (fallback : m β) :
+    (rdo
+      match ← x with
+      | some a => next a
+      | none => fallback : m β) =
+      x >>=ₘ (fun o ↦ match o with | some a => next a | none => fallback) := rfl
 
-/-- Nested branches. -/
-def nestedIf (a b : ℕ) : MId ℕ := rdo
-  if a = 0 then
-    if b = 0 then
-      return 0
-    else
-      return 1
-  else
-    return 2
+-- This checks that matching a value selects the corresponding action without adding a bind.
+example (x : Option α) (next : α → m β) (fallback : m β) :
+    (rdo
+      match x with
+      | some a => next a
+      | none => fallback : m β) =
+      (match x with | some a => next a | none => fallback) := by
+  cases x <;> rfl
 
-example : Id.run (nestedIf 0 0) = 0 := rfl
+-- This checks that `if let some a := x` passes `a` to the first branch and uses the other
+-- branch for `none`.
+example (x : Option α) (next : α → m β) (fallback : m β) :
+    (rdo
+      if let some a := x then
+        next a
+      else
+        fallback : m β) = (match x with | some a => next a | none => fallback) := by
+  cases x <;> rfl
 
-example : Id.run (nestedIf 0 1) = 1 := rfl
+-- This checks that `unless` runs its body only when the condition is false, then continues
+-- with the next action.
+example (skip : Bool) (action : m PUnit) (next : m α) :
+    (rdo
+      unless skip do
+        action
+      next : m α) = (if skip then next else action >>=ₘ fun _ ↦ next) := by
+  cases skip <;> rfl
 
-example : Id.run (nestedIf 1 0) = 2 := rfl
+-- This checks that an early `return` skips the rest of the block.
+example (stop : Bool) (a : α) (next : m α) :
+    (rdo
+      if stop then return a
+      next : m α) = (if stop then mPure a else next) := by
+  cases stop <;> rfl
 
-/-- A dependent `if`, whose branch uses the proof it introduces. -/
-def headOr (xs : List ℕ) : MId ℕ := rdo
-  if h : 0 < xs.length then
-    return xs[0]'h
-  else
-    return 0
+-- This checks that a final pattern binding returns `mPure PUnit.unit` on success and runs
+-- the fallback on failure, even though no success body is written.
+example (x : Option α) (fallback : m PUnit) :
+    (rdo
+      let some _ := x | fallback : m PUnit) =
+      (match x with | some _ => mPure PUnit.unit | none => fallback) := by
+  cases x <;> rfl
 
-example : Id.run (headOr [7, 8]) = 7 := rfl
+-- This checks the same fallback behavior for `let some _ ← x`, which must first run `x` once.
+example [MeasurableSpace (Option α)] (x : m (Option α)) (fallback : m PUnit) :
+    (rdo
+      let some _ ← x | fallback : m PUnit) =
+      x >>=ₘ (fun a ↦ match a with | some _ => mPure PUnit.unit | none => fallback) := by
+  congr 1
+  funext a
+  cases a <;> rfl
 
-example : Id.run (headOr []) = 0 := rfl
+-- This checks that a successful pattern binding in a nested block reaches `next`, while
+-- `return ← fallback` exits the enclosing block and skips `next`.
+example (x : Option α) (fallback next : m β) :
+    (rdo
+      do let some _ := x | return ← fallback
+      next : m β) = (match x with | some _ => next | none => fallback) := by
+  cases x <;> rfl
 
-/-- A `match` on a value bound by `←`. -/
-def matchArrow (o : Option ℕ) : MId ℕ := rdo
-  match ← (o : MId (Option ℕ)) with
-  | none => return 0
-  | some n => return n + 1
-
-example : Id.run (matchArrow (some 4)) = 5 := rfl
-
-example : Id.run (matchArrow none) = 0 := rfl
-
-/-- A pure `match` inside the block. -/
-def matchPure (o : Option ℕ) : MId ℕ := rdo
-  let v ← (o : MId (Option ℕ))
-  match v with
-  | none => return 0
-  | some n => return n + 1
-
-example : Id.run (matchPure (some 4)) = 5 := rfl
-
-/-- `if let`. -/
-def ifLet (o : Option ℕ) : MId ℕ := rdo
-  let v ← (o : MId (Option ℕ))
-  if let some n := v then
-    return n + 1
-  else
-    return 0
-
-example : Id.run (ifLet (some 4)) = 5 := rfl
-
-example : Id.run (ifLet none) = 0 := rfl
-
-/-- `unless`. -/
-def unlessFlag (b : Bool) : MId ℕ := rdo
-  let mut s := 0
-  unless b do
-    s := 1
-  return s
-
-example : Id.run (unlessFlag true) = 0 := rfl
-
-example : Id.run (unlessFlag false) = 1 := rfl
-
-/-- Branching on a value drawn from a genuine distribution. -/
-noncomputable def fairCoinBranch : Measure ℕ := rdo
-  let b ← fairCoin
-  if b then
-    return 1
-  else
-    return 0
+-- This checks that importing `rdo` preserves pattern fallbacks in ordinary `do` notation.
+example {n : Type → Type v} [Monad n] (x : Option α) (fallback : n PUnit) :
+    (do
+      let some _ := x | fallback : n PUnit) =
+      (match x with | some _ => pure PUnit.unit | none => fallback) := by
+  cases x <;> rfl
 
 end Test.Control
-
-end

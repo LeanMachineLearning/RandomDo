@@ -24,12 +24,13 @@ meta import RandomDo.MeasurableSpaceMonad.ForInInstances.Iterators.Ranges
 meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 meta import RandomDo.RDo.Loop
 meta import Std.Data.Iterators
+meta import Mathlib.Control.Traversable.Basic
 
 /-!
 # Collection and iterator loops in the supported measurable space monads
 
 The abstract collection checks keep the element and state universes independent and require no
-measurable space on the elements. Executable checks use `PseudoRand` to observe iteration order
+measurable space on the elements. Executable checks use `PseudoRandT` to observe iteration order
 and early termination, including the array's compiler implementation. A kernel check covers its
 reference implementation, and measure programs check that loop-body effects are retained.
 Iterator checks cover lazy pipelines, producer effects, membership proofs, and termination
@@ -58,12 +59,15 @@ end Inference
 
 namespace TestNext.MeasurableSpaceMonad.ForInInstances
 
+private inductive TestTag
+
 -- Record visited elements as decimal digits in the sampler state. This makes both their order
 -- and any actions performed after the requested stop observable.
-private def record (n : Nat) : PseudoRand Nat Unit := fun s => ((), ⟨10 * s.down + n⟩)
+private def record (n : Nat) : PseudoRandM TestTag Nat Unit :=
+  PseudoRandT.ofState fun s => ((), 10 * s + n)
 
-private def visit {ρ : Type} [MeasurableSpaceForIn (PseudoRand Nat) ρ Nat]
-    (xs : ρ) : PseudoRand Nat Nat := rdo
+private def visit {ρ : Type} [MeasurableSpaceForIn (PseudoRandM TestTag Nat) ρ Nat]
+    (xs : ρ) : PseudoRandM TestTag Nat Nat := rdo
   let mut total := 0
   for n in xs rdo
     record n
@@ -71,20 +75,16 @@ private def visit {ρ : Type} [MeasurableSpaceForIn (PseudoRand Nat) ρ Nat]
     if n = 3 then break
   return total
 
-private def run (action : PseudoRand Nat Nat) (s : Nat := 0) : Nat × Nat :=
-  let (a, s') := action ⟨s⟩
-  (a, s'.down)
-
 -- Kernel reduction checks the safe array reference implementation.
-example : run (visit #[1, 3, 7]) = (4, 13) := rfl
+example : (visit #[1, 3, 7]).run 0 = (4, 13) := rfl
 
 -- Executable checks use the array implementation selected by `implemented_by`.
-#guard run (visit [1, 3, 7]) == (4, 13)
-#guard run (visit #[1, 3, 7]) == (4, 13)
-#guard run (visit (#[1, 3, 7].toVector)) == (4, 13)
-#guard run (visit (#[] : Array Nat)) 42 == (0, 42)
-#guard run (visit #[1, 2]) == (3, 12)
-#guard run (visit [1, 2]) == (3, 12)
+#guard (visit [1, 3, 7]).run 0 == (4, 13)
+#guard (visit #[1, 3, 7]).run 0 == (4, 13)
+#guard (visit (#[1, 3, 7].toVector)).run 0 == (4, 13)
+#guard (visit (#[] : Array Nat)).run 42 == (0, 42)
+#guard (visit #[1, 2]).run 0 == (3, 12)
+#guard (visit [1, 2]).run 0 == (3, 12)
 
 -- A zero-measure action inside a nonempty loop must annihilate the result measure.
 example :
@@ -100,11 +100,11 @@ example :
 
 -- Pipelines must stay lazy: filtering skips elements, take stops the producer, and break can
 -- terminate an unbounded iterator. The sampler state records precisely the visited elements.
-#guard run (visit ([0, 1, 2, 3, 4, 5].iter.map (· + 1) |>.filter (· % 2 == 0) |>.take 2)) ==
+#guard (visit ([0, 1, 2, 3, 4, 5].iter.map (· + 1) |>.filter (· % 2 == 0) |>.take 2)).run 0 ==
   (6, 24)
-#guard run (visit (([1, 2, 9].iter.zip #[0, 0].iter).map fun p => p.1 + p.2)) == (3, 12)
-#guard run (visit ((0...* : Std.Rci Nat).iter)) == (6, 123)
-#guard run (visit [1, 3, 7].iter.ensureTermination) == (4, 13)
+#guard (visit (([1, 2, 9].iter.zip #[0, 0].iter).map fun p => p.1 + p.2)).run 0 == (3, 12)
+#guard (visit ((0...* : Std.Rci Nat).iter)).run 0 == (6, 123)
+#guard (visit [1, 3, 7].iter.ensureTermination).run 0 == (4, 13)
 
 -- Supplied element spaces induce the iterator state space. The element universe remains
 -- independent of the sampler's return universe, even for pure iteration.
@@ -117,36 +117,36 @@ example {m : (α : Type) → [MeasurableSpace α] → Type} [MeasurableSpaceMona
 
 -- Producer effects and body effects must interleave. Breaking at 3 must prevent the producer
 -- from processing 7. The expected log is producer(1), body(1), producer(3), body(3).
-private def produce (n : Nat) : RandGT Nat Id Nat := do
-  record (2 * n)
+private def produce (n : Nat) : StateM Nat Nat := do
+  (record (2 * n)).toState
   return n
 
-#guard run (visit ([1, 3, 7].iter.mapM produce)) == (4, 2163)
-#guard run (visit ([1, 3, 7].iter.mapM produce).ensureTermination) == (4, 2163)
+#guard (visit ([1, 3, 7].iter.mapM produce)).run 0 == (4, 2163)
+#guard (visit ([1, 3, 7].iter.mapM produce).ensureTermination).run 0 == (4, 2163)
 
 -- Structural spaces must compose through effectful combinators. Dropping 1 still runs its
 -- producer effect, taking 1 visits only 3, and the next producer effect must not run.
-#guard run (visit ([1, 3, 7].iter.mapM produce |>.drop 1 |>.take 1)) == (3, 263)
+#guard (visit ([1, 3, 7].iter.mapM produce |>.drop 1 |>.take 1)).run 0 == (3, 263)
 
 -- Producer effects can also lift from the base monad of a transformer. An absent producer
 -- value aborts the computation, even though the loop body itself never fails.
-private def fromBase (xs : List (Option Nat)) : PseudoRandT Nat Option Nat := rdo
+private def fromBase (xs : List (Option Nat)) : PseudoRandT TestTag Nat Option Nat := rdo
   let mut total := 0
   for n in xs.iter.mapM id rdo
     total := total + n
   return total
 
-#guard (fromBase [some 1, some 2]).run ⟨42⟩ == some (3, ⟨42⟩)
-#guard (fromBase [some 1, none, some 2]).run ⟨42⟩ == none
+#guard (fromBase [some 1, some 2]).run 42 == some (3, 42)
+#guard (fromBase [some 1, none, some 2]).run 42 == none
 
 -- Check the compatibility wrappers without using the deprecated allowNontermination function.
-#guard run (visit (Std.Iter.Partial.mk [1, 3, 7].iter)) == (4, 13)
-#guard run (visit (Std.IterM.Partial.mk ([1, 3, 7].iter.mapM produce))) == (4, 2163)
+#guard (visit (Std.Iter.Partial.mk [1, 3, 7].iter)).run 0 == (4, 13)
+#guard (visit (Std.IterM.Partial.mk ([1, 3, 7].iter.mapM produce))).run 0 == (4, 2163)
 
 -- As in core, membership-aware iterator loops are enabled explicitly.
-private def withIteratorProof : PseudoRand Nat Nat :=
+private def withIteratorProof : PseudoRandM TestTag Nat Nat :=
   let it := [1, 2].iter
-  letI := MeasureTheory.Iter.instMeasurableSpaceForIn' (n := PseudoRand Nat)
+  letI := MeasureTheory.Iter.instMeasurableSpaceForIn' (n := PseudoRandM TestTag Nat)
     (α := Std.Iterators.Types.ListIterator Nat)
   rdo
     let mut total := 0
@@ -156,7 +156,7 @@ private def withIteratorProof : PseudoRand Nat Nat :=
       total := total + n
     return total
 
-#guard run withIteratorProof == (3, 12)
+#guard withIteratorProof.run 0 == (3, 12)
 
 -- The unfolding theorem supports kernel proofs about Measure, not just executable samplers.
 example : mForIn ([] : List Nat).iter 17
@@ -175,12 +175,12 @@ private def sampledSum {m : (α : Type) → [MeasurableSpace α] → Type}
     if n = 3 then break
   return total
 
-private def sample (n : Nat) : PseudoRand Nat Nat := rdo
+private def sample (n : Nat) : PseudoRandM TestTag Nat Nat := rdo
   record n
   return n
 
-#guard run (sampledSum sample [1, 3, 7]) == (4, 13)
-#guard run (sampledSum sample []) 42 == (0, 42)
+#guard (sampledSum sample [1, 3, 7]).run 0 == (4, 13)
+#guard (sampledSum sample []).run 42 == (0, 42)
 
 example : sampledSum (m := Measure) (fun _ => 0) [1, 3, 7] = 0 := by
   unfold sampledSum
@@ -197,7 +197,7 @@ private def boundaryRange {m : (α : Type) → [MeasurableSpace α] → Type}
     total := total + a
   return total
 
-#guard run (boundaryRange (fun n => rdo record 1; return n.toNat)) == (762, 111)
+#guard (boundaryRange (fun n => rdo record 1; return n.toNat)).run 0 == (762, 111)
 
 -- This proof uses the specialized range's lawfulness instance, not just the default consumer.
 example : boundaryRange (m := Measure) (fun _ => 0) = 0 := by
@@ -225,13 +225,14 @@ example
     MeasurableSpaceIteratorLoop.wellFounded_of_finite f
 
 -- Each direct range form must preserve its endpoint convention and stop at type exhaustion.
-private def rangeElements {ρ : Type} [MeasurableSpaceForIn (PseudoRand Nat) ρ UInt8]
+private def rangeElements {ρ : Type}
+    [MeasurableSpaceForIn (PseudoRandM TestTag Nat) ρ UInt8]
     (r : ρ) : Array Nat :=
   ((rdo
     let mut elements := #[]
     for n in r rdo
       elements := elements.push n.toNat
-    return elements : PseudoRand Nat (Array Nat)) ⟨0⟩).1
+    return elements : PseudoRandM TestTag Nat (Array Nat)).run 0).1
 
 #guard rangeElements ((2 : UInt8)...=4) == #[2, 3, 4]
 #guard rangeElements ((2 : UInt8)...4) == #[2, 3]
@@ -246,20 +247,20 @@ private def rangeElements {ρ : Type} [MeasurableSpaceForIn (PseudoRand Nat) ρ 
 #guard rangeElements ((4 : UInt8)...2) == #[]
 
 -- A typed binder must determine the range's element type before its literal bounds default.
-#guard run (rdo
+#guard (rdo
     let mut total : Int := 0
     for (i : Int) in 1...3 rdo
       total := total + i
-    return total.toNat) == (3, 0)
+    return total.toNat : PseudoRandM TestTag Nat Nat).run 0 == (3, 0)
 
 -- The element type inferred from the body must determine a range with literal or absent bounds.
-#guard run (rdo
+#guard (rdo
     let mut total := 0
     for i in 1...3 rdo
       total := total + (i : Int).toNat
     for i in *...* rdo
       total := total + (i : Fin 3).val
-    return total) == (6, 0)
+    return total : PseudoRandM TestTag Nat Nat).run 0 == (6, 0)
 
 -- Range membership must supply a usable bounds proof, so indexing needs no run-time check.
 private def indexedSum {m : (α : Type) → [MeasurableSpace α] → Type}
@@ -269,23 +270,24 @@ private def indexedSum {m : (α : Type) → [MeasurableSpace α] → Type}
     total := total + xs[i]'h.2
   return total
 
-#guard run (indexedSum #[2, 4, 8]) == (14, 0)
+#guard (indexedSum (m := PseudoRandM TestTag Nat) #[2, 4, 8]).run 0 == (14, 0)
 
 -- Direct ranges also preserve early exit and skip effects after continue or return.
-#guard run (visit (1...8 : Std.Rco Nat)) == (6, 123)
-#guard run (rdo
+#guard (visit (1...8 : Std.Rco Nat)).run 0 == (6, 123)
+#guard (rdo
     let mut total := 0
     for i in 0...5 rdo
       if i = 0 then continue
       record i
       if i = 2 then return total
       total := total + i
-    return total) == (1, 12)
+    return total : PseudoRandM TestTag Nat Nat).run 0 == (1, 12)
 
 -- As in core, a potentially infinite Nat range needs explicit iterator syntax instead.
 example : True := by
   fail_if_success
-    have : MeasurableSpaceForIn (PseudoRand Nat) (Std.Rci Nat) Nat := inferInstance
+    have : MeasurableSpaceForIn (PseudoRandM TestTag Nat) (Std.Rci Nat) Nat :=
+      inferInstance
   trivial
 
 -- Unlike a finite-loop check, this requires the body's restriction to `.done` in the relation.

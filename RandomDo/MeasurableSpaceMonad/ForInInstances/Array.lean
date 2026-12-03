@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Ledvinka
+Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
@@ -10,9 +10,9 @@ public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 /-!
 # Array and vector iteration on measurable spaces
 
-This file defines the `MeasurableSpaceForIn'` instances for looping over `Array`s and `List`s in
-`rdo` notation, together with its laws and measurability lemmas. Mirroring core Lean, these
-operations have optimized unsafe implimentations which are used at runtime.
+This file defines the `MeasurableSpaceForIn'` instances for looping over `Array`s and `Vector`s in
+`rdo` notation, together with their laws. Mirroring core Lean, these operations have optimized
+unsafe implementations which are used at runtime.
 -/
 
 @[expose] public section
@@ -67,7 +67,7 @@ end Array
 namespace Vector
 
 instance {n : ℕ} : MeasurableSpaceForIn' m (Vector α n) α inferInstance where
-  mForIn' xs b f := Array.mForIn' xs.toArray b (fun a h b => f a (by simpa using h) b)
+  mForIn' xs b f := Array.mForIn' xs.toArray b (fun a h b ↦ f a (by simpa using h) b)
 
 end Vector
 
@@ -78,7 +78,7 @@ namespace List
     (h : i ≤ l.length) (b : β) :
     Array.mForIn'.loop l.toArray f i h b =
       mForIn' (l.drop (l.length - i)) b
-        (fun a ha b => f a (by simpa using mem_of_mem_drop ha) b) := by
+        (fun a ha b ↦ f a (by simpa using mem_of_mem_drop ha) b) := by
   induction i generalizing l b with
   | zero => simp [Array.mForIn'.loop]
   | succ i ih =>
@@ -91,12 +91,12 @@ namespace List
 
 @[simp, grind =] theorem mForIn'_toArray (l : List α) (b : β)
     (f : (a : α) → a ∈ l.toArray → β → m (ForInStep β)) :
-    mForIn' l.toArray b f = mForIn' l b (fun a ha b => f a (mem_toArray.mpr ha) b) := by
+    mForIn' l.toArray b f = mForIn' l b (fun a ha b ↦ f a (mem_toArray.mpr ha) b) := by
   rw [← Array.mForIn'_eq_mForIn', Array.mForIn', mForIn'_loop_toArray]
   simp
 
 @[simp, grind =] theorem mForIn_toArray (l : List α) (b : β) (f : α → β → m (ForInStep β)) :
     mForIn l.toArray b f = mForIn l b f :=
-  mForIn'_toArray l b (fun a _ b => f a b)
+  mForIn'_toArray l b (fun a _ b ↦ f a b)
 
 end List
