@@ -139,14 +139,19 @@ example : IsProbabilityMeasure (HasUniform.uniform (m := Measure) (0 : ℝ) 1) :
 
 run_cmd logPolymorphic (uniformUnit (m := RandM) (R := Float))
 
-def die [HasUniformInt m] : m ℤ := rdo
-  let k ← HasUniformInt.uniformInt (m := m) 1 7
+def die {N : Type} [MeasurableSpace N] [OfNat N 1] [OfNat N 7] [HasUniform m N] : m N := rdo
+  let k ← HasUniform.uniform (m := m) (1 : N) 7
   return k
 
-example : IsProbabilityMeasure (HasUniformInt.uniformInt (m := Measure) 1 7) :=
+example : IsProbabilityMeasure (HasUniform.uniform (m := Measure) (1 : ℤ) 7) :=
   isProbabilityMeasure_uniformOn' (Set.finite_Ico 1 7) ⟨1, by simp⟩ (by measurability)
 
-run_cmd logPolymorphic (die (m := RandM))
+example : IsProbabilityMeasure (HasUniform.uniform (m := Measure) (1 : ℕ) 7) :=
+  isProbabilityMeasure_uniformOn' (Set.finite_Ico 1 7) ⟨1, by simp⟩ (by measurability)
+
+run_cmd logPolymorphic (die (m := RandM) (N := ℤ))
+
+run_cmd logPolymorphic (die (m := RandM) (N := ℕ))
 
 def successes [HasBinomial m R] (p : R) : m ℕ := rdo
   let k ← HasBinomial.binomial (m := m) 10 p

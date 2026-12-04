@@ -24,10 +24,8 @@ distributions of Mathlib.
 
 * `HasGaussian`: the Gaussian distribution of given mean and variance, `gaussianReal` on `Measure`.
 * `HasExponential`: the exponential distribution of given mean, `expMeasure` on `Measure`.
-* `HasUniform`: the uniform distribution on a real interval `[a, b)`, the Lebesgue measure
-  conditioned on it on `Measure`.
-* `HasUniformInt`: the uniform distribution on an integer interval `[a, b)`, `uniformOn` on
-  `Measure`.
+* `HasUniform`: the uniform distribution on an interval `[a, b)`, the Lebesgue measure conditioned
+  on it on `Measure` for `ℝ`, and `uniformOn` for `ℕ` and `ℤ`.
 * `HasBernoulli`: the Bernoulli distribution of given probability, `bernoulliMeasure` on
   `Measure`.
 * `HasBinomial`: the binomial distribution of given number of trials and probability, `binomial`
@@ -64,11 +62,14 @@ class HasUniform (R : Type u) [MeasurableSpace R] where
   /-- Draw a sample uniformly in `[a, b)`. -/
   uniform : R → R → m R
 
-noncomputable instance : HasUniform Measure ℝ where
-  uniform a b := volume[|Set.Ico a b]
+noncomputable instance : HasUniform Measure ℕ where
+  uniform a b := uniformOn (Set.Ico a b)
 
 noncomputable instance : HasUniform Measure ℤ where
   uniform a b := uniformOn (Set.Ico a b)
+
+noncomputable instance : HasUniform Measure ℝ where
+  uniform a b := volume[|Set.Ico a b]
 
 /-- A typeclass for monads that can draw from a Bernoulli distribution. -/
 class HasBernoulli (m : (α : Type) → [MeasurableSpace α] → Type v) (P : Type*) where
