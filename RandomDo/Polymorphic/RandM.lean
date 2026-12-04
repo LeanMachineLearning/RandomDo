@@ -36,11 +36,14 @@ instance : HasGaussian RandM Float Float Float where
 instance : HasExponential RandM Float Float where
   exponential s := exponential s
 
+instance : HasUniform RandM Nat where
+  uniform a b := uniformBoundedNat a b
+
+instance : HasUniform RandM Int where
+  uniform a b := uniformBoundedInt a b
+
 instance : HasUniform RandM Float where
   uniform a b := uniform a b
-
-instance : HasUniform RandM ℤ where
-  uniform a b := uniformBoundedInt a b
 
 instance : HasBernoulli RandM Float where
   bernoulli p := return (← bernoulli p) == 1
