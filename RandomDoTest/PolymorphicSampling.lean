@@ -25,7 +25,7 @@ open Test.IsMarkov Sampler Lean.Elab.Command MeasureTheory ProbabilityTheory
 universe v
 
 variable {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
-  {R V : Type} [Numeric R] [Numeric V]
+  {R V : Type} [ScalarArith R] [ScalarArith V]
 
 def test (prog : RandM Float) : IO Unit := do
   let x ← IO.runRandPCG prog

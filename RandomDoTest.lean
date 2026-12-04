@@ -8,7 +8,7 @@ public import RandomDoTest.KnownDifferences
 public import RandomDoTest.Lift
 public import RandomDoTest.List
 public import RandomDoTest.Loops
-public import RandomDoTest.Numeric
 public import RandomDoTest.Polymorphic
 public import RandomDoTest.PolymorphicSampling
+public import RandomDoTest.Scalar
 public import RandomDoTest.Verification
