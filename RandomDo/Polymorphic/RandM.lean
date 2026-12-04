@@ -39,8 +39,8 @@ instance : HasExponential RandM Float Float where
 instance : HasUniform RandM Float where
   uniform a b := uniform a b
 
-instance : HasUniformInt RandM where
-  uniformInt a b := randBoundedInt a b
+instance : HasUniform RandM ℤ where
+  uniform a b := uniformBoundedInt a b
 
 instance : HasBernoulli RandM Float where
   bernoulli p := return (← bernoulli p) == 1
