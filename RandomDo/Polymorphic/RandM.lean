@@ -5,30 +5,35 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import RandomDo.MeasurableSpaceMonad.Defs
+public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.Polymorphic.Distributions
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Float
-public import Sampler
+public import Sampler.Distributions
 
 /-!
 # The sampling monad
 
-`RandM` is the monad in which polymorphic programs are run. A computation in `RandM` reads and
-updates the state of a PCG-64 generator to draw its samples, and runs in `IO` so that it can throw
-on invalid parameters. This file equips `RandM` with a way to sample from each distribution of
-`RandomDo.Polymorphic.Distributions`, given by the samplers of `Sampler.Distributions`.
+`RandM` is the monad in which polymorphic programs are run. It is the pseudorandom monad
+`PseudoRandT` whose state is a PCG-64 generator and whose base monad is `IO`, so that a computation
+can throw on invalid parameters. The generator produces uniform random bits, and the samplers of
+`Sampler.Distributions` turn them into samples from each distribution of
+`RandomDo.Polymorphic.Distributions`, with the algorithms of numpy's `Generator`.
 -/
 
 @[expose] public section
 
-open Sampler
+open Sampler MeasureTheory
 
-/-- `RandPCG IO` seen as a `MeasurableSpaceMonad`, so that polymorphic programs can be run in it. -/
-abbrev RandM := Monad.toMeasurableSpaceMonad (RandPCG IO)
+/-- The tag of the samplers of `Sampler`. Other samplers on a PCG-64 generator would use another
+tag, so that their instances do not conflict with those of `RandM`. -/
+inductive SamplerTag
 
-/-- Alias for `RandPCG.runWith` in `RandM`. -/
+/-- The pseudorandom monad with the samplers of `Sampler`, on a PCG-64 generator and over `IO`. -/
+abbrev RandM := PseudoRandT SamplerTag Sampler.PCG64 IO
+
+/-- Run `prog` with a PCG-64 generator initialized from `seed`. -/
 def RandM.runWith {α : Type} [MeasurableSpace α] (prog : RandM α) (seed : ℕ) : IO α :=
-  RandPCG.runWith (m := IO) seed prog
+  PseudoRandT.runWithSeed (fun s ↦ mkPCG64 s) seed prog
 
 instance : HasGaussian RandM Float Float Float where
   gaussian μ v := normalOfVariance μ v

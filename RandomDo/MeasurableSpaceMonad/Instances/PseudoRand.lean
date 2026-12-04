@@ -14,7 +14,7 @@ public import RandomDo.MeasurableSpaceMonad.ForIn
 This file defines the `PseudoRandT` measurable space monad for specifying samplers for `rdo`
 programs. It is simply defined as a wrapper around a `MStateT` monad with a tag
 `PseudoRandT tag σ m := MStateT (ULift σ) m`, where the tag is used as an identifier for a specific
-implimentation of samplers which are defined by providing instances such as `HasBernoulli`
+implementation of samplers which are defined by providing instances such as `HasBernoulli`
 or `HasUniform`. The tag ensures that different samplers can share the same underlying state
 type but have different sampler instances.
 
