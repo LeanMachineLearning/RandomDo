@@ -5,7 +5,7 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Constructions
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.MeasurableSpaceMonad.Lift
 
 /-!
