@@ -24,8 +24,10 @@ distributions of Mathlib.
 
 * `HasGaussian`: the Gaussian distribution of given mean and variance, `gaussianReal` on `Measure`.
 * `HasExponential`: the exponential distribution of given mean, `expMeasure` on `Measure`.
-* `HasUniform`: the uniform distribution on an interval `[a, b)`, the Lebesgue measure conditioned
-  on it on `Measure` for `ℝ`, and `uniformOn` for `ℕ` and `ℤ`.
+* `HasUniform`: the uniform distribution on a set, `volume` conditioned on it on `Measure`, or
+  `uniformOn` on a countable type.
+* `HasUniformInterval`: the uniform distribution on an interval `[a, b)`, given by `HasUniform` on
+  `Measure`.
 * `HasBernoulli`: the Bernoulli distribution of given probability, `bernoulliMeasure` on
   `Measure`.
 * `HasBinomial`: the binomial distribution of given number of trials and probability, `binomial`
@@ -45,6 +47,8 @@ class HasGaussian (α β : Type*) (R : Type u) [MeasurableSpace R] where
   /-- Draw a sample from a Gaussian distribution with mean `μ` and variance `v`. -/
   gaussian : α → β → m R
 
+export HasGaussian (gaussian)
+
 noncomputable instance : HasGaussian Measure ℝ NNReal ℝ where
   gaussian μ v := gaussianReal μ v
 
@@ -53,28 +57,49 @@ class HasExponential (α : Type*) (R : Type u) [MeasurableSpace R] where
   /-- Draw a sample from an exponential distribution of mean `s`. -/
   exponential : α → m R
 
+export HasExponential (exponential)
+
 /-- The mean `s` is the inverse of the rate of `expMeasure`. -/
 noncomputable instance : HasExponential Measure ℝ ℝ where
   exponential s := expMeasure s⁻¹
 
-/-- A typeclass for monads that can draw from a uniform distribution on an interval. -/
+/-- A typeclass for monads that can draw from a uniform distribution on a set. -/
 class HasUniform (R : Type u) [MeasurableSpace R] where
+  /-- Draw a sample uniformly in `s`. -/
+  uniform : Set R → m R
+
+export HasUniform (uniform)
+
+/-- The uniform distribution on `s` is `volume` conditioned on `s`. Its priority is low so that
+`uniformOn` is used on a type that is both a measure space and countable. -/
+noncomputable instance (priority := low) {α : Type*} [MeasureSpace α] :
+    HasUniform Measure α where
+  uniform s := volume[|s]
+
+/-- On a countable type, the uniform distribution on `s` is `uniformOn s`, the counting measure
+conditioned on `s`. The assumption `Countable α` only selects this instance. -/
+@[nolint unusedArguments]
+noncomputable instance {α : Type*} [MeasurableSpace α] [Countable α] :
+    HasUniform Measure α where
+  uniform s := uniformOn s
+
+/-- A typeclass for monads that can draw from a uniform distribution on an interval. -/
+class HasUniformInterval (R : Type u) [MeasurableSpace R] where
   /-- Draw a sample uniformly in `[a, b)`. -/
-  uniform : R → R → m R
+  uniformInterval : R → R → m R
 
-noncomputable instance : HasUniform Measure ℕ where
-  uniform a b := uniformOn (Set.Ico a b)
+export HasUniformInterval (uniformInterval)
 
-noncomputable instance : HasUniform Measure ℤ where
-  uniform a b := uniformOn (Set.Ico a b)
-
-noncomputable instance : HasUniform Measure ℝ where
-  uniform a b := volume[|Set.Ico a b]
+noncomputable instance {α : Type*} [MeasurableSpace α] [Preorder α] [HasUniform Measure α] :
+    HasUniformInterval Measure α where
+  uniformInterval a b := HasUniform.uniform (Set.Ico a b)
 
 /-- A typeclass for monads that can draw from a Bernoulli distribution. -/
 class HasBernoulli (m : (α : Type) → [MeasurableSpace α] → Type v) (P : Type*) where
   /-- Draw `true` with probability `p`, and `false` otherwise. -/
   bernoulli : P → m Bool
+
+export HasBernoulli (bernoulli)
 
 /-- A probability outside `[0, 1]` is clamped to it. -/
 noncomputable instance : HasBernoulli Measure ℝ where
@@ -84,6 +109,8 @@ noncomputable instance : HasBernoulli Measure ℝ where
 class HasBinomial (m : (α : Type) → [MeasurableSpace α] → Type v) (P : Type*) where
   /-- Draw the number of successes in `n` independent trials of probability `p`. -/
   binomial : ℕ → P → m ℕ
+
+export HasBinomial (binomial)
 
 /-- A probability outside `[0, 1]` is clamped to it. -/
 noncomputable instance : HasBinomial Measure ℝ where

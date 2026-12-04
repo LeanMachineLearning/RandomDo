@@ -41,14 +41,14 @@ instance : HasGaussian SamplerIO Float Float Float where
 instance : HasExponential SamplerIO Float Float where
   exponential s := exponential s
 
-instance : HasUniform SamplerIO Nat where
-  uniform a b := uniformBoundedNat a b
+instance : HasUniformInterval SamplerIO Nat where
+  uniformInterval a b := uniformBoundedNat a b
 
-instance : HasUniform SamplerIO Int where
-  uniform a b := uniformBoundedInt a b
+instance : HasUniformInterval SamplerIO Int where
+  uniformInterval a b := uniformBoundedInt a b
 
-instance : HasUniform SamplerIO Float where
-  uniform a b := uniform a b
+instance : HasUniformInterval SamplerIO Float where
+  uniformInterval a b := uniform a b
 
 instance : HasBernoulli SamplerIO Float where
   bernoulli p := return (← bernoulli p) == 1
