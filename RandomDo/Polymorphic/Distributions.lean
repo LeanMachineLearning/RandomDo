@@ -67,13 +67,8 @@ class HasUniform (R : Type u) [MeasurableSpace R] where
 noncomputable instance : HasUniform Measure ℝ where
   uniform a b := volume[|Set.Ico a b]
 
-/-- A typeclass for monads that can draw from a uniform distribution on an integer interval. -/
-class HasUniformInt (m : (α : Type) → [MeasurableSpace α] → Type v) where
-  /-- Draw an integer uniformly in `[a, b)`. -/
-  uniformInt : ℤ → ℤ → m ℤ
-
-noncomputable instance : HasUniformInt Measure where
-  uniformInt a b := uniformOn (Set.Ico a b)
+noncomputable instance : HasUniform Measure ℤ where
+  uniform a b := uniformOn (Set.Ico a b)
 
 /-- A typeclass for monads that can draw from a Bernoulli distribution. -/
 class HasBernoulli (m : (α : Type) → [MeasurableSpace α] → Type v) (P : Type*) where
