@@ -15,8 +15,8 @@ scope = "leanprover-community"
 rev = "v4.37.0-rc1"
 
 [[require]]
-name = "sampler"
-git = "https://github.com/LeanMachineLearning/Sampler"
+name = "variates"
+git = "https://github.com/LeanMachineLearning/Variates"
 rev = "main"
 
 [[lean_lib]]

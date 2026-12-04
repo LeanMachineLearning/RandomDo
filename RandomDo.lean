@@ -10,8 +10,8 @@ public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.Lift
 public import RandomDo.MeasurableSpaceMonad.List
 public import RandomDo.Polymorphic.Distributions
-public import RandomDo.Polymorphic.SamplerIO
 public import RandomDo.Polymorphic.Scalar
+public import RandomDo.Polymorphic.VariatesIO
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
 public import RandomDo.Tactic.IsMarkov.Defs
