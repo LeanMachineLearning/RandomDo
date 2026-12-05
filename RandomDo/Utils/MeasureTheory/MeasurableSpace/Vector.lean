@@ -5,7 +5,7 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.List
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.List
 
 /-!
 # Measurable equivalence between vectors and tuples

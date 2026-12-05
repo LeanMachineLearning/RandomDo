@@ -1,7 +1,7 @@
 name = "RandomDo"
 defaultTargets = ["RandomDo"]
 lintDriver = "batteries/runLinter"
-testDriver = "Test"
+testDriver = "RandomDoTest"
 
 [leanOptions]
 pp.unicode.fun = true
@@ -14,18 +14,13 @@ name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.37.0-rc1"
 
-[[lean_lib]]
-name = "FFI"
-precompileModules = true
+[[require]]
+name = "variates"
+git = "https://github.com/LeanMachineLearning/Variates"
+rev = "main"
 
 [[lean_lib]]
 name = "RandomDo"
 
 [[lean_lib]]
-name = "Test"
-
-# Used to run the tests in `scripts`
-[[lean_exe]]
-name = "dump"
-root = "Dump"
-srcDir = "test_data"
+name = "RandomDoTest"
