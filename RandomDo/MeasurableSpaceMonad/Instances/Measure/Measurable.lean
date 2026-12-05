@@ -28,11 +28,18 @@ finite, so the lemmas for `let x ← _` and for loops ask for the finiteness of 
 * `Measurable.forInList_comp`: The statement of `Measurable.forInList` for a loop over a list read
   off the parameter. The body is then asked to be measurable jointly in the parameter and in the
   element.
+
+## Implementation notes
+
+The finiteness of a measure `μ` is stated as `μ univ ≠ ∞` rather than `IsFiniteMeasure μ`:
+`fun_prop` hands a hypothesis whose type is a class to instance search only, never to its
+discharger. Use `rdo_measurable`, whose discharger proves it.
 -/
 
 @[expose] public section
 
 open MeasureTheory ProbabilityTheory
+open scoped ENNReal
 
 namespace Measurable
 
@@ -44,9 +51,10 @@ variable {γ : Type*} [MeasurableSpace γ] {α β : Type u} [MeasurableSpace α]
 /-- Binding a measurable family of finite measures with a family that is measurable in the
 parameter and in the bound variable is measurable. -/
 @[fun_prop]
-lemma mBind {κ : γ → Measure α} (hκ : Measurable κ) (hfin : ∀ c, IsFiniteMeasure (κ c))
+lemma mBind {κ : γ → Measure α} (hκ : Measurable κ) (hfin : ∀ c, κ c Set.univ ≠ ∞)
     {η : γ → α → Measure β} (hη : Measurable fun p : γ × α ↦ η p.1 p.2) :
     Measurable fun c ↦ κ c >>=ₘ η c := by
+  have (c : γ) : IsFiniteMeasure (κ c) := ⟨(hfin c).lt_top⟩
   have := Kernel.isSFiniteKernel_of_isFiniteMeasure ⟨κ, hκ⟩
   simp only [mBind_def]
   exact Kernel.measurable_bind ⟨κ, hκ⟩ hη
@@ -75,7 +83,7 @@ private lemma loop_step {δ : Type*} [MeasurableSpace δ] {η : γ × ForInStep 
 /-- `forInList`, with the initial state of the loop as a second parameter. -/
 private lemma forInList_state {as : List ι}
     (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
-    (hfin : ∀ a ∈ as, ∀ c s, IsFiniteMeasure (f c a s)) :
+    (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
     Measurable fun p : γ × σ ↦ mForIn (m := Measure) as p.2 (f p.1) := by
   induction as with
   | nil =>
@@ -97,14 +105,14 @@ whose body is finite, is measurable in the parameter. -/
 @[fun_prop]
 lemma forInList {as : List ι} (hb : Measurable b)
     (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
-    (hfin : ∀ a ∈ as, ∀ c s, IsFiniteMeasure (f c a s)) :
+    (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) :=
   (forInList_state hf hfin).comp (f := fun c ↦ (c, b c)) (measurable_id.prodMk hb)
 
 @[fun_prop]
 lemma forInArray {as : Array ι} (hb : Measurable b)
     (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
-    (hfin : ∀ a ∈ as, ∀ c s, IsFiniteMeasure (f c a s)) :
+    (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) := by
   simp_rw [← Array.mForIn_toList]
   exact hb.forInList (fun a ha ↦ hf a (Array.mem_toList_iff.mp ha))
@@ -113,14 +121,14 @@ lemma forInArray {as : Array ι} (hb : Measurable b)
 @[fun_prop]
 lemma forInVector {n : ℕ} {as : Vector ι n} (hb : Measurable b)
     (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
-    (hfin : ∀ a ∈ as, ∀ c s, IsFiniteMeasure (f c a s)) :
+    (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) :=
   hb.forInArray (fun a h ↦ hf a (by simpa using h)) fun a h ↦ hfin a (by simpa using h)
 
 /-- `Measure.loopExit` is measurable jointly in the parameter of the body and in the initial state
 of the loop. -/
 private lemma loopExit_state {g : γ → σ → Measure (ForInStep σ)}
-    (hg : Measurable fun p : γ × σ ↦ g p.1 p.2) (hfin : ∀ c s, IsFiniteMeasure (g c s)) (n : ℕ) :
+    (hg : Measurable fun p : γ × σ ↦ g p.1 p.2) (hfin : ∀ c s, g c s Set.univ ≠ ∞) (n : ℕ) :
     Measurable fun p : γ × σ ↦ Measure.loopExit (g p.1) n p.2 := by
   induction n with
   | zero =>
@@ -139,7 +147,7 @@ private lemma loopExit_state {g : γ → σ → Measure (ForInStep σ)}
 whose body is finite, is measurable in the parameter. -/
 @[fun_prop]
 lemma forInLoop {f : γ → Unit → σ → Measure (ForInStep σ)} (hb : Measurable b)
-    (hf : Measurable fun p : γ × σ ↦ f p.1 () p.2) (hfin : ∀ c s, IsFiniteMeasure (f c () s)) :
+    (hf : Measurable fun p : γ × σ ↦ f p.1 () p.2) (hfin : ∀ c s, f c () s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn (m := Measure) Lean.Loop.mk (b c) (f c) := by
   simp only [Measure.mForIn_eq_loop, Measure.loop]
   refine Measure.measurable_sum.comp (Measurable.of_eval fun n ↦ ?_)
@@ -154,7 +162,7 @@ is measurable jointly in the parameter and in the element, and finite. -/
 @[fun_prop]
 lemma forInList_comp {as : γ → List ι} (has : Measurable as) (hb : Measurable b)
     (hf : Measurable fun p : (γ × ι) × σ ↦ f p.1.1 p.1.2 p.2)
-    (hfin : ∀ c a s, IsFiniteMeasure (f c a s)) :
+    (hfin : ∀ c a s, f c a s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn (m := Measure) (as c) (b c) (f c) := by
   have : Measurable fun q : (γ × σ) × List ι ↦ mForIn (m := Measure) q.2 q.1.2 (f q.1.1) := by
     refine measurable_of_prodList fun n ↦ ?_
@@ -167,7 +175,7 @@ lemma forInList_comp {as : γ → List ι} (has : Measurable as) (hb : Measurabl
 @[fun_prop]
 lemma forInArray_comp {as : γ → Array ι} (has : Measurable as) (hb : Measurable b)
     (hf : Measurable fun p : (γ × ι) × σ ↦ f p.1.1 p.1.2 p.2)
-    (hfin : ∀ c a s, IsFiniteMeasure (f c a s)) :
+    (hfin : ∀ c a s, f c a s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn (m := Measure) (as c) (b c) (f c) := by
   simp_rw [← Array.mForIn_toList]
   exact forInList_comp (measurable_toList.comp has) hb hf hfin
@@ -175,7 +183,7 @@ lemma forInArray_comp {as : γ → Array ι} (has : Measurable as) (hb : Measura
 @[fun_prop]
 lemma forInVector_comp {n : ℕ} {as : γ → Vector ι n} (has : Measurable as) (hb : Measurable b)
     (hf : Measurable fun p : (γ × ι) × σ ↦ f p.1.1 p.1.2 p.2)
-    (hfin : ∀ c a s, IsFiniteMeasure (f c a s)) :
+    (hfin : ∀ c a s, f c a s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn (m := Measure) (as c) (b c) (f c) :=
   forInArray_comp (by fun_prop) hb hf hfin
 

@@ -8,8 +8,8 @@ set_option linter.style.header false
 # The `rdo_measurable` tactic on `rdo` programs
 
 `rdo_measurable` proves that an `rdo` program depends measurably on its parameter. There is one
-test here per construct of `rdo`, per distribution, and per option of the tactic, and tests of the
-`@[rdo_measurable]` attribute.
+test here per construct of `rdo`, per distribution, and per option of the tactic, and tests of
+`rdo_subprob` and of the `@[rdo_measurable]` attribute.
 -/
 
 open MeasureTheory ProbabilityTheory
@@ -42,6 +42,18 @@ noncomputable def twoStep (c : ℝ) : Measure ℝ := rdo
 
 example : Measurable twoStep := by rdo_measurable
 
+/-- A draw from a program that draws, followed by code that reads the argument: the inner program
+is finite because it has mass at most `1`. -/
+noncomputable def drawFromDraw (c : ℝ) : Measure ℝ := rdo
+  let y ← (rdo
+    let x ← gaussianReal c 1
+    let w ← gaussianReal x 1
+    return w)
+  let z ← gaussianReal (y + c) 1
+  return z
+
+example : Measurable drawFromDraw := by rdo_measurable
+
 /-! ## Families given as hypotheses -/
 
 example {κ : ℝ → Measure ℝ} (hκ : Measurable κ) : Measurable fun c ↦ κ (c + 1) := by
@@ -51,6 +63,11 @@ example {κ : Kernel ℝ ℝ} [IsMarkovKernel κ] : Measurable fun c ↦ κ c >>
   rdo_measurable
 
 example {κ : ℝ → Measure ℝ} (hκ : Measurable κ) [∀ c, IsProbabilityMeasure (κ c)] :
+    Measurable fun c ↦ κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1 := by
+  rdo_measurable
+
+/-- A family of mass at most `1`, given as a hypothesis rather than by an instance. -/
+example {κ : ℝ → Measure ℝ} (hκ : Measurable κ) (hsub : ∀ c, κ c Set.univ ≤ 1) :
     Measurable fun c ↦ κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1 := by
   rdo_measurable
 
@@ -161,6 +178,44 @@ noncomputable def countUpVector (c : ℝ) : Measure ℝ := rdo
 
 example : Measurable countUpVector := by rdo_measurable
 
+/-- A draw in the body, from a distribution read off the argument. -/
+noncomputable def walkFor (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  for _ in List.range 3 rdo
+    let x ← gaussianReal c 1
+    s := s + x
+  return s
+
+example : Measurable walkFor := by rdo_measurable
+
+noncomputable def walkForArray (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  for x in #[1, 2] rdo
+    let y ← gaussianReal (c * x) 1
+    s := s + y
+  return s + c
+
+example : Measurable walkForArray := by rdo_measurable
+
+noncomputable def walkForVector (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  for x in #v[1, 2] rdo
+    let y ← gaussianReal (c * x) 1
+    s := s + y
+  return s + c
+
+example : Measurable walkForVector := by rdo_measurable
+
+/-- A draw from `exponential`, which is a probability measure or zero depending on its mean. -/
+noncomputable def waitFor (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  for _ in List.range 2 rdo
+    let x ← exponential (m := Measure) c
+    s := s + x
+  return s
+
+example : Measurable waitFor := by rdo_measurable
+
 /-! ## `for` over a collection read off the argument -/
 
 noncomputable def addAll (xs : List ℝ) : Measure ℝ := rdo
@@ -197,6 +252,15 @@ noncomputable def firstAbove (c : ℝ) : Measure ℝ := rdo
 
 example : Measurable firstAbove := by rdo_measurable
 
+/-- The code after the loop reads the argument. -/
+noncomputable def firstAboveOr (c : ℝ) : Measure ℝ := rdo
+  for i in List.range 3 rdo
+    if c < i then
+      return (i : ℝ)
+  return c
+
+example : Measurable firstAboveOr := by rdo_measurable
+
 /-! ## `while` and `repeat` -/
 
 /-- The initial state is read off the argument. -/
@@ -228,7 +292,7 @@ noncomputable def countPast (c : ℝ) : Measure ℝ := rdo
 
 example : Measurable countPast := by rdo_measurable
 
-/-- A draw in the body: the finiteness of the body is not proved by instances. -/
+/-- A draw in the body. -/
 noncomputable def walkTo (c : ℝ) : Measure ℝ := rdo
   let mut s : ℝ := 0
   while s < c rdo
@@ -236,21 +300,46 @@ noncomputable def walkTo (c : ℝ) : Measure ℝ := rdo
     s := s + x
   return s
 
-example : True := by
-  fail_if_success have : Measurable walkTo := by rdo_measurable
-  trivial
+example : Measurable walkTo := by rdo_measurable
 
-/-- Code after the loop that reads the argument: the finiteness of the loop is not proved by
-instances. -/
+/-- Code after the loop that reads the argument: the loop is finite without terminating. -/
 noncomputable def countToShift (c : ℝ) : Measure ℝ := rdo
   let mut s : ℝ := 0
   while s < c rdo
     s := s + 1
   return s + c
 
-example : True := by
-  fail_if_success have : Measurable countToShift := by rdo_measurable
+example : Measurable countToShift := by rdo_measurable
+
+/-! ## `rdo_subprob` -/
+
+example (c : ℝ) : twoStep c Set.univ ≤ 1 := by rdo_subprob
+
+/-- No termination argument is needed for a `while` loop. -/
+example (c : ℝ) : walkTo c Set.univ ≤ 1 := by rdo_subprob
+
+example (c : ℝ) : walkFor c Set.univ ≤ 1 := by rdo_subprob
+
+example (c : ℝ) : walkForArray c Set.univ ≤ 1 := by rdo_subprob
+
+example (c : ℝ) : walkForVector c Set.univ ≤ 1 := by rdo_subprob
+
+example {κ : ℝ → Measure ℝ} (hsub : ∀ c, κ c Set.univ ≤ 1) (c : ℝ) :
+    (κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1) Set.univ ≤ 1 := by
+  rdo_subprob
+
+/-- A continuation that is not known to be measurable: the bind may then have any mass. -/
+example (μ : Measure ℝ) [IsProbabilityMeasure μ] (g : ℝ → Measure ℝ)
+    [∀ x, IsProbabilityMeasure (g x)] : True := by
+  fail_if_success have : (μ >>=ₘ g) Set.univ ≤ 1 := by rdo_subprob
   trivial
+
+example (c : ℝ) : firstAboveOr c Set.univ ≤ 1 := by rdo_subprob
+
+-- The failure shows the goal that `rdo_subprob` could not prove.
+/-- error: `rdo_subprob` cannot prove that this program has mass at most `1` -/
+#guard_msgs (substring := true) in
+example : (volume : Measure ℝ) Set.univ ≤ 1 := by rdo_subprob
 
 /-! ## Looking through definitions, and the `fuel` argument -/
 

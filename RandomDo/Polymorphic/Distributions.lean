@@ -37,8 +37,8 @@ distributions of Mathlib.
 * `HasBinomial`: the binomial distribution of given number of trials and probability, `binomial`
   on `Measure`.
 
-On `Measure`, each distribution is a finite measure, and a measurable function of its parameters.
-These facts let `rdo_measurable` go through the draws of a program.
+On `Measure`, each distribution is a probability measure or zero, and a measurable function of its
+parameters. These facts let `rdo_measurable` and `rdo_subprob` go through the draws of a program.
 -/
 
 @[expose] public section
@@ -73,8 +73,8 @@ export HasExponential (exponential)
 noncomputable instance : HasExponential Measure ℝ ℝ where
   exponential s := expMeasure s⁻¹
 
-instance (s : ℝ) : IsFiniteMeasure (exponential (m := Measure) (R := ℝ) s) :=
-  inferInstanceAs <| IsFiniteMeasure (expMeasure s⁻¹)
+instance (s : ℝ) : IsZeroOrProbabilityMeasure (exponential (m := Measure) (R := ℝ) s) :=
+  inferInstanceAs <| IsZeroOrProbabilityMeasure (expMeasure s⁻¹)
 
 /-- A typeclass for monads that can draw from a uniform distribution on a set. -/
 class HasUniform (R : Type u) [MeasurableSpace R] where

@@ -9,10 +9,10 @@ public import Mathlib.Probability.Distributions.Exponential
 public import RandomDo.Utils.Probability.Distributions.Gamma
 
 /-!
-# Measurability and finiteness of the exponential distribution
+# Measurability and mass of the exponential distribution
 
-The exponential distribution is a measurable function of its rate, and a finite measure for every
-rate: a probability measure for a positive rate, and zero otherwise.
+The exponential distribution is a measurable function of its rate. It is a probability measure for
+a positive rate, and zero otherwise.
 -/
 
 @[expose] public section
@@ -25,7 +25,7 @@ namespace ProbabilityTheory
 lemma measurable_expMeasure : Measurable expMeasure :=
   measurable_gammaMeasure 1
 
-instance (r : ℝ) : IsFiniteMeasure (expMeasure r) := by
+instance (r : ℝ) : IsZeroOrProbabilityMeasure (expMeasure r) := by
   rcases lt_or_ge 0 r with hr | hr
   · have := isProbabilityMeasure_expMeasure hr
     infer_instance

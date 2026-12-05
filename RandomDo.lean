@@ -6,6 +6,7 @@ public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Basic
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure.SubProbability
 public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.Lift
