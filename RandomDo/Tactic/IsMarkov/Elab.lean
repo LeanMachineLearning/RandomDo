@@ -5,7 +5,7 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import RandomDo.Tactic.IsMarkov.Lemmas
+public import RandomDo.Markov.Basic
 public meta import Lean.Elab.Tactic.Basic
 
 /-!
@@ -15,7 +15,7 @@ This file implements `is_markov`, which proves that an `rdo` program is a Markov
 program taking no parameter, a probability measure.
 
 The tactic reads a program as a tree of `rdo` constructs. At each node it applies a lemma of
-`RandomDo.Tactic.IsMarkov.Lemmas` propagating the Markov property through that construct, and
+`RandomDo.Markov.Basic` propagating the Markov property through that construct, and
 recurses into the `IsMarkov` hypotheses that lemma leaves behind. The rest — the measurability side
 conditions the lemmas ask for, and the leaves the tactic was not taught about — is handed back to
 the user, after a last attempt by `fun_prop` and `assumption`. Definitions heading the program are
@@ -313,19 +313,14 @@ def shareDuplicateGoals (gs : List MVarId) : MetaM (List MVarId) := do
       kept := kept.push g
   return kept.toList
 
-/-- A program with no parameter denotes a probability measure as soon as the constant family it
-defines is a Markov kernel. -/
-lemma _root_.isProbabilityMeasure_of_isMarkov {α : Type*} [MeasurableSpace α] {μ : Measure α}
-    (h : IsMarkov fun _ : Unit ↦ μ) : IsProbabilityMeasure μ :=
-  h.isProbabilityMeasure ()
-
 /-- Bring a goal of the form `IsProbabilityMeasure μ` into the form `IsMarkov fun _ : Unit ↦ μ`, so
 that `isMarkovCore` can be applied. -/
 def toIsMarkovGoal (g : MVarId) : MetaM MVarId := do
   let target := (← instantiateMVars (← g.getType)).cleanupAnnotations
-  unless target.isAppOfArity ``IsProbabilityMeasure 3 do
-    return g
-  match ← g.applyConst ``isProbabilityMeasure_of_isMarkov with
+  let_expr IsProbabilityMeasure α mα μ := target | return g
+  -- The constant family is indexed by `Unit`.
+  let iff ← mkAppOptM ``IsMarkov.const_iff #[mkConst ``Unit, α, none, mα, none, μ]
+  match ← g.apply (← mkAppM ``Iff.mp #[iff]) with
   | [g'] => return g'
   | gs =>
     throwError "is_markov: expected one goal after the `IsProbabilityMeasure` step, \

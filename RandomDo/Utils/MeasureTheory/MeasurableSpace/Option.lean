@@ -12,39 +12,31 @@ public import Mathlib.MeasureTheory.MeasurableSpace.Embedding
 
 Equip `Option α` with the largest σ-algebra making `some` measurable. This is the disjoint-union
 measurable structure, with `none` as the additional point. We also prove measurability of
-`some`, `isSome`, and `getD`, and characterize measurability of functions on options.
+`some`, `isSome`, and `getD`, characterize measurability of functions on options, and prove
+measurability of the case analysis `Break.runK` that a `do` block performs after a loop.
 -/
 
 @[expose] public section
-
-namespace Option
-
-variable {α : Type*} [MeasurableSpace α]
-
-instance instMeasurableSpace : MeasurableSpace (Option α) :=
-  MeasurableSpace.map some inferInstance
-
-@[simp] theorem measurableSet_iff {s : Set (Option α)} :
-    MeasurableSet s ↔ MeasurableSet (some ⁻¹' s) := Iff.rfl
-
-@[fun_prop] theorem measurable_some : Measurable (some : α → Option α) := fun _ hs => hs
-
-/-- A function on `Option` is measurable when its restriction to `some` is measurable. -/
-@[fun_prop] theorem measurable_fun {β : Type*} [MeasurableSpace β] {f : Option α → β}
-    (hf : Measurable (fun a => f (some a))) : Measurable f :=
-  fun _ hs => hf hs
-
-end Option
 
 open MeasureTheory Set
 
 variable {α : Type*} [MeasurableSpace α]
 
-theorem measurableSet_option_iff {s : Set (Option α)} :
+instance Option.instMeasurableSpace : MeasurableSpace (Option α) :=
+  MeasurableSpace.map some inferInstance
+
+@[simp] theorem measurableSet_option_iff {s : Set (Option α)} :
     MeasurableSet s ↔ MeasurableSet (some ⁻¹' s) := Iff.rfl
 
-theorem measurable_option_iff {Y : Type*} [MeasurableSpace Y] {f : Option α → Y} :
+theorem measurable_option_iff {β : Type*} [MeasurableSpace β] {f : Option α → β} :
     Measurable f ↔ Measurable (f ∘ some) := Iff.rfl
+
+/-- A function on `Option` is measurable when its restriction to `some` is measurable. This is the
+form of `measurable_option_iff` that `fun_prop` can use. -/
+@[fun_prop]
+theorem measurable_fun_option {β : Type*} [MeasurableSpace β] {f : Option α → β}
+    (hf : Measurable fun a ↦ f (some a)) : Measurable f :=
+  measurable_option_iff.2 hf
 
 @[fun_prop]
 lemma measurable_some : Measurable (some : α → Option α) := fun _ hs ↦ hs
@@ -63,5 +55,28 @@ lemma measurable_isSome : Measurable (Option.isSome : Option α → Bool) :=
 @[fun_prop]
 lemma measurable_getD (a : α) : Measurable (fun o : Option α ↦ o.getD a) :=
   measurable_option_iff.2 measurable_id
+
+/-- The case analysis `Break.runK` that an `rdo` block performs on the value returned early from a
+loop is measurable as soon as both of its branches are. -/
+@[fun_prop]
+lemma Measurable.breakRunK {β δ : Type*} [MeasurableSpace β] [MeasurableSpace δ]
+    {o : δ → Option α} (ho : Measurable o) {breakK : δ → β} {successK : δ → α → β}
+    (h_break : Measurable breakK) (h_success : Measurable fun p : δ × α ↦ successK p.1 p.2) :
+    Measurable fun d ↦ Break.runK (o d) (fun _ ↦ breakK d) (successK d) := by
+  rcases isEmpty_or_nonempty α with hα | ⟨⟨a₀⟩⟩
+  · have key : (fun d ↦ Break.runK (o d) (fun _ ↦ breakK d) (successK d)) = breakK := by
+      funext d
+      cases h : o d with
+      | none => simp [Break.runK]
+      | some a => exact hα.elim a
+    rw [key]
+    exact h_break
+  · have key : (fun d ↦ Break.runK (o d) (fun _ ↦ breakK d) (successK d)) =
+        fun d ↦ if (o d).isSome then successK d ((o d).getD a₀) else breakK d := by
+      funext d
+      cases h : o d <;> simp [Break.runK]
+    rw [key]
+    exact Measurable.ite ((measurable_isSome.comp ho) (measurableSet_singleton true)) (by fun_prop)
+      h_break
 
 end

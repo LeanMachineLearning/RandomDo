@@ -50,14 +50,21 @@ lemma measurable {κ : γ → Measure α} [IsMarkov κ] : Measurable κ :=
 lemma const {μ : Measure α} (h : IsProbabilityMeasure μ) : IsMarkov fun _ : γ ↦ μ :=
   ⟨measurable_const, fun _ ↦ h⟩
 
+lemma const_iff [Nonempty γ] {μ : Measure α} :
+    IsMarkov (fun _ : γ ↦ μ) ↔ IsProbabilityMeasure μ :=
+  ⟨fun h ↦ h.isProbabilityMeasure (Classical.arbitrary γ), const⟩
+
 /-- A family of measures `κ : γ → Measure α` endowed with `IsMarkov` is also a `Kernel` endowed
 with `IsMarkovKernel`. -/
 def toKernel (κ : γ → Measure α) [IsMarkov κ] : Kernel γ α :=
   ⟨κ, IsMarkov.measurable⟩
 
+@[simp]
+lemma coe_toKernel (κ : γ → Measure α) [IsMarkov κ] : ⇑(toKernel κ) = κ := rfl
+
 instance (κ : γ → Measure α) [IsMarkov κ] : IsMarkovKernel (IsMarkov.toKernel κ) := by
   refine ⟨fun s ↦ ?_⟩
-  simpa [IsMarkov.toKernel] using IsMarkov.isProbabilityMeasure s
+  simpa using IsMarkov.isProbabilityMeasure s
 
 lemma congr {κ η : γ → Measure α} [hη : IsMarkov η] (h : ∀ c, κ c = η c) : IsMarkov κ :=
   funext h ▸ hη
