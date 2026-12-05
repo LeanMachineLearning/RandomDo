@@ -63,6 +63,9 @@ instance : LawfulMeasurableSpaceMonad Measure where
   mPure_mBind x _ hf := Measure.dirac_bind hf x
   mBind_assoc _ _ _ hf hg := Measure.bind_bind hf.aemeasurable hg.aemeasurable
 
+instance {α : Type*} [MeasurableSpace α] (a : α) : IsProbabilityMeasure (mPure a : Measure α) :=
+  inferInstanceAs <| IsProbabilityMeasure (Measure.dirac a)
+
 namespace Measure
 
 variable {α β : Type*} [MeasurableSpace α]

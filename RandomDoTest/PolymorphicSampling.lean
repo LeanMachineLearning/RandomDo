@@ -1,6 +1,6 @@
 module
 
-public import RandomDoTest.IsMarkov
+public import RandomDoTest.RDoMeasurable
 public meta import RandomDo
 import Batteries.Data.Float.Basic
 import Lean.Elab.Command
@@ -11,16 +11,16 @@ set_option linter.style.header false
 # Polymorphic `rdo` programs
 
 The programs of `Test.Computable`, written once over an arbitrary `MeasurableSpaceMonad` `m` and
-drawing through `HasGaussian` and `HasBernoulli`. Read at `m := Measure`, each one is a probability
-measure, checked by `is_markov`, and is the program of `Test.IsMarkov` when there is one. Run at
-`m := VariatesIO`, it samples.
+drawing through the distributions of `RandomDo.Polymorphic.Distributions`. Read at `m := Measure`,
+each one is the program of `Test.RDoMeasurable` when there is one, and a program with a parameter
+is measurable in it, checked by `rdo_measurable`. Run at `m := VariatesIO`, it samples.
 -/
 
 @[expose] public section
 
 namespace Test.Polymorphic
 
-open Test.IsMarkov Lean.Elab.Command MeasureTheory ProbabilityTheory
+open Lean.Elab.Command MeasureTheory ProbabilityTheory
 
 universe v
 
@@ -39,7 +39,11 @@ def sumTwo [HasGaussian m R V R] : m R := rdo
   let y ← gaussian (m := m) (0 : R) (1 : V)
   return x + y
 
-example : sumTwo (m := Measure) (R := ℝ) (V := NNReal) = Test.IsMarkov.sumTwo := rfl
+example : sumTwo (m := Measure) (R := ℝ) (V := NNReal) = (rdo
+      let x ← gaussianReal 0 1
+      let y ← gaussianReal 0 1
+      return x + y : Measure ℝ) :=
+  rfl
 
 run_cmd logPolymorphic (sumTwo (m := VariatesIO) (R := Float) (V := Float))
 
@@ -48,16 +52,15 @@ def unfoldSumTwo [HasGaussian m R V R] : m R := rdo
   let x ← gaussian (m := m) (0 : R) (1 : V)
   return x + y
 
-example : IsProbabilityMeasure (unfoldSumTwo (m := Measure) (R := ℝ) (V := NNReal)) := by
-  is_markov
-
 run_cmd logPolymorphic (unfoldSumTwo (m := VariatesIO) (R := Float) (V := Float))
 
 def centred [HasGaussian m R V R] (c : R) : m R := rdo
   let x ← gaussian (m := m) c (1 : V)
   return x
 
-example : centred (m := Measure) (R := ℝ) (V := NNReal) = Test.IsMarkov.centred := rfl
+example : centred (m := Measure) (R := ℝ) (V := NNReal) = Test.RDoMeasurable.centred := rfl
+
+example : Measurable (centred (m := Measure) (R := ℝ) (V := NNReal)) := by rdo_measurable
 
 run_cmd logPolymorphic (centred (m := VariatesIO) (R := Float) (V := Float) 20)
 
@@ -69,7 +72,9 @@ def branchOn [LT R] [DecidableLT R] [HasGaussian m R V R] (c : R) : m R := rdo
     let x ← gaussian (m := m) (0 : R) (1 : V)
     return x
 
-example : branchOn (m := Measure) (R := ℝ) (V := NNReal) = Test.IsMarkov.branchOn := rfl
+example : branchOn (m := Measure) (R := ℝ) (V := NNReal) = Test.RDoMeasurable.branchOn := rfl
+
+example : Measurable (branchOn (m := Measure) (R := ℝ) (V := NNReal)) := by rdo_measurable
 
 run_cmd logPolymorphic (branchOn (m := VariatesIO) (R := Float) (V := Float) 20)
 
@@ -79,7 +84,7 @@ def coin [HasBernoulli m R] (p : R) : m Bool := rdo
   let b ← bernoulli (m := m) p
   return b
 
-example : IsProbabilityMeasure (coin (m := Measure) (1 / 2 : ℝ)) := by is_markov
+example : Measurable (coin (m := Measure) (R := ℝ)) := by rdo_measurable
 
 run_cmd logPolymorphic (coin (m := VariatesIO) (0.5 : Float))
 
@@ -100,8 +105,6 @@ def twoCoins [HasBernoulli m R] (p : R) : m Bool := rdo
   let y ← coin (m := m) p
   return x && y
 
-example : IsProbabilityMeasure (twoCoins (m := Measure) (1 / 2 : ℝ)) := by is_markov
-
 run_cmd logPolymorphic (twoCoins (m := VariatesIO) (0.5 : Float))
 
 def ex1 [HasGaussian m R V R] : m R := rdo
@@ -110,8 +113,6 @@ def ex1 [HasGaussian m R V R] : m R := rdo
     let y ← gaussian (m := m) (0 : R) (1 : V)
     x := x + y
   return x
-
-example : IsProbabilityMeasure (ex1 (m := Measure) (R := ℝ) (V := NNReal)) := by is_markov
 
 run_cmd logPolymorphic (ex1 (m := VariatesIO) (R := Float) (V := Float))
 
@@ -124,6 +125,8 @@ def waitingTime [HasExponential m R R] (s : R) : m R := rdo
 example : IsProbabilityMeasure (exponential (m := Measure) (R := ℝ) (2 : ℝ)) :=
   isProbabilityMeasure_expMeasure (by norm_num)
 
+example : Measurable (waitingTime (m := Measure) (R := ℝ)) := by rdo_measurable
+
 run_cmd logPolymorphic (waitingTime (m := VariatesIO) (2 : Float))
 
 def uniformUnit [HasUniformInterval m R] : m R := rdo
@@ -132,6 +135,8 @@ def uniformUnit [HasUniformInterval m R] : m R := rdo
 
 example : IsProbabilityMeasure (uniformInterval (m := Measure) (0 : ℝ) 1) :=
   cond_isProbabilityMeasure_of_finite (by simp) (by simp)
+
+example : Measurable fun c : ℝ ↦ uniformInterval (m := Measure) c (c + 1) := by rdo_measurable
 
 run_cmd logPolymorphic (uniformUnit (m := VariatesIO) (R := Float))
 
@@ -145,6 +150,9 @@ example : IsProbabilityMeasure (uniformInterval (m := Measure) (1 : ℤ) 7) :=
 example : IsProbabilityMeasure (uniformInterval (m := Measure) (1 : ℕ) 7) :=
   isProbabilityMeasure_uniformOn' (Set.finite_Ico 1 7) ⟨1, by simp⟩ (by measurability)
 
+example : Measurable fun n : ℕ ↦ uniformInterval (m := Measure) n (2 * n + 1) := by
+  rdo_measurable
+
 run_cmd logPolymorphic (die (m := VariatesIO) (N := ℤ))
 
 run_cmd logPolymorphic (die (m := VariatesIO) (N := ℕ))
@@ -155,6 +163,8 @@ def successes [HasBinomial m R] (p : R) : m ℕ := rdo
 
 example : IsProbabilityMeasure (binomial (m := Measure) 10 (1 / 2 : ℝ)) :=
   isProbabilityMeasure_binomial
+
+example : Measurable (successes (m := Measure) (R := ℝ)) := by rdo_measurable
 
 run_cmd logPolymorphic (successes (m := VariatesIO) (0.5 : Float))
 

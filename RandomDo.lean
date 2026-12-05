@@ -1,12 +1,11 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
-public import RandomDo.Markov.Basic
-public import RandomDo.Markov.Defs
 public import RandomDo.MeasurableSpaceMonad.Defs
 public import RandomDo.MeasurableSpaceMonad.ForIn
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable
 public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.Lift
@@ -16,8 +15,7 @@ public import RandomDo.Polymorphic.Scalar
 public import RandomDo.Polymorphic.VariatesIO
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
-public import RandomDo.Tactic.IsMarkov.Deriving
-public import RandomDo.Tactic.IsMarkov.Elab
+public import RandomDo.Tactic.RDoMeasurable
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Embedding
@@ -28,8 +26,13 @@ public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Option
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.StdGen
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Vector
 public import RandomDo.Utils.MeasureTheory.Measure.GiryMonad
+public import RandomDo.Utils.Probability.ConditionalProbability
 public import RandomDo.Utils.Probability.Distributions.Bernoulli
+public import RandomDo.Utils.Probability.Distributions.Binomial
+public import RandomDo.Utils.Probability.Distributions.Exponential
+public import RandomDo.Utils.Probability.Distributions.Gamma
 public import RandomDo.Utils.Probability.Kernel.MeasurableLIntegral
+public import RandomDo.Utils.Probability.Kernel.WithDensity
 public import RandomDo.WP.ForIn
 public import RandomDo.WP.MeasurableSpaceMonad
 public import RandomDo.WP.Measure
