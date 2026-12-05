@@ -197,6 +197,61 @@ noncomputable def firstAbove (c : ℝ) : Measure ℝ := rdo
 
 example : Measurable firstAbove := by rdo_measurable
 
+/-! ## `while` and `repeat` -/
+
+/-- The initial state is read off the argument. -/
+noncomputable def countFrom (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  while s < 10 rdo
+    s := s + 1
+  return s
+
+example : Measurable countFrom := by rdo_measurable
+
+/-- The condition is read off the argument. -/
+noncomputable def countTo (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  while s < c rdo
+    s := s + 1
+  return s
+
+example : Measurable countTo := by rdo_measurable
+
+/-- A `repeat` loop left by `break`, whose exit test reads the argument. -/
+noncomputable def countPast (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  repeat rdo
+    if c < s then
+      break
+    s := s + 1
+  return s
+
+example : Measurable countPast := by rdo_measurable
+
+/-- A draw in the body: the finiteness of the body is not proved by instances. -/
+noncomputable def walkTo (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  while s < c rdo
+    let x ← gaussianReal 1 1
+    s := s + x
+  return s
+
+example : True := by
+  fail_if_success have : Measurable walkTo := by rdo_measurable
+  trivial
+
+/-- Code after the loop that reads the argument: the finiteness of the loop is not proved by
+instances. -/
+noncomputable def countToShift (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  while s < c rdo
+    s := s + 1
+  return s + c
+
+example : True := by
+  fail_if_success have : Measurable countToShift := by rdo_measurable
+  trivial
+
 /-! ## Looking through definitions, and the `fuel` argument -/
 
 noncomputable def layerOne (c : ℝ) : Measure ℝ := twoStep c
