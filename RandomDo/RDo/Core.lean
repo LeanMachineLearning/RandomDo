@@ -6,9 +6,10 @@ Authors: David Ledvinka
 module
 
 public meta import Lean.Elab.BuiltinDo
+public import RandomDo.MeasurableSpaceMonad.Defs
+
 meta import Lean.Elab.Tactic.Do.Contract
 meta import RandomDo.WP.MeasurableSpaceMonad
-public import RandomDo.MeasurableSpaceMonad.Defs
 
 /-!
 # `rdo` notation

@@ -5,8 +5,8 @@ Authors: Gaëtan Serré, David Ledvinka
 -/
 module
 
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Collections
-public import RandomDo.ForMathlib.MeasureTheory.MeasurableSpace.Embedding
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Embedding
 public import Mathlib.MeasureTheory.MeasurableSpace.Prod
 
 /-!
