@@ -654,9 +654,9 @@ c : ℝ
 noncomputable def onSet (S : Set ℝ) [DecidablePred (· ∈ S)] (c : ℝ) : Measure ℝ :=
   if c ∈ S then Measure.dirac 1 else Measure.dirac 0
 
-example : True := by
-  fail_if_success exact (measurable_onSet : _)
-  trivial
+/-- error: Unknown identifier `measurable_onSet` -/
+#guard_msgs in
+#check measurable_onSet
 
 end Test.RDoMeasurable
 

@@ -282,6 +282,20 @@ noncomputable def notMeasure (c : ℝ) : ℝ := c
 @[local rdo_prob]
 noncomputable def localAttr (c : ℝ) : Measure ℝ := Measure.dirac c
 
+-- When `rdo_prob` leaves goals, the attribute fails and adds nothing.
+/--
+error: unsolved goals
+c : ℝ
+⊢ 0 < c
+-/
+#guard_msgs in
+@[rdo_prob]
+noncomputable def exponentialOf (c : ℝ) : Measure ℝ := exponential (m := Measure) c
+
+/-- error: Unknown identifier `isProbabilityMeasure_exponentialOf` -/
+#guard_msgs in
+#check isProbabilityMeasure_exponentialOf
+
 -- When `rdo_prob` fails, the attribute reports the failure and adds no instance.
 /--
 error: `rdo_prob` made no progress
@@ -290,9 +304,9 @@ error: `rdo_prob` made no progress
 @[rdo_prob]
 noncomputable def lebesgue : Measure ℝ := volume
 
-example : True := by
-  fail_if_success exact (isProbabilityMeasure_lebesgue : _)
-  trivial
+/-- error: Unknown identifier `isProbabilityMeasure_lebesgue` -/
+#guard_msgs in
+#check isProbabilityMeasure_lebesgue
 
 noncomputable def test : Measure ℝ := rdo
   let x ← uniformInterval (1 : ℝ) 2

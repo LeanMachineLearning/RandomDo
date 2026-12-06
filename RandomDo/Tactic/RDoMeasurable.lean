@@ -202,10 +202,16 @@ def withProgram {α : Type} (attr : String) (declName : Name) (k : Array Expr �
     k args (mkAppN (mkConst declName (info.levelParams.map .param)) args)
 
 /-- Prove `goal` with the tactic `tac`. Fail, rather than give a proof with `sorry`, when `tac`
-fails or leaves goals. -/
+fails or leaves goals, which are reported. The tactic runs on the goal itself, rather than in a
+`by` block whose proof a module would move to an auxiliary lemma, out of the sight of
+`Expr.hasSyntheticSorry`. -/
 def proveWith (goal : Expr) (tac : TSyntax `tactic) : MetaM Expr := do
-  let proof ← Term.TermElabM.run' <| Term.withoutErrToSorry do
-    instantiateMVars (← Term.elabTermAndSynthesize (← `(by $tac:tactic)) goal)
+  let g ← mkFreshExprSyntheticOpaqueMVar goal
+  let left ← Term.TermElabM.run' <| Term.withoutErrToSorry <| Tactic.run g.mvarId! (evalTactic tac)
+  unless left.isEmpty do
+    Term.reportUnsolvedGoals left
+    throwAbortCommand
+  let proof ← instantiateMVars g
   if proof.hasSyntheticSorry then throwAbortCommand
   return proof
 
