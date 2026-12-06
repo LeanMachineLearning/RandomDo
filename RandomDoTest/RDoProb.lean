@@ -61,6 +61,10 @@ example (c : ℝ) : IsProbabilityMeasure (shiftByCoin c) := by rdo_prob
 
 example (c : ℝ) : IsProbabilityMeasure (pickByTwo c) := by rdo_prob
 
+example (c : ℝ) : IsProbabilityMeasure (signByCoin c) := by rdo_prob
+
+example (c : ℝ) : IsProbabilityMeasure (walkByCoin c) := by rdo_prob
+
 /-- A branch that `rdo_prob` cannot prove is handed back. -/
 example (μ : Measure ℝ) (h : μ Set.univ = 1) (n : ℕ) : IsProbabilityMeasure (pickOr μ n) := by
   rdo_prob

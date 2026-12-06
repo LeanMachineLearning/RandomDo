@@ -178,12 +178,23 @@ noncomputable def pickByArg (n : ℕ) : Measure ℝ := rdo
   | 0 => gaussianReal 2 3
   | _ => gaussianReal 0 1
 
+/-- `fun_prop` proves it, since `ℕ` is countable. -/
+example : Measurable pickByArg := by rdo_measurable
+
+/-- A `match` whose second branch is the measure `μ`, for the tests of `rdo_prob`. -/
+noncomputable def pickOr (μ : Measure ℝ) (n : ℕ) : Measure ℝ := rdo
+  match n with
+  | 0 => gaussianReal 0 1
+  | _ => μ
+
 /-- A `match` on a draw. -/
 noncomputable def shiftByCoin (c : ℝ) : Measure ℝ := rdo
   let b ← bernoulli (m := Measure) (1 / 2 : ℝ)
   match b with
   | true => return c
   | false => return c + 1
+
+example : Measurable shiftByCoin := by rdo_measurable
 
 /-- A `match` on two draws, with a draw in a branch. -/
 noncomputable def pickByTwo (c : ℝ) : Measure ℝ := rdo
@@ -194,17 +205,133 @@ noncomputable def pickByTwo (c : ℝ) : Measure ℝ := rdo
   | true, _ + 1 => return c + 1
   | false, k => gaussianReal (c + k) 1
 
-/-- A `match` whose second branch is the measure `μ`. -/
-noncomputable def pickOr (μ : Measure ℝ) (n : ℕ) : Measure ℝ := rdo
-  match n with
-  | 0 => gaussianReal 0 1
-  | _ => μ
+/-- The two values matched on are fixed one after the other. -/
+example : Measurable pickByTwo := by rdo_measurable
 
-/-- `rdo_measurable` does not split a `match`: it hands it back. -/
-example : Measurable shiftByCoin := by
+/-- A `match` on a draw, followed by the draw of a real number. -/
+noncomputable def signByCoin (c : ℝ) : Measure ℝ := rdo
+  let b ← bernoulli (m := Measure) (1 / 2 : ℝ)
+  let x ← gaussianReal c 1
+  match b with
+  | true => return x
+  | false => return -x
+
+example : Measurable signByCoin := by rdo_measurable
+
+/-- A `match` on the countable component of the argument, after a draw. -/
+noncomputable def addByPair (p : ℕ × ℝ) : Measure ℝ := rdo
+  let x ← gaussianReal p.2 1
+  match p.1 with
+  | 0 => return x
+  | _ => return x + p.1
+
+example : Measurable addByPair := by rdo_measurable
+
+/-- A `match` in the body of a loop, whose branches read the state. -/
+noncomputable def walkByCoin (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  for _ in List.range 3 rdo
+    let b ← bernoulli (m := Measure) (1 / 2 : ℝ)
+    match b with
+    | true => s := s + 1
+    | false => s := s - 1
+  return s
+
+example : Measurable walkByCoin := by rdo_measurable
+
+/-! ### A `match` on a computed value -/
+
+/-- A `match` on a value of type `Bool` computed from a draw of type `ℕ`. The draw is fixed, rather
+than the `Bool`, whose measurability `fun_prop` does not prove. -/
+noncomputable def shiftIfZero (c : ℝ) : Measure ℝ := rdo
+  let n ← binomial (m := Measure) 3 (1 / 2 : ℝ)
+  match decide (n = 0) with
+  | true => return c
+  | false => return c + n
+
+example : Measurable shiftIfZero := by rdo_measurable
+
+/-- A `match` on an `if` that reads a draw. The `Decidable` instance of the `if` reads the draw
+too. -/
+noncomputable def shiftIfNonzero (c : ℝ) : Measure ℝ := rdo
+  let n ← binomial (m := Measure) 3 (1 / 2 : ℝ)
+  match (if n = 0 then none else some n) with
+  | some k => return c + k
+  | none => return c
+
+example : Measurable shiftIfNonzero := by rdo_measurable
+
+/-- A `match` on a value of type `Option ℕ` computed from a real number. -/
+noncomputable def shiftIfPos (c : ℝ) : Measure ℝ := rdo
+  let x ← gaussianReal c 1
+  match (if 0 < x then some 1 else none : Option ℕ) with
+  | some k => return x + k
+  | none => return x
+
+example : Measurable shiftIfPos := by rdo_measurable
+
+/-- A `match` on a value of type `Bool` computed from a real number: the measurability of this value
+is handed back. -/
+example : Measurable fun c : ℝ ↦ (rdo
+    let x ← gaussianReal c 1
+    match decide (x < 0) with
+    | true => return -x
+    | false => return x : Measure ℝ) := by
   rdo_measurable
-  refine measurable_from_prod_countable_left fun b ↦ ?_
-  cases b <;> rdo_measurable
+  guard_target =ₛ Measurable fun p : ℝ × ℝ ↦ decide (p.2 < 0)
+  refine measurable_to_bool ?_
+  simp only [Set.preimage, Set.mem_singleton_iff, decide_eq_true_eq]
+  exact measurableSet_lt measurable_snd measurable_const
+
+/-- A type without a `MeasurableSpace`. -/
+inductive Color
+  | red
+  | blue
+
+/-- A `match` on a value of type `Color` computed from a draw. -/
+noncomputable def shiftByColor (c : ℝ) : Measure ℝ := rdo
+  let n ← binomial (m := Measure) 3 (1 / 2 : ℝ)
+  match (if n = 0 then Color.red else Color.blue) with
+  | .red => return c
+  | .blue => gaussianReal (c + n) 1
+
+example : Measurable shiftByColor := by rdo_measurable
+
+/-- A `match` on a value of type `Color` computed from the countable component of the argument. -/
+noncomputable def pickByPair (p : ℕ × ℝ) : Measure ℝ := rdo
+  match (if p.1 = 0 then Color.red else Color.blue) with
+  | .red => gaussianReal p.2 1
+  | .blue => gaussianReal 0 1
+
+example : Measurable pickByPair := by rdo_measurable
+
+/-- The color of a pair of natural numbers. -/
+def colorOf (p : ℕ × ℕ) : Color :=
+  if p.1 = p.2 then .red else .blue
+
+/-- A `match` on a value of type `Color` computed from the whole argument. -/
+noncomputable def pickByColorOf (p : ℕ × ℕ) : Measure ℝ := rdo
+  match colorOf p with
+  | .red => gaussianReal 0 1
+  | .blue => gaussianReal 1 1
+
+/-- `measurable_of_countable` proves it, since `ℕ × ℕ` is countable. -/
+example : Measurable pickByColorOf := by rdo_measurable
+
+/-- A `match` on a value of type `Option ℝ` computed from a real number. -/
+noncomputable def shiftIfNeg (c : ℝ) : Measure ℝ := rdo
+  let x ← gaussianReal 0 1
+  match (if x < 0 then some x else none) with
+  | some y => return y + c
+  | none => return c
+
+-- `rdo_measurable` cannot split the `match` of `shiftIfNeg`, so it hands back the goal about
+-- `shiftIfNeg`, which is the main goal: it makes no progress.
+/--
+error: `rdo_measurable` made no progress
+-/
+#guard_msgs in
+example : Measurable shiftIfNeg := by rdo_measurable
 
 /-! ## `for` over a fixed collection -/
 

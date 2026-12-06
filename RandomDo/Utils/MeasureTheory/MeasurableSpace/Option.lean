@@ -11,9 +11,10 @@ public import Mathlib.MeasureTheory.MeasurableSpace.Embedding
 # The measurable space on `Option`
 
 Equip `Option α` with the largest σ-algebra making `some` measurable. This is the disjoint-union
-measurable structure, with `none` as the additional point. We also prove measurability of
-`some`, `isSome`, and `getD`, characterize measurability of functions on options, and prove
-measurability of the case analysis `Break.runK` that a `do` block performs after a loop.
+measurable structure, with `none` as the additional point. Its singletons are measurable when
+those of `α` are. We also prove measurability of `some`, `isSome`, and `getD`, characterize
+measurability of functions on options, and prove measurability of the case analysis `Break.runK`
+that a `do` block performs after a loop.
 -/
 
 @[expose] public section
@@ -27,6 +28,12 @@ instance Option.instMeasurableSpace : MeasurableSpace (Option α) :=
 
 @[simp] theorem measurableSet_option_iff {s : Set (Option α)} :
     MeasurableSet s ↔ MeasurableSet (some ⁻¹' s) := Iff.rfl
+
+instance Option.instMeasurableSingletonClass [MeasurableSingletonClass α] :
+    MeasurableSingletonClass (Option α) where
+  measurableSet_singleton
+    | none => by simp [Set.preimage]
+    | some a => by simp [Set.preimage]
 
 theorem measurable_option_iff {β : Type*} [MeasurableSpace β] {f : Option α → β} :
     Measurable f ↔ Measurable (f ∘ some) := Iff.rfl

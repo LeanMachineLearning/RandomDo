@@ -10,11 +10,10 @@ public import Mathlib.MeasureTheory.MeasurableSpace.Constructions
 /-!
 # Measurable space constructions
 
-This file adds measurability of `Id.run` and `Fin.cons`, measurable singletons for `ULift`,
-and joint measurability of function-valued maps when the second argument ranges over a countable
-space with measurable singletons. It also provides `Measurable.congr` for replacing a measurable
-function by a pointwise equal function. It registers `Measurable.ite` with `fun_prop`, and gives
-`Measurable.dite_setOf`, a form of `Measurable.dite` that `fun_prop` can use.
+Measurability results missing from `Mathlib.MeasureTheory.MeasurableSpace.Constructions`, mostly
+for maps reading a value of a countable type with measurable singletons, such as
+`measurable_bind_of_countable`, and forms of `Measurable.ite` and `Measurable.dite` that `fun_prop`
+can use.
 -/
 
 @[expose] public section
@@ -52,6 +51,14 @@ a countable space with measurable singletons. -/
 theorem Measurable.uncurry [Countable β] [MeasurableSingletonClass β]
     {f : α → β → γ} (hf : Measurable f) : Measurable (Function.uncurry f) :=
   measurable_from_prod_countable_left fun _ ↦ hf.eval
+
+/-- A function reading a measurable value `d a` of a countable type, then applying the measurable
+function `F (d a)`, is measurable. This is `MeasureTheory.SimpleFunc.measurable_bind` for a
+measurable `d` rather than a simple function. -/
+theorem measurable_bind_of_countable [Countable β] [MeasurableSingletonClass β]
+    {F : β → α → γ} (hF : ∀ b, Measurable (F b)) {d : α → β} (hd : Measurable d) :
+    Measurable fun a ↦ F (d a) a :=
+  (Measurable.of_eval hF).uncurry.comp (measurable_id.prodMk hd)
 
 /-- A `dite` on a measurable predicate is measurable when each branch is measurable on the
 subtype where it is taken. This is `Measurable.dite` for `s = {a | p a}`, in the form `fun_prop`

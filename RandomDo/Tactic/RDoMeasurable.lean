@@ -45,10 +45,15 @@ syntax (name := rdoSubprob) "rdo_subprob" optConfig : tactic
 /-- `rdo_measurable` proves that an `rdo` program in the `Measure` monad depends measurably on its
 parameter, that is, a goal `Measurable prog`.
 
-It walks through the constructs of the program, proves the leaves with `fun_prop`, and looks
-through the definitions it meets. It hands back the goals it cannot prove, such as the
-measurability of the set where the condition of an `if` holds. It does not split a `match`, and
-hands back the measurability of a `match` that `fun_prop` does not prove.
+It walks through the constructs of the program, proves the leaves with `fun_prop`, or with
+`measurable_of_countable` when the parameter has a countable type, and looks through the
+definitions it meets. It hands back the goals it cannot prove, such as the
+measurability of the set where the condition of an `if` holds.
+
+It splits a `match` on a value computed from the last values drawn, whatever its type, when these
+values have countable types such as `Bool` or `ℕ`. It also splits a `match` on a value of a
+countable type with measurable singletons, such as `Bool`, `ℕ` or `Option ℕ`, and then hands back
+the measurability of this value when it cannot prove it.
 
 * `rdo_measurable [f, g]` also unfolds the definitions `f` and `g` in the leaves, as
   `fun_prop [f, g]` does.
@@ -102,6 +107,33 @@ def subprobSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
         ``Measure.mForIn_vector_apply_univ_le_one, ``Measure.mForIn_loop_apply_univ_le_one])
     leaf := ← `(tactic| first | exact prob_le_one | solve_by_elim only [*]) }
 
+/-- Take apart a goal `Measurable fun a ↦ match d a, … with …`, where the value `d a` matched on
+depends on `a`, by `measurable_bind_of_countable`. Return the goals that the function is measurable
+for each value `i` matched on, `∀ i, Measurable fun a ↦ match i, … with …`, and that `d` is
+measurable. Fail if no value matched on depends on `a`, or if its type is not countable with
+measurable singletons. -/
+def abstractMatch (g : MVarId) : MetaM (List MVarId) := g.withContext do
+  let target ← instantiateMVars (← g.getType)
+  let_expr Measurable _ _ _ _ f := target.cleanupAnnotations | throwError "not a `Measurable` goal"
+  let .lam n type body bi := f.consumeMData | throwError "not a function"
+  let (hFType, hdType) ← withLocalDecl n bi type fun a ↦ do
+    let body := (body.instantiate1 a).headBeta
+    let some app ← matchMatcherApp? body | throwError "not a `match`"
+    let some d := app.discrs.find? (·.containsFVar a.fvarId!) |
+      throwError "no value matched on depends on the argument"
+    withLocalDeclD `i (← inferType d) fun i ↦ do
+      let F ← mkLambdaFVars #[a] ((← kabstract body d).instantiate1 i)
+      unless ← isTypeCorrect F do throwError "the value matched on cannot be abstracted"
+      return (← mkForallFVars #[i] (← mkAppM ``Measurable #[F]),
+        ← mkAppM ``Measurable #[← mkLambdaFVars #[a] d])
+  let hF ← mkFreshExprSyntheticOpaqueMVar hFType
+  let hd ← mkFreshExprSyntheticOpaqueMVar hdType
+  let proof ← mkAppM ``measurable_bind_of_countable #[hF, hd]
+  unless ← isDefEq (← inferType proof) target do
+    throwError "`measurable_bind_of_countable` does not give the goal"
+  g.assign proof
+  return [hF.mvarId!, hd.mvarId!]
+
 /-- The spec of `rdo_measurable`, whose calls to the `rdo` tactics take the options `cfg`, and
 whose leaves unfold the definitions `ids`. -/
 def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) : MetaM Spec := do
@@ -110,6 +142,18 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
     | exact measure_ne_top _ _
     | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob $cfg)))
   let setOf ← `(tactic| (apply Measurable.setOf; fun_prop))
+  /- A `match` on a value that varies is split once this value is fixed. The rules first fix the
+  second or the first component of the pair the program reads, when it has a countable type: the
+  value matched on may be computed from it, whatever its type. `dsimp +instances only` then reduces
+  the projections of the pair, and fails when there are none: the `match` then reads the whole
+  pair. It reduces them also in the `Decidable` instance of an `if`: `split` checks only the
+  condition of the `if`, and builds an ill-typed proof when its instance reads the pair. Otherwise,
+  `abstractMatch` fixes the value matched on itself, when it has a countable type. -/
+  let reduce ← `(tactic| dsimp +instances only)
+  let splitMatch : List Step := [← `(tactic| split),
+    ← `(tactic| (refine measurable_from_prod_countable_left fun _ ↦ ?_; $reduce:tactic)),
+    ← `(tactic| (refine measurable_from_prod_countable_right fun _ ↦ ?_; $reduce:tactic)),
+    abstractMatch]
   return {
     name := "rdo_measurable"
     program? := fun e ↦ do
@@ -123,13 +167,15 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
       (← Rule.ofLemmas ``ite [``Measurable.ite]
         [← `(tactic| first | $setOf:tactic | measurability), self, self]) ++
       (← Rule.ofLemmas ``Break.runK [``Measurable.breakRunK] [self, self, self]) ++
+      splitMatch.map ({ appliesTo := isMatcher, step := ·, rest := self }) ++
       (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.forInList,
         ``Measurable.forInArray, ``Measurable.forInVector, ``Measurable.forInLoop]
         [self, self, finite]) ++
       (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.forInList_comp,
         ``Measurable.forInArray_comp, ``Measurable.forInVector_comp] [self, self, self, finite])
-    leaf := ← `(tactic|
-      fun_prop (disch := first | $setOf:tactic | ($finite:tactic; done) | measurability) [$ids,*]) }
+    leaf := ← `(tactic| first
+      | fun_prop (disch := first | $setOf:tactic | ($finite:tactic; done) | measurability) [$ids,*]
+      | exact measurable_of_countable _) }
 
 elab_rules : tactic
   | `(tactic| rdo_subprob $cfg:optConfig) => do

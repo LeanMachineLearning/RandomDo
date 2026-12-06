@@ -14,21 +14,22 @@ public meta import Lean.Meta.Tactic.Replace
 
 The `rdo` tactics prove a property of a program by walking through it, with the engine of this file.
 A tactic describes its property by a `Spec`: how to read the program off a goal, and a list of
-rules. A rule says, for a construct of `rdo` such as a bind, a loop or a `match`, which tactic
-takes apart a program headed by this construct, such as `refine` with a lemma or `split`, and which
-tactic to run on each goal it leaves. The tactic a rule runs on the goal about a smaller program is
+rules. A rule says, for a construct of `rdo` such as a bind, a loop or a `match`, which step
+takes apart a program headed by this construct, and which step to run on each goal it leaves. A
+step is a tactic, such as `refine` with a lemma or `split`, or a function taking the goal apart in
+`MetaM`, for what a tactic cannot do. The step a rule runs on the goal about a smaller program is
 the `rdo` tactic itself, so that the engine walks through the whole program.
 
 On a goal asking for the property of a program, the engine
 * closes it with a hypothesis, if one matches;
-* applies the rules of the construct heading the program, and runs their tactics on the goals the
-  lemma leaves;
-* otherwise, proves it with the tactic of the leaves of the spec;
+* applies the rules of the construct heading the program, and runs their steps on the goals the
+  first step leaves;
+* otherwise, proves it with the leaf step of the spec;
 * otherwise, looks through the definitions heading the program, until a rule applies or a leaf is
   proved;
 * otherwise, hands it back.
 
-A goal on which a tactic fails is handed back unchanged. Set `trace.Tactic.rdo` to see the rules
+A goal on which a step fails is handed back unchanged. Set `trace.Tactic.rdo` to see the rules
 the engine applies.
 -/
 
@@ -48,26 +49,61 @@ structure RDoConfig where
 /-- Elaborate the options of the `rdo` tactics. -/
 declare_config_elab elabRDoConfig RDoConfig
 
+/-- A step of the engine on a goal. It returns the goals it leaves, and fails when it does not
+apply. -/
+inductive Step where
+  /-- The step running the tactic `tac`. -/
+  | tactic (tac : TSyntax `tactic)
+  /-- The step running `f`, which takes the goal apart in `MetaM`: it assigns the goal and returns
+  the goals it leaves. -/
+  | metaM (f : MVarId → MetaM (List MVarId))
+
+instance : Coe (TSyntax `tactic) Step :=
+  ⟨.tactic⟩
+
+instance : Coe (MVarId → MetaM (List MVarId)) Step :=
+  ⟨.metaM⟩
+
+/-- Run the step `s` on the goal `g`, a tactic without error recovery. Return the goals it leaves,
+or `none`, with the state restored, if it fails or logs an error, as `done` does before aborting. -/
+def Step.run? (s : Step) (g : MVarId) : TacticM (Option (List MVarId)) := do
+  let saved ← saveState
+  let log ← Core.getMessageLog
+  Core.resetMessageLog
+  try
+    let gs ← match s with
+      | .tactic tac => Lean.Elab.Tactic.run g (withoutRecover (evalTactic tac))
+      | .metaM f => do
+        let gs ← f g
+        unless ← g.isAssigned do throwError "the step did not assign the goal"
+        pure gs
+    unless (← Core.getMessageLog).hasErrors do
+      Core.setMessageLog (log ++ (← Core.getMessageLog))
+      return some gs
+  catch _ =>
+    pure ()
+  saved.restore
+  return none
+
 /-- How a property of programs goes through a construct of `rdo`. -/
 structure Rule where
   /-- Whether this rule applies to the programs headed by a constant. -/
   appliesTo : Name → MetaM Bool
-  /-- The tactic taking the program apart, such as `refine lemma ?_ ?_` or `split`. -/
-  step : TSyntax `tactic
-  /-- The tactics to run on the goals that `step` leaves, in order. -/
-  goals : List (TSyntax `tactic) := []
-  /-- The tactic to run on the goals after those of `goals`, such as the branches of a `match` that
+  /-- The step taking the program apart, such as `refine lemma ?_ ?_` or `split`. -/
+  step : Step
+  /-- The steps to run on the goals that `step` leaves, in order. -/
+  goals : List Step := []
+  /-- The step to run on the goals after those of `goals`, such as the branches of a `match` that
   `split` leaves. Without it, these goals are handed back. -/
-  rest : Option (TSyntax `tactic) := none
+  rest : Option Step := none
 
 /-- Whether a constant is `c`, for the rules of the programs headed by `c`. -/
 def Rule.headIs (c : Name) : Name → MetaM Bool :=
   (return · == c)
 
 /-- The rules applying the lemmas `lemmas` to the programs headed by `head`, each by
-`refine lemma ?_ … ?_`, with one `?_` for each tactic of `goals`. -/
-def Rule.ofLemmas (head : Name) (lemmas : List Name) (goals : List (TSyntax `tactic)) :
-    MetaM (List Rule) := do
+`refine lemma ?_ … ?_`, with one `?_` for each step of `goals`. -/
+def Rule.ofLemmas (head : Name) (lemmas : List Name) (goals : List Step) : MetaM (List Rule) := do
   let holes ← goals.toArray.mapM fun _ ↦ `(?_)
   lemmas.mapM fun n ↦ do
     return { appliesTo := Rule.headIs head, goals,
@@ -81,8 +117,8 @@ structure Spec where
   program? : Expr → MetaM (Option Expr)
   /-- The rules of the constructs of `rdo`, tried in order. -/
   rules : List Rule
-  /-- The tactic proving the property of a program to which no rule applies. -/
-  leaf : TSyntax `tactic
+  /-- The step proving the property of a program to which no rule applies. -/
+  leaf : Step
 
 /-- The constant heading the program `prog`, or heading its body when `prog` is a function. -/
 def headOf? (prog : Expr) : MetaM (Option Name) :=
@@ -102,27 +138,11 @@ def Spec.hasRule (spec : Spec) (g : MVarId) : MetaM Bool := do
   let some n ← spec.headOf? g | return false
   spec.rules.anyM (·.appliesTo n)
 
-/-- Run `tac` on the goal `g`, without error recovery. Return the goals it leaves, or `none`, with
-the state restored, if it fails or logs an error, as `done` does before aborting. -/
-def evalTacticAt? (tac : TSyntax `tactic) (g : MVarId) : TacticM (Option (List MVarId)) := do
-  let s ← saveState
-  let log ← Core.getMessageLog
-  Core.resetMessageLog
-  try
-    let gs ← Lean.Elab.Tactic.run g (withoutRecover (evalTactic tac))
-    unless (← Core.getMessageLog).hasErrors do
-      Core.setMessageLog (log ++ (← Core.getMessageLog))
-      return some gs
-  catch _ =>
-    pure ()
-  s.restore
-  return none
-
 /-- Reduce the target of the goal `g` with `dsimp only`, which removes the `let`s and the β-redexes
 that the elaboration of `rdo` leaves. Return `none` if this proves `g`, as `Lean.Meta.dsimpGoal`
 does. -/
 def dsimpOnly (g : MVarId) : TacticM (Option MVarId) := do
-  match ← evalTacticAt? (← `(tactic| dsimp only)) g with
+  match ← Step.run? (← `(tactic| dsimp only)) g with
   | some [] => return none
   | some [g'] => return some g'
   | _ => return some g
@@ -145,15 +165,15 @@ def Spec.applyRules? (spec : Spec) (g : MVarId) : TacticM (Option (List MVarId))
   if let some n ← spec.headOf? g then
     for rule in spec.rules do
       unless ← rule.appliesTo n do continue
-      let some gs ← evalTacticAt? rule.step g | continue
+      let some gs ← rule.step.run? g | continue
       trace[Tactic.rdo] "{n}:{indentExpr (← g.getType)}"
       let mut handed : Array MVarId := #[]
       for g' in gs, i in [:gs.length] do
         match rule.goals[i]? <|> rule.rest with
-        | some tac => handed := handed ++ ((← evalTacticAt? tac g').getD [g'])
+        | some s => handed := handed ++ ((← s.run? g').getD [g'])
         | none => handed := handed.push g'
       return some handed.toList
-  evalTacticAt? spec.leaf g
+  spec.leaf.run? g
 
 /-- Look through the definitions heading the program of the goal `g`, at most `fuel` of them,
 until a rule of `spec` applies or a leaf is proved. -/
