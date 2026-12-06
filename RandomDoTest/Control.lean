@@ -1,15 +1,19 @@
+/-
+Copyright (c) 2026 David Ledvinka. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: David Ledvinka, Gaëtan Serré, Rémy Degenne
+-/
 module
 
 import RandomDo.RDo.Core
-
-set_option linter.style.header false
-set_option linter.privateModule false
 
 /-!
 # Branching and early return in `rdo`
 
 These tests check branch selection, mutable variables, early returns, and pattern fallbacks.
 -/
+
+set_option linter.privateModule false
 
 open MeasureTheory
 

@@ -1,11 +1,15 @@
+/-
+Copyright (c) 2026 Gaëtan Serré. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Gaëtan Serré, David Ledvinka
+-/
 module
 
-public import RandomDoTest.RDoMeasurable
 public meta import RandomDo
+public import RandomDoTest.RDoMeasurable
+
 import Batteries.Data.Float.Basic
 import Lean.Elab.Command
-
-set_option linter.style.header false
 
 /-!
 # Polymorphic `rdo` programs

@@ -1,12 +1,13 @@
+/-
+Copyright (c) 2026 Gaëtan Serré. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Gaëtan Serré, David Ledvinka
+-/
 module
 
 meta import RandomDo.Polymorphic.Scalar.Float
 import RandomDo.Polymorphic.Scalar.Float
 import RandomDo.Polymorphic.Scalar.Real
-
-set_option linter.style.header false
-set_option linter.privateModule false
-set_option linter.hashCommand false
 
 /-!
 # Scalars
@@ -15,6 +16,9 @@ These tests check that a function written once over `Scalar R` with `exp`, `log`
 measurable at `ℝ` and `NNReal`, and runs at `Float`. They also check that these functions are
 opt-in, so that they do not clash with those of Mathlib.
 -/
+
+set_option linter.privateModule false
+set_option linter.hashCommand false
 
 namespace Test.Scalar
 
