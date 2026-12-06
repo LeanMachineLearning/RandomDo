@@ -19,6 +19,7 @@ public import RandomDo.Polymorphic.Scalar.Float
 public import RandomDo.Polymorphic.Scalar.Real
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
+public import RandomDo.Tactic.Core
 public import RandomDo.Tactic.RDoMeasurable
 public import RandomDo.Tactic.RDoProb
 public import RandomDo.Utils.Float

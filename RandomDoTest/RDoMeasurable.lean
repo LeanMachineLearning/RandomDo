@@ -71,6 +71,14 @@ example {κ : ℝ → Measure ℝ} (hκ : Measurable κ) (hsub : ∀ c, κ c Set
     Measurable fun c ↦ κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1 := by
   rdo_measurable
 
+/-- A family that is not known to be measurable: its measurability is handed back. -/
+example {κ : ℝ → Measure ℝ} [∀ c, IsProbabilityMeasure (κ c)]
+    (hκ : ∀ s, MeasurableSet s → Measurable fun c ↦ κ c s) :
+    Measurable fun c ↦ κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1 := by
+  rdo_measurable
+  guard_target = Measurable κ
+  exact Measure.measurable_of_measurable_coe κ hκ
+
 /-! ## Distributions of Mathlib -/
 
 example : Measurable fun c : ℝ ↦ gaussianReal c ⟨c ^ 2, sq_nonneg c⟩ := by rdo_measurable
@@ -121,13 +129,20 @@ noncomputable def branchOn (c : ℝ) : Measure ℝ := rdo
 
 example : Measurable branchOn := by rdo_measurable
 
--- The failure names the condition whose set is not known to be measurable.
+-- The measurability of the set where the condition holds is handed back when it is not known.
 /--
-Failed to prove necessary assumption `MeasurableSet {a | a ∈ S}` when applying theorem
-`Measurable.ite`.
+error: unsolved goals
+S : Set ℝ
+inst✝ : DecidablePred fun x ↦ x ∈ S
+⊢ MeasurableSet {a | a ∈ S}
 -/
-#guard_msgs (whitespace := lax, substring := true) in
+#guard_msgs in
 example (S : Set ℝ) [DecidablePred (· ∈ S)] :
+    Measurable fun c : ℝ ↦ if c ∈ S then (Measure.dirac 1 : Measure ℝ) else Measure.dirac 0 := by
+  rdo_measurable
+
+/-- A hypothesis proves it. -/
+example (S : Set ℝ) [DecidablePred (· ∈ S)] (hS : MeasurableSet S) :
     Measurable fun c : ℝ ↦ if c ∈ S then (Measure.dirac 1 : Measure ℝ) else Measure.dirac 0 := by
   rdo_measurable
 
@@ -328,17 +343,21 @@ example {κ : ℝ → Measure ℝ} (hsub : ∀ c, κ c Set.univ ≤ 1) (c : ℝ)
     (κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1) Set.univ ≤ 1 := by
   rdo_subprob
 
-/-- A continuation that is not known to be measurable: the bind may then have any mass. -/
+/-- A continuation that is not known to be measurable: its measurability is handed back. -/
 example (μ : Measure ℝ) [IsProbabilityMeasure μ] (g : ℝ → Measure ℝ)
-    [∀ x, IsProbabilityMeasure (g x)] : True := by
-  fail_if_success have : (μ >>=ₘ g) Set.univ ≤ 1 := by rdo_subprob
-  trivial
+    [∀ x, IsProbabilityMeasure (g x)] (hg : ∀ s, MeasurableSet s → Measurable fun x ↦ g x s) :
+    (μ >>=ₘ g) Set.univ ≤ 1 := by
+  rdo_subprob
+  guard_target = Measurable g
+  exact Measure.measurable_of_measurable_coe g hg
 
 example (c : ℝ) : firstAboveOr c Set.univ ≤ 1 := by rdo_subprob
 
--- The failure shows the goal that `rdo_subprob` could not prove.
-/-- error: `rdo_subprob` cannot prove that this program has mass at most `1` -/
-#guard_msgs (substring := true) in
+-- `rdo_subprob` fails when it makes no progress.
+/--
+error: `rdo_subprob` made no progress
+-/
+#guard_msgs in
 example : (volume : Measure ℝ) Set.univ ≤ 1 := by rdo_subprob
 
 /-! ## Looking through definitions, and the `fuel` argument -/
@@ -359,10 +378,13 @@ example : Measurable fun c ↦ layerOne (c + 1) := by rdo_measurable
 
 /-! ## Definitions inside a program -/
 
-/-- A definition in the middle of a program is not looked through: it is unfolded on demand. -/
+/-- A definition in the middle of a program is looked through too. -/
 example : Measurable fun c ↦ gaussianReal c 1 >>=ₘ fun x ↦ layerOne (x + c) := by
-  fail_if_success rdo_measurable
-  rdo_measurable [layerOne, twoStep]
+  rdo_measurable
+
+/-- `fun_prop` can also unfold it on the leaves. -/
+example : Measurable fun c ↦ gaussianReal c 1 >>=ₘ fun x ↦ layerOne (x + c) := by
+  rdo_measurable (fuel := 0) [layerOne, twoStep]
 
 /-- A program proved measurable once is then used as a building block by `fun_prop`. -/
 @[fun_prop]
@@ -426,17 +448,20 @@ argument must be explicit
 @[rdo_measurable]
 noncomputable def implicitLast {c : ℝ} : Measure ℝ := Measure.dirac c
 
-/-- error: `rdo_measurable` must be a global attribute -/
+/-- error: `@[rdo_measurable]` must be global -/
 #guard_msgs in
 @[local rdo_measurable]
 noncomputable def localAttr (c : ℝ) : Measure ℝ := Measure.dirac c
 
--- When `rdo_measurable` fails, the attribute reports the failure and adds no lemma.
+-- When `rdo_measurable` hands back goals, the attribute reports them and adds no lemma.
 /--
-Failed to prove necessary assumption `MeasurableSet {a | a ∈ S}` when applying theorem
-`Measurable.ite`.
+error: unsolved goals
+S : Set ℝ
+inst✝ : DecidablePred fun x ↦ x ∈ S
+c : ℝ
+⊢ MeasurableSet {a | a ∈ S}
 -/
-#guard_msgs (whitespace := lax, substring := true) in
+#guard_msgs in
 @[rdo_measurable]
 noncomputable def onSet (S : Set ℝ) [DecidablePred (· ∈ S)] (c : ℝ) : Measure ℝ :=
   if c ∈ S then Measure.dirac 1 else Measure.dirac 0

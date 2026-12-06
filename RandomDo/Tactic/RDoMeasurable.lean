@@ -8,25 +8,24 @@ module
 public meta import Mathlib.Tactic.FunProp
 public meta import Mathlib.Tactic.Measurability
 public meta import Mathlib.Util.AddRelatedDecl
+public meta import RandomDo.Tactic.Core
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable
 
 /-!
 # The `rdo_subprob` and `rdo_measurable` tactics
 
-`rdo_subprob` proves a goal `prog Set.univ ≤ 1` for an `rdo` program in the `Measure` monad.
-`rdo_measurable` proves a goal `Measurable prog`. It runs `fun_prop` with the lemmas of
-`RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable`. Both tactics look through the
-definitions heading the program.
+`rdo_subprob` proves a goal `prog Set.univ ≤ 1` for an `rdo` program in the `Measure` monad, and
+`rdo_measurable` a goal `Measurable prog`. They run the engine of `RandomDo.Tactic.Core` with the
+lemmas of `RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass` and of
+`RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable`, and hand back the goals they cannot
+prove. The leaves of `rdo_measurable` are proved by `fun_prop`.
 
 The two tactics call each other: `rdo_measurable` needs the finiteness of the measures a program
 binds, and `rdo_subprob` the measurability of what follows a draw.
 
 The attribute `@[rdo_measurable]` adds the lemma `measurable_prog` for a program `prog`, and
 registers it with `fun_prop`.
-
-The functions that look through definitions and add the lemma of an attribute are shared with
-`rdo_prob`.
 -/
 
 public meta section
@@ -35,88 +34,24 @@ open Lean Meta Elab Tactic Mathlib.Tactic MeasureTheory
 
 namespace RDo.Tactic
 
-/-! ### Looking through the definitions heading a program -/
-
-/-- Look through the definition heading the program of a goal: the body of `f` in a goal
-`Measurable f`, as in `Measurable prog` or `Measurable fun c ↦ prog (c + 1)`, and the measure `μ`
-in a goal `μ s ≤ 1` or `IsProbabilityMeasure μ`. Projections such as `mBind`, and the constructs
-that the tactics handle themselves, such as `if` and `match`, are left alone: the tactic then
-reports why it failed on them. -/
-def unfoldProgram? (g : MVarId) : MetaM (Option MVarId) := g.withContext do
-  let target := (← instantiateMVars (← g.getType)).cleanupAnnotations
-  let prog ← match_expr target with
-    | Measurable _ _ _ _ f => pure f
-    | LE.le _ _ lhs _ => match_expr lhs with
-      | DFunLike.coe F _ _ _ μ _ => if F.isAppOf ``Measure then pure μ else return none
-      | _ => return none
-    | IsProbabilityMeasure _ _ μ => pure μ
-    | _ => return none
-  let some n ← lambdaTelescope prog fun _ body ↦ do
-      let .const n _ := body.getAppFn | return none
-      if ← isProjectionFn n then return none
-      if n == ``ite || n == ``dite || n == ``_root_.cond || (← isMatcher n) then return none
-      return if (← getConstInfo n).hasValue then some n else none
-    | return none
-  let target' ← deltaExpand target (· == n)
-  if target' == target then return none
-  return some (← g.replaceTargetDefEq target')
-
-/-- Run `tac`. If it fails, look through the definition heading the program and try again, at most
-`fuel` times. -/
-def retryWithUnfolding (tac : TacticM Unit) : Nat → TacticM Unit
-  | 0 => tac
-  | fuel + 1 => do
-    try tac
-    catch e =>
-      let some g ← unfoldProgram? (← getMainGoal) | throw e
-      replaceMainGoal [g]
-      retryWithUnfolding tac fuel
-
-/-- The options of `rdo_subprob`, `rdo_measurable` and `rdo_prob`. -/
-structure RDoConfig where
-  /-- The number of definitions heading the program that the tactic looks through. -/
-  fuel : Nat := 8
-
-/-- Elaborate the options of `rdo_subprob`, `rdo_measurable` and `rdo_prob`. -/
-declare_config_elab elabRDoConfig RDoConfig
-
-/-- Prove a goal about a program one construct at a time with `step`, looking through up to `fuel`
-definitions heading the program. This is `rdo_subprob` and `rdo_prob`. -/
-def evalRDoSteps (step : TSyntax `tactic) (fuel : Nat) : TacticM Unit := do
-  evalTactic (← `(tactic| intros))
-  retryWithUnfolding (evalTactic (← `(tactic| ((try dsimp only); $step)))) fuel
-
-/-! ### Syntax
-
-The tactics call each other, so their syntax comes before their rules.
--/
-
-/-- One step of `rdo_subprob`, on the construct heading the program. More constructs can be added
-with `macro_rules`. -/
-syntax (name := rdoSubprobStep) "rdo_subprob_step" : tactic
-
 /-- `rdo_subprob` proves that an `rdo` program in the `Measure` monad has mass at most `1`, that
 is, a goal `prog Set.univ ≤ 1`, without asking its loops to terminate. It closes the draws with
-`prob_le_one` or with a hypothesis.
+`prob_le_one` or with a hypothesis, and hands back the goals it cannot prove.
 
-* `rdo_subprob (fuel := n)` looks through up to `n` definitions heading the program, `8` by
+* `rdo_subprob (fuel := n)` looks through up to `n` definitions heading each program, `8` by
   default. -/
 syntax (name := rdoSubprob) "rdo_subprob" optConfig : tactic
-
-/-- `rdo_measurable_disch` proves the side goals of `rdo_measurable`: such as the measurability of
-the set where the condition of an `if` holds, or the finiteness of the measures that a program
-binds. More ways to prove them can be added with `macro_rules`. -/
-syntax (name := rdoMeasurableDisch) "rdo_measurable_disch" : tactic
 
 /-- `rdo_measurable` proves that an `rdo` program in the `Measure` monad depends measurably on its
 parameter, that is, a goal `Measurable prog`.
 
-It runs `fun_prop`, with `rdo_measurable_disch` for the side goals, and looks through the
-definitions heading the program when `fun_prop` does not know it.
+It walks through the constructs of the program, proves the leaves with `fun_prop`, and looks
+through the definitions it meets. It hands back the goals it cannot prove, such as the
+measurability of the set where the condition of an `if` holds.
 
-* `rdo_measurable [f, g]` also unfolds the definitions `f` and `g` wherever they appear, as
+* `rdo_measurable [f, g]` also unfolds the definitions `f` and `g` in the leaves, as
   `fun_prop [f, g]` does.
-* `rdo_measurable (fuel := n)` looks through up to `n` definitions heading the program, `8` by
+* `rdo_measurable (fuel := n)` looks through up to `n` definitions heading each program, `8` by
   default.
 
 Example:
@@ -133,47 +68,74 @@ example : Measurable prog := by
 -/
 syntax (name := rdoMeasurable) "rdo_measurable" optConfig (" [" ident,* "]")? : tactic
 
-/-! ### `rdo_subprob_step` -/
+/-! ### The rules -/
 
-macro_rules
-  | `(tactic| rdo_subprob_step) => `(tactic| first
-    | exact prob_le_one
-    | solve_by_elim only [*]
-    | ((first
-        | refine Measure.mForIn_list_apply_univ_le_one ?_ ?_
-        | refine Measure.mForIn_array_apply_univ_le_one ?_ ?_
-        | refine Measure.mForIn_vector_apply_univ_le_one ?_ ?_) <;>
-        [(intros; rdo_measurable); rdo_subprob])
-    | (refine Measure.mForIn_loop_apply_univ_le_one ?_ ?_ <;> [rdo_measurable; rdo_subprob])
-    | (refine Measure.mBind_apply_univ_le_one ?_ (Measurable.aemeasurable ?_) ?_ <;>
-        [rdo_subprob; rdo_measurable; rdo_subprob])
-    | (split <;> rdo_subprob)
-    | fail "`rdo_subprob` cannot prove that this program has mass at most `1`")
+/-- The rules of a property of measures, such as having mass at most `1`, that goes through a bind
+by the tactic `bind`, through a `for` loop by the lemmas `forIn`, and through an `if` by cases. The
+tactic `self` proves the property of a smaller program, and `measurable` the measurability of what
+follows a draw. -/
+def massRules (self measurable bind : TSyntax `tactic) (forIn : List Name) : MetaM (List Rule) := do
+  let split ← `(tactic| split)
+  return [
+    { head := ``MeasurableSpaceBind.mBind, step := bind, goals := [self, measurable, self] },
+    { head := ``ite, step := split, goals := [self, self] },
+    { head := ``dite, step := split, goals := [self, self] },
+    { head := ``Break.runK, step := ← `(tactic| (unfold Break.runK; split)),
+      goals := [self, self] }] ++
+    (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn forIn [measurable, self])
 
-/-! ### `rdo_subprob` -/
+/-- The spec of `rdo_subprob`, whose calls to the `rdo` tactics take the options `cfg`. -/
+def subprobSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
+  return {
+    name := "rdo_subprob"
+    program? := fun e ↦ do
+      let_expr LE.le _ _ lhs _ := e | return none
+      let_expr DFunLike.coe F _ _ _ μ _ := lhs | return none
+      return if F.isAppOf ``Measure then some μ else none
+    rules := ← massRules (← `(tactic| rdo_subprob $cfg))
+      (measurable := ← `(tactic| rdo_measurable $cfg))
+      (bind := ← `(tactic|
+        refine Measure.mBind_apply_univ_le_one ?_ (Measurable.aemeasurable ?_) ?_))
+      (forIn := [``Measure.mForIn_list_apply_univ_le_one, ``Measure.mForIn_array_apply_univ_le_one,
+        ``Measure.mForIn_vector_apply_univ_le_one, ``Measure.mForIn_loop_apply_univ_le_one])
+    leaf := ← `(tactic| first | exact prob_le_one | solve_by_elim only [*]) }
+
+/-- The spec of `rdo_measurable`, whose calls to the `rdo` tactics take the options `cfg`, and
+whose leaves unfold the definitions `ids`. -/
+def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) : MetaM Spec := do
+  let self ← `(tactic| rdo_measurable $cfg [$ids,*])
+  let finite ← `(tactic| (intros; first
+    | exact measure_ne_top _ _
+    | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob $cfg)))
+  let setOf ← `(tactic| (apply Measurable.setOf; fun_prop))
+  return {
+    name := "rdo_measurable"
+    program? := fun e ↦ do
+      let_expr Measurable _ _ _ _ f := e | return none
+      return some f
+    rules := [
+      { head := ``MeasurableSpacePure.mPure
+        step := ← `(tactic| refine LawfulMeasurableSpaceMonad.measurable_mPure.comp ?_)
+        goals := [self] }] ++
+      (← Rule.ofLemmas ``MeasurableSpaceBind.mBind [``Measurable.mBind] [self, finite, self]) ++
+      (← Rule.ofLemmas ``ite [``Measurable.ite]
+        [← `(tactic| first | $setOf:tactic | measurability), self, self]) ++
+      (← Rule.ofLemmas ``Break.runK [``Measurable.breakRunK] [self, self, self]) ++
+      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.forInList,
+        ``Measurable.forInArray, ``Measurable.forInVector, ``Measurable.forInLoop]
+        [self, self, finite]) ++
+      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.forInList_comp,
+        ``Measurable.forInArray_comp, ``Measurable.forInVector_comp] [self, self, self, finite])
+    leaf := ← `(tactic|
+      fun_prop (disch := first | $setOf:tactic | ($finite:tactic; done) | measurability) [$ids,*]) }
 
 elab_rules : tactic
   | `(tactic| rdo_subprob $cfg:optConfig) => do
-    evalRDoSteps (← `(tactic| rdo_subprob_step)) (← elabRDoConfig cfg).fuel
-
-/-! ### `rdo_measurable_disch` -/
-
-macro_rules
-  | `(tactic| rdo_measurable_disch) => `(tactic| first
-    | (apply Measurable.setOf; fun_prop)
-    | (intros; (try dsimp only); first
-      | exact measure_ne_top _ _
-      | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob))
-    | measurability)
-
-/-! ### `rdo_measurable` -/
+    evalRDo (← subprobSpec cfg) (← elabRDoConfig cfg)
 
 elab_rules : tactic
   | `(tactic| rdo_measurable $cfg:optConfig $[[$ids?,*]]?) => do
-    let cfg ← elabRDoConfig cfg
-    let ids := ids?.map (·.getElems) |>.getD #[]
-    let tac ← `(tactic| fun_prop (disch := rdo_measurable_disch) [$ids,*])
-    retryWithUnfolding (evalTactic tac) cfg.fuel
+    evalRDo (← measurableSpec cfg (ids?.map (·.getElems) |>.getD #[])) (← elabRDoConfig cfg)
 
 /-! ### Adding the lemma of an attribute on a program -/
 
@@ -183,13 +145,13 @@ def withProgram {α : Type} (attr : String) (declName : Name) (k : Array Expr �
     MetaM α := do
   let info ← getConstInfo declName
   forallTelescope info.type fun args body ↦ do
-    unless body.isAppOfArity ``MeasureTheory.Measure 2 do
+    unless body.isAppOfArity ``Measure 2 do
       throwError "`@[{attr}]` applies to a program valued in `Measure`, but \
         `{.ofConstName declName}` is valued in{indentExpr body}"
     k args (mkAppN (mkConst declName (info.levelParams.map .param)) args)
 
 /-- Prove `goal` with the tactic `tac`. Fail, rather than give a proof with `sorry`, when `tac`
-fails. -/
+fails or leaves goals. -/
 def proveWith (goal : Expr) (tac : TSyntax `tactic) : MetaM Expr := do
   let proof ← Term.TermElabM.run' <| Term.withoutErrToSorry do
     instantiateMVars (← Term.elabTermAndSynthesize (← `(by $tac:tactic)) goal)
@@ -202,7 +164,7 @@ def addProgramLemma (attr pref : String) (prove : Name → MetaM Expr)
     (register : Name → MetaM Unit) (src : Name) (ref : Syntax) (optAttr : TSyntax ``optAttrArg)
     (kind : AttributeKind) : AttrM Unit := MetaM.run' do
   unless kind == AttributeKind.global do
-    throwError "`{attr}` must be a global attribute"
+    throwError "`@[{attr}]` must be global"
   let tgt := src.appendBefore pref
   addRelatedDecl src tgt ref optAttr fun _ levels ↦ return (← prove src, levels)
   register tgt

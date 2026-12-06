@@ -29,6 +29,8 @@ distributions of Mathlib:
 
 On `Measure`, each distribution is a probability measure or zero, and a measurable function of its
 parameters. These facts let `rdo_measurable` and `rdo_subprob` go through the draws of a program.
+The exponential distribution is a probability measure for a positive rate, and the uniform
+distribution on `[a, b)` for `a < b`.
 -/
 
 @[expose] public section
@@ -48,6 +50,10 @@ noncomputable instance : HasExponential Measure ℝ ℝ where
 instance (r : ℝ) :
     IsZeroOrProbabilityMeasure (HasExponential.exponential (m := Measure) (R := ℝ) r) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (expMeasure r)
+
+lemma HasExponential.isProbabilityMeasure_exponential {r : ℝ} (hr : 0 < r) :
+    IsProbabilityMeasure (HasExponential.exponential (m := Measure) r : Measure ℝ) :=
+  isProbabilityMeasure_expMeasure hr
 
 /-- The uniform distribution on `s` is `volume` conditioned on `s`. Its priority is low so that
 `uniformOn` is used on a type that is both a measure space and countable. -/
@@ -78,6 +84,16 @@ instance {α : Type*} [MeasurableSpace α] [Preorder α] [HasUniform Measure α]
     [∀ s : Set α, IsZeroOrProbabilityMeasure (HasUniform.uniform s : Measure α)] (a b : α) :
     IsZeroOrProbabilityMeasure (HasUniformInterval.uniformInterval a b : Measure α) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (HasUniform.uniform (Set.Ico a b) : Measure α)
+
+lemma HasUniformInterval.isProbabilityMeasure_uniformInterval_real {a b : ℝ} (h : a < b) :
+    IsProbabilityMeasure (HasUniformInterval.uniformInterval (m := Measure) a b : Measure ℝ) :=
+  cond_isProbabilityMeasure_of_finite (by simp [h]) (by simp)
+
+lemma HasUniformInterval.isProbabilityMeasure_uniformInterval_of_countable {α : Type*}
+    [MeasurableSpace α] [Countable α] [MeasurableSingletonClass α] [Preorder α]
+    [LocallyFiniteOrder α] {a b : α} (h : a < b) :
+    IsProbabilityMeasure (HasUniformInterval.uniformInterval (m := Measure) a b : Measure α) :=
+  isProbabilityMeasure_uniformOn (Set.finite_Ico a b) (Set.nonempty_Ico.2 h)
 
 /-- A probability outside `[0, 1]` is clamped to it. -/
 noncomputable instance : HasBernoulli Measure ℝ where

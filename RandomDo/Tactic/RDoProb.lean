@@ -5,16 +5,21 @@ Authors: Gaëtan Serré
 -/
 module
 
+public meta import Mathlib.Tactic.NormNum
+public meta import Mathlib.Tactic.Positivity
 public meta import RandomDo.Tactic.RDoMeasurable
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
+public import RandomDo.Polymorphic.Distributions.Measure
 
 /-!
 # The `rdo_prob` tactic
 
 `rdo_prob` proves a goal `IsProbabilityMeasure prog` for an `rdo` program in the `Measure` monad.
-It goes through the constructs of the program with the lemmas of
-`RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass`, proves with `rdo_measurable` that what
-follows a draw is measurable, and closes the draws by instance search.
+It runs the engine of `RandomDo.Tactic.Core` with the lemmas of
+`RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass`, proves as `rdo_measurable` does that what
+follows a draw is measurable, closes the draws by instance search, and hands back the goals it
+cannot prove. A draw from `exponential` or `uniformInterval` is a probability measure under a
+condition on its parameters, which `rdo_prob` proves by `positivity` or `norm_num`, or hands back.
 
 `rdo_prob` does not prove that a `while` or `repeat` loop terminates. A loop proved to be a
 probability measure by hand, as an instance, can be used in other programs.
@@ -24,21 +29,16 @@ The attribute `@[rdo_prob]` adds the instance `isProbabilityMeasure_prog` for a 
 
 public meta section
 
-open Lean Meta Elab Tactic Mathlib.Tactic MeasureTheory
+open Lean Meta Elab Tactic MeasureTheory
 
 namespace RDo.Tactic
 
-/-! ### `rdo_prob_step` -/
-
-/-- One step of `rdo_prob`, on the construct heading the program. More constructs can be added
-with `macro_rules`. -/
-syntax (name := rdoProbStep) "rdo_prob_step" : tactic
-
 /-- `rdo_prob` proves that an `rdo` program in the `Measure` monad is a probability measure, that
-is, a goal `IsProbabilityMeasure prog`. It closes the draws by instance search, and asks the
-`while` and `repeat` loops to be instances.
+is, a goal `IsProbabilityMeasure prog`. It closes the draws by instance search, and hands back the
+goals it cannot prove, such as a `while` or `repeat` loop that is not an instance, or the condition
+on the parameter of a distribution that is a probability measure only under it.
 
-* `rdo_prob (fuel := n)` looks through up to `n` definitions heading the program, `8` by default.
+* `rdo_prob (fuel := n)` looks through up to `n` definitions heading each program, `8` by default.
 
 Example:
 
@@ -54,24 +54,32 @@ example (c : ℝ) : IsProbabilityMeasure (prog c) := by
 -/
 syntax (name := rdoProb) "rdo_prob" optConfig : tactic
 
-macro_rules
-  | `(tactic| rdo_prob_step) => `(tactic| first
-    | infer_instance
-    | ((first
-        | refine Measure.isProbabilityMeasure_mForIn_list ?_ ?_
-        | refine Measure.isProbabilityMeasure_mForIn_array ?_ ?_
-        | refine Measure.isProbabilityMeasure_mForIn_vector ?_ ?_) <;>
-        [(intros; rdo_measurable); rdo_prob])
-    | (refine Measure.isProbabilityMeasure_mBind (hμ := ?_) (Measurable.aemeasurable ?_) ?_ <;>
-        [rdo_prob; rdo_measurable; rdo_prob])
-    | (split <;> rdo_prob)
-    | fail "`rdo_prob` cannot prove that this program is a probability measure")
+/-! ### The rules -/
 
-/-! ### `rdo_prob` -/
+/-- The spec of `rdo_prob`, whose calls to the `rdo` tactics take the options `cfg`. -/
+def probSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
+  return {
+    name := "rdo_prob"
+    program? := fun e ↦ do
+      let_expr IsProbabilityMeasure _ _ μ := e | return none
+      return some μ
+    rules := (← massRules (← `(tactic| rdo_prob $cfg))
+      (measurable := ← `(tactic| rdo_measurable $cfg))
+      (bind := ← `(tactic|
+        refine Measure.isProbabilityMeasure_mBind (hμ := ?_) (Measurable.aemeasurable ?_) ?_))
+      (forIn := [``Measure.isProbabilityMeasure_mForIn_list,
+        ``Measure.isProbabilityMeasure_mForIn_array,
+        ``Measure.isProbabilityMeasure_mForIn_vector])) ++
+      (← Rule.ofLemmas ``HasExponential.exponential
+        [``HasExponential.isProbabilityMeasure_exponential] [← `(tactic| positivity)]) ++
+      (← Rule.ofLemmas ``HasUniformInterval.uniformInterval
+        [``HasUniformInterval.isProbabilityMeasure_uniformInterval_real,
+          ``HasUniformInterval.isProbabilityMeasure_uniformInterval_of_countable]
+        [← `(tactic| first | assumption | (norm_num; done) | omega)])
+    leaf := ← `(tactic| infer_instance) }
 
 elab_rules : tactic
-  | `(tactic| rdo_prob $cfg:optConfig) => do
-    evalRDoSteps (← `(tactic| rdo_prob_step)) (← elabRDoConfig cfg).fuel
+  | `(tactic| rdo_prob $cfg:optConfig) => do evalRDo (← probSpec cfg) (← elabRDoConfig cfg)
 
 /-! ### The `@[rdo_prob]` attribute -/
 

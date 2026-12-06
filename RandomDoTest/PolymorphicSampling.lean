@@ -13,8 +13,8 @@ set_option linter.style.header false
 The programs of `Test.Computable`, written once over an arbitrary `MeasurableSpaceMonad` `m` and
 drawing through the distributions of `RandomDo.Polymorphic.Distributions`. Read at `m := Measure`,
 each one is the program of `Test.RDoMeasurable` when there is one, a program with a parameter is
-measurable in it, checked by `rdo_measurable`, and the programs whose distributions need no
-condition on their parameters are probability measures, checked by `rdo_prob`. Run at
+measurable in it, checked by `rdo_measurable`, and a probability measure under the conditions on
+the parameters of its distributions, checked by `rdo_prob`. Run at
 `m := VariatesIO`, it samples.
 -/
 
@@ -140,8 +140,9 @@ def waitingTime [HasExponential m R R] (r : R) : m R := rdo
   let x ← exponential (m := m) r
   return x
 
-example : IsProbabilityMeasure (exponential (m := Measure) (R := ℝ) (2 : ℝ)) :=
-  isProbabilityMeasure_expMeasure (by norm_num)
+example : IsProbabilityMeasure (exponential (m := Measure) (R := ℝ) (2 : ℝ)) := by rdo_prob
+
+example (r : ℝ) (hr : 0 < r) : IsProbabilityMeasure (waitingTime (m := Measure) r) := by rdo_prob
 
 example : Measurable (waitingTime (m := Measure) (R := ℝ)) := by rdo_measurable
 
@@ -157,8 +158,7 @@ def uniformUnit [HasUniformInterval m R] : m R := rdo
   let x ← uniformInterval (m := m) (0 : R) 1
   return x
 
-example : IsProbabilityMeasure (uniformInterval (m := Measure) (0 : ℝ) 1) :=
-  cond_isProbabilityMeasure_of_finite (by simp) (by simp)
+example : IsProbabilityMeasure (uniformUnit (m := Measure) (R := ℝ)) := by rdo_prob
 
 example : Measurable fun c : ℝ ↦ uniformInterval (m := Measure) c (c + 1) := by rdo_measurable
 
@@ -168,11 +168,9 @@ def die {N : Type} [MeasurableSpace N] [OfNat N 1] [OfNat N 7] [HasUniformInterv
   let k ← uniformInterval (m := m) (1 : N) 7
   return k
 
-example : IsProbabilityMeasure (uniformInterval (m := Measure) (1 : ℤ) 7) :=
-  isProbabilityMeasure_uniformOn' (Set.finite_Ico 1 7) ⟨1, by simp⟩ (by measurability)
+example : IsProbabilityMeasure (die (m := Measure) (N := ℤ)) := by rdo_prob
 
-example : IsProbabilityMeasure (uniformInterval (m := Measure) (1 : ℕ) 7) :=
-  isProbabilityMeasure_uniformOn' (Set.finite_Ico 1 7) ⟨1, by simp⟩ (by measurability)
+example : IsProbabilityMeasure (die (m := Measure) (N := ℕ)) := by rdo_prob
 
 example : Measurable fun n : ℕ ↦ uniformInterval (m := Measure) n (2 * n + 1) := by
   rdo_measurable
