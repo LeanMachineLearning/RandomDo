@@ -20,7 +20,14 @@ measure, checked by `is_markov`, and is the program of `Test.IsMarkov` when ther
 
 namespace Test.Polymorphic
 
-open Test.IsMarkov Lean.Elab.Command MeasureTheory ProbabilityTheory
+-- Without `open Distributions`, `gaussian` is not the function of `HasGaussian`.
+/-- error: Unknown identifier `gaussian` -/
+#guard_msgs in
+noncomputable example : MeasureTheory.Measure ℝ := gaussian (0 : ℝ) (1 : NNReal)
+
+open Test.IsMarkov Lean.Elab.Command MeasureTheory ProbabilityTheory Distributions
+
+open scoped Scalar
 
 universe v
 
@@ -117,14 +124,20 @@ run_cmd logPolymorphic (ex1 (m := VariatesIO) (R := Float) (V := Float))
 
 -- The other distributions. On `Measure`, each one is a probability measure for valid parameters.
 
-def waitingTime [HasExponential m R R] (s : R) : m R := rdo
-  let x ← exponential (m := m) s
+def waitingTime [HasExponential m R R] (r : R) : m R := rdo
+  let x ← exponential (m := m) r
   return x
 
 example : IsProbabilityMeasure (exponential (m := Measure) (R := ℝ) (2 : ℝ)) :=
   isProbabilityMeasure_expMeasure (by norm_num)
 
 run_cmd logPolymorphic (waitingTime (m := VariatesIO) (2 : Float))
+
+/--
+error: expected 0 < r, got 0.000000
+-/
+#guard_msgs in
+run_cmd logPolymorphic (waitingTime (m := VariatesIO) (0 : Float))
 
 def uniformUnit [HasUniformInterval m R] : m R := rdo
   let x ← uniformInterval (m := m) (0 : R) 1
@@ -157,6 +170,23 @@ example : IsProbabilityMeasure (binomial (m := Measure) 10 (1 / 2 : ℝ)) :=
   isProbabilityMeasure_binomial
 
 run_cmd logPolymorphic (successes (m := VariatesIO) (0.5 : Float))
+
+-- A program drawing from several distributions asks for them at once with `HasDistributions`.
+
+def mixture [HasDistributions m R V] (p : R) : m R := rdo
+  let b ← bernoulli (m := m) p
+  let u ← uniformInterval (m := m) (1 : R) 2
+  let k ← binomial (m := m) 3 p
+  if b then
+    let x ← gaussian (m := m) u (1 : V)
+    return x + k
+  else
+    let x ← exponential (m := m) u
+    return x
+
+noncomputable example : Measure ℝ := mixture (m := Measure) (1 / 2 : ℝ)
+
+run_cmd logPolymorphic (mixture (m := VariatesIO) (0.5 : Float))
 
 end Test.Polymorphic
 
