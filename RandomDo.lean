@@ -9,9 +9,12 @@ public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.Lift
 public import RandomDo.MeasurableSpaceMonad.List
-public import RandomDo.Polymorphic.Distributions
-public import RandomDo.Polymorphic.Scalar
-public import RandomDo.Polymorphic.VariatesIO
+public import RandomDo.Polymorphic.Distributions.Defs
+public import RandomDo.Polymorphic.Distributions.Measure
+public import RandomDo.Polymorphic.Distributions.VariatesIO
+public import RandomDo.Polymorphic.Scalar.Defs
+public import RandomDo.Polymorphic.Scalar.Float
+public import RandomDo.Polymorphic.Scalar.Real
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
 public import RandomDo.Tactic.IsMarkov.Defs
@@ -19,6 +22,7 @@ public import RandomDo.Tactic.IsMarkov.Deriving
 public import RandomDo.Tactic.IsMarkov.Elab
 public import RandomDo.Tactic.IsMarkov.ForInStep
 public import RandomDo.Tactic.IsMarkov.Lemmas
+public import RandomDo.Utils.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Embedding
