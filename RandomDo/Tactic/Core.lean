@@ -8,6 +8,7 @@ module
 public meta import Lean.Elab.Tactic.Config
 public meta import Lean.Meta.Tactic.Delta
 public meta import Lean.Meta.Tactic.Replace
+public import Mathlib.Order.Filter.Basic
 
 /-!
 # The engine of the `rdo` tactics
@@ -28,6 +29,11 @@ On a goal asking for the property of a program, the engine
 * otherwise, looks through the definitions heading the program, until a rule applies or a leaf is
   proved;
 * otherwise, hands it back.
+
+The bind rules of `rdo_subprob` and `rdo_prob` ask what follows a draw `x ← μ` to have the
+property only almost everywhere, by a goal `∀ᵐ x ∂μ, P x`. On a goal `∀ᶠ x in l, P x`, the engine
+proves `P x` for a variable `x`, and hands back the goals left as `∀ᶠ x in l, Q x` when they
+mention `x`, and as they are otherwise. Such a goal is also closed by a hypothesis.
 
 A goal on which a step fails is handed back unchanged. Set `trace.Tactic.rdo` to see the rules
 the engine applies.
@@ -202,6 +208,113 @@ def Spec.walk (spec : Spec) (fuel : Nat) (g : MVarId) : TacticM (List MVarId) :=
   s.restore
   return [g]
 
+/-- The name of the variable of `∀ᶠ x in l, P x`, from `p := fun x ↦ P x` before its metavariables
+are instantiated. When `P x` applies a continuation `?f` to `x`, as the statements of the bind
+lemmas do, this is `u` if `?f := fun u ↦ …`, the name of the value drawn, and `x` otherwise. -/
+def eventuallyVarName (p : Expr) : MetaM Name := do
+  let .lam n type body _ := p | return `x
+  withLocalDeclD n type fun y ↦ do
+    let some e := (body.instantiate1 y).find? fun e ↦
+        e.isApp && e.appArg! == y && e.appFn!.getAppFn.isMVar | return n
+    if let .lam u .. ← instantiateMVars e.appFn! then return u
+    return `x
+
+/-- A goal left by the proof of `P x`, in `openEventually?`. -/
+structure GoalLeft where
+  /-- The goal, reverted to the context of `x`: its statement is `∀ Γ, T`, for the goal `T` left
+  and the hypotheses `Γ` introduced after `x`. -/
+  goal : MVarId
+  /-- The number of hypotheses of `Γ`. -/
+  numHyps : Nat
+  /-- The statement `∀ Γ, T`. -/
+  stmt : Expr
+  /-- Whether `∀ Γ, T` mentions `x`. -/
+  mentionsX : Bool
+
+/-- Prove `∀ᶠ x in l, P x` in the context `gDecl`, from a proof `proof : P x` in the context of `x`
+and of the hypotheses `hs`, one `h : ∀ Γ, T` for each goal of `left`.
+
+A hypothesis mentioning `x`, such as `h₁ : x < 1 → 0 < x`, is given almost everywhere by a new goal
+`G₁ : ∀ᶠ x in l, x < 1 → 0 < x`. Another hypothesis, such as `h₂ : 0 < c`, is given by a new goal
+`G₂ : 0 < c`. The proof is then
+```
+(fun h₂ ↦ Filter.Eventually.mp G₁ (Filter.Eventually.of_forall fun x h₁ ↦ proof)) G₂
+```
+with one `Filter.Eventually.mp` for each hypothesis mentioning `x`, and `G₂` substituted for `h₂`.
+
+Return this proof and the goals handed back: `G₁`, unless a hypothesis of the context proves it,
+and `G₂` with its hypotheses `Γ` introduced, so that its goal is `T`. -/
+def eventuallyOfGoalsLeft (gDecl : MetavarDecl) (l x proof : Expr) (left : Array GoalLeft)
+    (hs : Array Expr) : MetaM (Expr × List MVarId) := do
+  let mut handed := #[]
+  let mut aboutX := #[]
+  let mut others := #[]
+  let mut otherGoals := #[]
+  for r in left, h in hs do
+    if r.mentionsX then
+      let goal ← mkFreshExprMVarAt gDecl.lctx gDecl.localInstances
+        (← mkAppM ``Filter.Eventually #[← mkLambdaFVars #[x] r.stmt, l]) .syntheticOpaque
+      aboutX := aboutX.push (h, goal)
+      unless ← goal.mvarId!.assumptionCore do handed := handed.push goal.mvarId!
+    else
+      let goal ← mkFreshExprMVarAt gDecl.lctx gDecl.localInstances r.stmt .syntheticOpaque
+      others := others.push h
+      otherGoals := otherGoals.push goal
+      handed := handed.push (← goal.mvarId!.introNP r.numHyps).2
+  let mut eventually ← mkAppOptM ``Filter.Eventually.of_forall
+    #[none, none, some l, some (← mkLambdaFVars (#[x] ++ aboutX.map (·.1)) proof)]
+  for (_, goal) in aboutX do
+    eventually ← mkAppM ``Filter.Eventually.mp #[goal, eventually]
+  return ((← mkLambdaFVars others eventually).beta otherGoals, handed.toList)
+
+/-- Prove the goal `g`, of the form `∀ᶠ x in l, P x`, with a hypothesis, or by proving `P x` for a
+new `x` with `prove`. A goal `T` left in the context of `x` and of the hypotheses `Γ` introduced
+after it is handed back as `∀ᶠ x in l, ∀ Γ, T` when `T` or `Γ` mention `x`, unless a hypothesis
+proves it, and as `T`, in the context of `Γ`, otherwise. Return `none` if `g` is not of this form,
+or if `prove` makes no progress on `P x` and `x` keeps its name. -/
+def openEventually? (prove : MVarId → TacticM (List MVarId)) (g : MVarId) :
+    TacticM (Option (List MVarId)) := g.withContext do
+  let raw := (← g.getType).cleanupAnnotations
+  let_expr Filter.Eventually α p l := (← instantiateMVars raw).cleanupAnnotations | return none
+  if ← g.assumptionCore then return some []
+  -- Name the variable after the value drawn, rather than after the variable of the bind lemma.
+  let name ← eventuallyVarName <|
+    if raw.isAppOfArity ``Filter.Eventually 3 then raw.appFn!.appArg! else p
+  let (g, p, renamed) ← match p with
+    | .lam n type body bi =>
+      if n == name then pure (g, p, false) else
+        let p := Expr.lam name type body bi
+        pure (← g.replaceTargetDefEq (← mkAppM ``Filter.Eventually #[p, l]), p, true)
+    | _ => pure (g, p, false)
+  let target ← instantiateMVars (← g.getType)
+  let gDecl ← g.getDecl
+  withLocalDeclD name α fun x ↦ do
+    let xId := x.fvarId!
+    let body ← mkFreshExprSyntheticOpaqueMVar (p.beta #[x])
+    let (_, bodyGoal) ← body.mvarId!.intros
+    let left ← prove bodyGoal
+    if left == [bodyGoal] then return if renamed then some [g] else none
+    let left ← (← left.filterM fun r ↦ return !(← r.isAssigned)).toArray.mapM fun r ↦ do
+      let (hyps, r) ← r.revertAfter xId
+      let stmt ← instantiateMVars (← r.getType)
+      return ({ goal := r, numHyps := hyps.size, stmt, mentionsX := stmt.containsFVar xId } :
+        GoalLeft)
+    -- The proof of `P x` takes a hypothesis `h : ∀ Γ, T` for each goal left.
+    withLocalDeclsDND (left.map (`h, ·.stmt)) fun hs ↦ do
+      for r in left, h in hs do
+        r.goal.assign h
+      let (proof, handed) ← eventuallyOfGoalsLeft gDecl l x (← instantiateMVars body) left hs
+      unless ← isDefEq (← inferType proof) target do
+        throwError "the goals left do not give `∀ᶠ x in l, P x`"
+      g.assign proof
+      return some handed
+
+/-- Prove the goal `g` as far as the engine of `spec` can, after opening its `∀ᶠ`, looking through
+at most `fuel` definitions. Return the goals it hands back. -/
+partial def Spec.prove (spec : Spec) (fuel : Nat) (g : MVarId) : TacticM (List MVarId) := do
+  if let some gs ← openEventually? (spec.prove fuel) g then return gs
+  spec.walk fuel g
+
 /-- Remove the duplicates from `gs`: a goal with the statement of an earlier goal, in a local
 context extending it, is assigned to that goal. -/
 def shareDuplicateGoals (gs : List MVarId) : MetaM (List MVarId) := do
@@ -222,7 +335,7 @@ handed back. Fail if the engine makes no progress. -/
 def evalRDo (spec : Spec) (cfg : RDoConfig) : TacticM Unit := do
   let main ← getMainGoal
   let (_, g) ← main.intros
-  let gs ← shareDuplicateGoals (← spec.walk cfg.fuel g)
+  let gs ← shareDuplicateGoals (← spec.prove cfg.fuel g)
   if gs == [g] then throwError "`{spec.name}` made no progress"
   let tag ← main.getTag
   for g' in gs do

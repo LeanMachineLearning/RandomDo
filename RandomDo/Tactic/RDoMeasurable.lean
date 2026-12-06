@@ -36,10 +36,13 @@ namespace RDo.Tactic
 
 /-- `rdo_subprob` proves that an `rdo` program in the `Measure` monad has mass at most `1`, that
 is, a goal `prog Set.univ ≤ 1`, without asking its loops to terminate. It closes the draws with
-`prob_le_one` or with a hypothesis, and hands back the goals it cannot prove.
+`prob_le_one` or with a hypothesis, and hands back the goals it cannot prove. A condition on a
+value `x` drawn from `μ` is handed back as a goal `∀ᵐ x ∂μ, P x`.
 
 * `rdo_subprob (fuel := n)` looks through up to `n` definitions heading each program, `8` by
-  default. -/
+  default.
+* On a goal `∀ᶠ x in l, prog x Set.univ ≤ 1`, `rdo_subprob` proves the property for a variable
+  `x`, and hands back what it cannot prove under `∀ᶠ x in l`. -/
 syntax (name := rdoSubprob) "rdo_subprob" optConfig : tactic
 
 /-- `rdo_measurable` proves that an `rdo` program in the `Measure` monad depends measurably on its
@@ -102,7 +105,7 @@ def subprobSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
     rules := ← massRules (← `(tactic| rdo_subprob $cfg))
       (measurable := ← `(tactic| rdo_measurable $cfg))
       (bind := ← `(tactic|
-        refine Measure.mBind_apply_univ_le_one ?_ (Measurable.aemeasurable ?_) ?_))
+        refine Measure.bind_apply_univ_le_one ?_ (Measurable.aemeasurable ?_) ?_))
       (forIn := [``Measure.mForIn_list_apply_univ_le_one, ``Measure.mForIn_array_apply_univ_le_one,
         ``Measure.mForIn_vector_apply_univ_le_one, ``Measure.mForIn_loop_apply_univ_le_one])
     leaf := ← `(tactic| first | exact prob_le_one | solve_by_elim only [*]) }

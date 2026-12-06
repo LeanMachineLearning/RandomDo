@@ -8,6 +8,7 @@ module
 public meta import Mathlib.Tactic.NormNum
 public meta import Mathlib.Tactic.Positivity
 public meta import RandomDo.Tactic.RDoMeasurable
+public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
 public import RandomDo.Polymorphic.Distributions.Measure
 
@@ -20,6 +21,8 @@ It runs the engine of `RandomDo.Tactic.Core` with the lemmas of
 follows a draw is measurable, closes the draws by instance search, and hands back the goals it
 cannot prove. A draw from `exponential` or `uniformInterval` is a probability measure under a
 condition on its parameters, which `rdo_prob` proves by `positivity` or `norm_num`, or hands back.
+What follows a draw `x ← μ` only needs to be a probability measure for almost every `x`, so a
+condition on `x` is handed back as a goal `∀ᵐ x ∂μ, P x`.
 
 `rdo_prob` does not prove that a `while` or `repeat` loop terminates. A loop proved to be a
 probability measure by hand, as an instance, can be used in other programs.
@@ -36,9 +39,12 @@ namespace RDo.Tactic
 /-- `rdo_prob` proves that an `rdo` program in the `Measure` monad is a probability measure, that
 is, a goal `IsProbabilityMeasure prog`. It closes the draws by instance search, and hands back the
 goals it cannot prove, such as a `while` or `repeat` loop that is not an instance, or the condition
-on the parameter of a distribution that is a probability measure only under it.
+on the parameter of a distribution that is a probability measure only under it. A condition on a
+value `x` drawn from `μ` is handed back as a goal `∀ᵐ x ∂μ, P x`.
 
 * `rdo_prob (fuel := n)` looks through up to `n` definitions heading each program, `8` by default.
+* On a goal `∀ᶠ x in l, IsProbabilityMeasure (prog x)`, `rdo_prob` proves the property for a
+  variable `x`, and hands back what it cannot prove under `∀ᶠ x in l`.
 
 Example:
 
@@ -65,8 +71,9 @@ def probSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
       return some μ
     rules := (← massRules (← `(tactic| rdo_prob $cfg))
       (measurable := ← `(tactic| rdo_measurable $cfg))
+      -- `@` hands back the instance on the measure drawn as a goal, rather than synthesizing it.
       (bind := ← `(tactic|
-        refine Measure.isProbabilityMeasure_mBind (hμ := ?_) (Measurable.aemeasurable ?_) ?_))
+        refine @isProbabilityMeasure_bind _ _ _ _ _ ?_ _ (Measurable.aemeasurable ?_) ?_))
       (forIn := [``Measure.isProbabilityMeasure_mForIn_list,
         ``Measure.isProbabilityMeasure_mForIn_array,
         ``Measure.isProbabilityMeasure_mForIn_vector])) ++

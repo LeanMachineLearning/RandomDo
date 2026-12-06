@@ -509,6 +509,24 @@ example {κ : ℝ → Measure ℝ} (hsub : ∀ c, κ c Set.univ ≤ 1) (c : ℝ)
     (κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1) Set.univ ≤ 1 := by
   rdo_subprob
 
+/-- A family of mass at most `1` almost everywhere, by a hypothesis. -/
+example {κ : ℝ → Measure ℝ} (hκ : Measurable κ)
+    (hsub : ∀ᵐ x ∂gaussianReal 0 1, κ x Set.univ ≤ 1) :
+    (gaussianReal 0 1 >>=ₘ κ) Set.univ ≤ 1 := by
+  rdo_subprob
+
+-- Otherwise, the mass of the family is handed back almost everywhere.
+/--
+error: unsolved goals
+κ : ℝ → Measure ℝ
+hκ : Measurable κ
+⊢ ∀ᵐ (x : ℝ) ∂gaussianReal 0 1, (κ (x + 1)) Set.univ ≤ 1
+-/
+#guard_msgs in
+example {κ : ℝ → Measure ℝ} (hκ : Measurable κ) :
+    (gaussianReal 0 1 >>=ₘ fun x ↦ κ (x + 1)) Set.univ ≤ 1 := by
+  rdo_subprob
+
 /-- A continuation that is not known to be measurable: its measurability is handed back. -/
 example (μ : Measure ℝ) [IsProbabilityMeasure μ] (g : ℝ → Measure ℝ)
     [∀ x, IsProbabilityMeasure (g x)] (hg : ∀ s, MeasurableSet s → Measurable fun x ↦ g x s) :

@@ -119,6 +119,106 @@ example : IsProbabilityMeasure (uniformInterval (m := Measure) (1 : ℤ) 7) := b
 example (n : ℕ) : IsProbabilityMeasure (uniformInterval (m := Measure) n (2 * n + 1)) := by
   rdo_prob
 
+/-! ## Conditions on a value drawn -/
+
+/-- The parameter of `exponential` is drawn. -/
+noncomputable def mixture : Measure ℝ := rdo
+  let u ← uniformInterval (m := Measure) (1 : ℝ) 2
+  exponential (m := Measure) u
+
+-- The condition is handed back almost everywhere, where it holds.
+/--
+error: unsolved goals
+⊢ ∀ᵐ (u : ℝ) ∂uniformInterval 1 2, 0 < u
+-/
+#guard_msgs in
+example : IsProbabilityMeasure mixture := by rdo_prob
+
+/-- A hypothesis proves the condition. -/
+example (h : ∀ᵐ u ∂uniformInterval (m := Measure) (1 : ℝ) 2, 0 < u) :
+    IsProbabilityMeasure mixture := by
+  rdo_prob
+
+/-- Two parameters drawn one after the other. -/
+noncomputable def mixtureTwice : Measure ℝ := rdo
+  let u ← uniformInterval (m := Measure) (1 : ℝ) 2
+  let v ← (exponential (m := Measure) u : Measure ℝ)
+  exponential (m := Measure) v
+
+/--
+error: unsolved goals
+⊢ ∀ᵐ (u : ℝ) ∂uniformInterval 1 2, 0 < u
+
+⊢ ∀ᵐ (u : ℝ) ∂uniformInterval 1 2, ∀ᵐ (v : ℝ) ∂exponential u, 0 < v
+-/
+#guard_msgs in
+example : IsProbabilityMeasure mixtureTwice := by rdo_prob
+
+/-- A condition under the hypothesis of an `if`. -/
+noncomputable def expBelowOne : Measure ℝ := rdo
+  let x ← uniformInterval (m := Measure) (0 : ℝ) 1
+  if x < 1 then exponential (m := Measure) x else return 0
+
+/--
+error: unsolved goals
+⊢ ∀ᵐ (x : ℝ) ∂uniformInterval 0 1, x < 1 → 0 < x
+-/
+#guard_msgs in
+example : IsProbabilityMeasure expBelowOne := by rdo_prob
+
+/-- A condition on the parameter, after a draw, is handed back as it is. -/
+noncomputable def shiftByExponential (c : ℝ) : Measure ℝ := rdo
+  let x ← gaussianReal 0 1
+  let y ← (exponential (m := Measure) c : Measure ℝ)
+  return x + y
+
+example (c : ℝ) (hc : 1 < 2 * c) : IsProbabilityMeasure (shiftByExponential c) := by
+  rdo_prob
+  guard_target =ₛ 0 < c
+  linarith
+
+/-- A goal stated almost everywhere. -/
+example : ∀ᵐ x ∂gaussianReal 0 1,
+    IsProbabilityMeasure (exponential (m := Measure) (x ^ 2 + 1) : Measure ℝ) := by
+  rdo_prob
+
+/-- A goal stated eventually, along another filter. -/
+example : ∀ᶠ n : ℕ in Filter.atTop,
+    IsProbabilityMeasure (exponential (m := Measure) ((n : ℝ) + 1) : Measure ℝ) := by
+  rdo_prob
+
+-- A `let` in the context of the condition stays in the goal handed back.
+/--
+error: unsolved goals
+⊢ ∀ᵐ (x : ℝ) ∂gaussianReal 0 1,
+    let c := x - 1;
+    0 < c
+-/
+#guard_msgs in
+example : ∀ᵐ x ∂gaussianReal 0 1, let c := x - 1;
+    IsProbabilityMeasure (exponential (m := Measure) c : Measure ℝ) := by
+  rdo_prob
+
+-- A continuation that is not a `fun` gives its variable the name `x`.
+/--
+error: unsolved goals
+κ : ℝ → Measure ℝ
+hκ : Measurable κ
+⊢ ∀ᵐ (x : ℝ) ∂gaussianReal 0 1, IsProbabilityMeasure (κ x)
+-/
+#guard_msgs in
+example {κ : ℝ → Measure ℝ} (hκ : Measurable κ) :
+    IsProbabilityMeasure (gaussianReal 0 1 >>=ₘ κ) := by
+  rdo_prob
+
+-- Nothing is proved about an unknown family.
+/--
+error: `rdo_prob` made no progress
+-/
+#guard_msgs in
+example {κ : ℝ → Measure ℝ} : ∀ᵐ x ∂gaussianReal 0 1, IsProbabilityMeasure (κ x) := by
+  rdo_prob
+
 /-! ## What `rdo_prob` does not prove -/
 
 -- A `while` loop needs a termination argument: `rdo_prob` makes no progress.
@@ -193,6 +293,16 @@ noncomputable def lebesgue : Measure ℝ := volume
 example : True := by
   fail_if_success exact (isProbabilityMeasure_lebesgue : _)
   trivial
+
+noncomputable def test : Measure ℝ := rdo
+  let x ← uniformInterval (1 : ℝ) 2
+  let y ← exponential (m := Measure) x
+  return y
+
+example : IsProbabilityMeasure test := by
+  rdo_prob
+  filter_upwards [ae_cond_mem measurableSet_Ico] with x hx
+  exact zero_lt_one.trans_le hx.1
 
 end Test.RDoProb
 
