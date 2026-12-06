@@ -1,11 +1,8 @@
-/-
-Copyright (c) 2026 Gaëtan Serré. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Gaëtan Serré, David Ledvinka
--/
 module
 
 public import RandomDoTest.RDoMeasurable
+
+set_option linter.style.header false
 
 /-!
 # The `rdo_prob` tactic on `rdo` programs

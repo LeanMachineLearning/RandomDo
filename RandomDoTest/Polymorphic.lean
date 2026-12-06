@@ -1,17 +1,16 @@
-/-
-Copyright (c) 2026 Gaëtan Serré. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Gaëtan Serré, David Ledvinka
--/
 module
 
-meta import RandomDo.MeasurableSpaceMonad.ForInInstances.List
-meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 import Mathlib.Control.Random
 import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 import RandomDo.MeasurableSpaceMonad.Instances.Measure.Basic
 import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 import RandomDo.RDo.Loop
+meta import RandomDo.MeasurableSpaceMonad.ForInInstances.List
+meta import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
+
+set_option linter.style.header false
+set_option linter.privateModule false
+set_option linter.hashCommand false
 
 /-!
 # Polymorphic `rdo` programs
@@ -19,9 +18,6 @@ import RandomDo.RDo.Loop
 These tests check that polymorphic `rdo` programs can be used with `Measure`, `MId`,
 `PseudoRandM`, and `PseudoRandT` without changing their definitions.
 -/
-
-set_option linter.privateModule false
-set_option linter.hashCommand false
 
 open MeasureTheory
 

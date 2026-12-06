@@ -1,19 +1,15 @@
-/-
-Copyright (c) 2026 David Ledvinka. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
-Authors: David Ledvinka, Gaëtan Serré, Rémy Degenne
--/
 module
 
 import RandomDo.RDo.Core
+
+set_option linter.style.header false
+set_option linter.privateModule false
 
 /-!
 # Binding and sequencing in `rdo`
 
 These tests check how `rdo` translates `return`, bindings, and sequencing to `mPure` and `mBind`.
 -/
-
-set_option linter.privateModule false
 
 open MeasureTheory
 
