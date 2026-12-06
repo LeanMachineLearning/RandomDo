@@ -53,6 +53,20 @@ example (c : ℝ) : IsProbabilityMeasure (branchOnMem c) := by rdo_prob
 
 example (c : ℝ) : IsProbabilityMeasure (branchWithProof c) := by rdo_prob
 
+/-! ## `match` -/
+
+example (n : ℕ) : IsProbabilityMeasure (pickByArg n) := by rdo_prob
+
+example (c : ℝ) : IsProbabilityMeasure (shiftByCoin c) := by rdo_prob
+
+example (c : ℝ) : IsProbabilityMeasure (pickByTwo c) := by rdo_prob
+
+/-- A branch that `rdo_prob` cannot prove is handed back. -/
+example (μ : Measure ℝ) (h : μ Set.univ = 1) (n : ℕ) : IsProbabilityMeasure (pickOr μ n) := by
+  rdo_prob
+  guard_target =ₛ IsProbabilityMeasure μ
+  exact ⟨h⟩
+
 /-! ## `for` -/
 
 example (c : ℝ) : IsProbabilityMeasure (countUp c) := by rdo_prob

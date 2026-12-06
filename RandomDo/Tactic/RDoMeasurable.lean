@@ -47,7 +47,8 @@ parameter, that is, a goal `Measurable prog`.
 
 It walks through the constructs of the program, proves the leaves with `fun_prop`, and looks
 through the definitions it meets. It hands back the goals it cannot prove, such as the
-measurability of the set where the condition of an `if` holds.
+measurability of the set where the condition of an `if` holds. It does not split a `match`, and
+hands back the measurability of a `match` that `fun_prop` does not prove.
 
 * `rdo_measurable [f, g]` also unfolds the definitions `f` and `g` in the leaves, as
   `fun_prop [f, g]` does.
@@ -71,17 +72,18 @@ syntax (name := rdoMeasurable) "rdo_measurable" optConfig (" [" ident,* "]")? : 
 /-! ### The rules -/
 
 /-- The rules of a property of measures, such as having mass at most `1`, that goes through a bind
-by the tactic `bind`, through a `for` loop by the lemmas `forIn`, and through an `if` by cases. The
-tactic `self` proves the property of a smaller program, and `measurable` the measurability of what
-follows a draw. -/
+by the tactic `bind`, through a `for` loop by the lemmas `forIn`, and through an `if` or a `match`
+by cases. The tactic `self` proves the property of a smaller program, and `measurable` the
+measurability of what follows a draw. -/
 def massRules (self measurable bind : TSyntax `tactic) (forIn : List Name) : MetaM (List Rule) := do
   let split ← `(tactic| split)
   return [
-    { head := ``MeasurableSpaceBind.mBind, step := bind, goals := [self, measurable, self] },
-    { head := ``ite, step := split, goals := [self, self] },
-    { head := ``dite, step := split, goals := [self, self] },
-    { head := ``Break.runK, step := ← `(tactic| (unfold Break.runK; split)),
-      goals := [self, self] }] ++
+    { appliesTo := Rule.headIs ``MeasurableSpaceBind.mBind, step := bind,
+      goals := [self, measurable, self] },
+    { appliesTo := fun n ↦ return n == ``ite || n == ``dite || (← isMatcher n), step := split,
+      rest := self },
+    { appliesTo := Rule.headIs ``Break.runK, step := ← `(tactic| (unfold Break.runK; split)),
+      rest := self }] ++
     (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn forIn [measurable, self])
 
 /-- The spec of `rdo_subprob`, whose calls to the `rdo` tactics take the options `cfg`. -/
@@ -114,7 +116,7 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
       let_expr Measurable _ _ _ _ f := e | return none
       return some f
     rules := [
-      { head := ``MeasurableSpacePure.mPure
+      { appliesTo := Rule.headIs ``MeasurableSpacePure.mPure
         step := ← `(tactic| refine LawfulMeasurableSpaceMonad.measurable_mPure.comp ?_)
         goals := [self] }] ++
       (← Rule.ofLemmas ``MeasurableSpaceBind.mBind [``Measurable.mBind] [self, finite, self]) ++

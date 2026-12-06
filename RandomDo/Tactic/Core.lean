@@ -14,10 +14,10 @@ public meta import Lean.Meta.Tactic.Replace
 
 The `rdo` tactics prove a property of a program by walking through it, with the engine of this file.
 A tactic describes its property by a `Spec`: how to read the program off a goal, and a list of
-rules. A rule says, for a construct of `rdo` such as a bind or a loop, which lemma proves the
-property of a program headed by this construct, and which tactic to run on each goal the lemma
-leaves. The tactic a rule runs on the goal about a smaller program is the `rdo` tactic itself, so
-that the engine walks through the whole program.
+rules. A rule says, for a construct of `rdo` such as a bind, a loop or a `match`, which tactic
+takes apart a program headed by this construct, such as `refine` with a lemma or `split`, and which
+tactic to run on each goal it leaves. The tactic a rule runs on the goal about a smaller program is
+the `rdo` tactic itself, so that the engine walks through the whole program.
 
 On a goal asking for the property of a program, the engine
 * closes it with a hypothesis, if one matches;
@@ -50,12 +50,19 @@ declare_config_elab elabRDoConfig RDoConfig
 
 /-- How a property of programs goes through a construct of `rdo`. -/
 structure Rule where
-  /-- The constant heading the programs this rule applies to. -/
-  head : Name
-  /-- The tactic applying the lemma, such as `refine lemma ?_ ?_`. -/
+  /-- Whether this rule applies to the programs headed by a constant. -/
+  appliesTo : Name → MetaM Bool
+  /-- The tactic taking the program apart, such as `refine lemma ?_ ?_` or `split`. -/
   step : TSyntax `tactic
   /-- The tactics to run on the goals that `step` leaves, in order. -/
-  goals : List (TSyntax `tactic)
+  goals : List (TSyntax `tactic) := []
+  /-- The tactic to run on the goals after those of `goals`, such as the branches of a `match` that
+  `split` leaves. Without it, these goals are handed back. -/
+  rest : Option (TSyntax `tactic) := none
+
+/-- Whether a constant is `c`, for the rules of the programs headed by `c`. -/
+def Rule.headIs (c : Name) : Name → MetaM Bool :=
+  (return · == c)
 
 /-- The rules applying the lemmas `lemmas` to the programs headed by `head`, each by
 `refine lemma ?_ … ?_`, with one `?_` for each tactic of `goals`. -/
@@ -63,7 +70,8 @@ def Rule.ofLemmas (head : Name) (lemmas : List Name) (goals : List (TSyntax `tac
     MetaM (List Rule) := do
   let holes ← goals.toArray.mapM fun _ ↦ `(?_)
   lemmas.mapM fun n ↦ do
-    return { head, goals, step := ← `(tactic| refine $(Syntax.mkApp (mkCIdent n) holes)) }
+    return { appliesTo := Rule.headIs head, goals,
+             step := ← `(tactic| refine $(Syntax.mkApp (mkCIdent n) holes)) }
 
 /-- A property of programs, as the engine proves it. -/
 structure Spec where
@@ -89,10 +97,10 @@ def Spec.headOf? (spec : Spec) (g : MVarId) : MetaM (Option Name) := g.withConte
   let some prog ← spec.programOf? g | return none
   RDo.Tactic.headOf? prog
 
-/-- The rules of `spec` for the construct heading the program of the goal `g`. -/
-def Spec.rulesOf (spec : Spec) (g : MVarId) : MetaM (List Rule) := do
-  let some n ← spec.headOf? g | return []
-  return spec.rules.filter (·.head == n)
+/-- Whether `spec` has a rule for the construct heading the program of the goal `g`. -/
+def Spec.hasRule (spec : Spec) (g : MVarId) : MetaM Bool := do
+  let some n ← spec.headOf? g | return false
+  spec.rules.anyM (·.appliesTo n)
 
 /-- Run `tac` on the goal `g`, without error recovery. Return the goals it leaves, or `none`, with
 the state restored, if it fails or logs an error, as `done` does before aborting. -/
@@ -123,7 +131,8 @@ def dsimpOnly (g : MVarId) : TacticM (Option MVarId) := do
 has rules for are not looked through. -/
 def Spec.unfold? (spec : Spec) (g : MVarId) : MetaM (Option MVarId) := g.withContext do
   let some n ← spec.headOf? g | return none
-  if spec.rules.any (·.head == n) || (← isProjectionFn n) || !(← getConstInfo n).hasValue then
+  if (← spec.rules.anyM (·.appliesTo n)) || (← isProjectionFn n) ||
+      !(← getConstInfo n).hasValue then
     return none
   let target ← instantiateMVars (← g.getType)
   let target' ← deltaExpand target (· == n)
@@ -133,15 +142,17 @@ def Spec.unfold? (spec : Spec) (g : MVarId) : MetaM (Option MVarId) := g.withCon
 /-- Prove the goal `g` with a rule of `spec`, or as a leaf. Return the goals handed back, or `none`
 if neither applies. -/
 def Spec.applyRules? (spec : Spec) (g : MVarId) : TacticM (Option (List MVarId)) := do
-  for rule in ← spec.rulesOf g do
-    let some gs ← evalTacticAt? rule.step g | continue
-    trace[Tactic.rdo] "{rule.head}:{indentExpr (← g.getType)}"
-    let mut handed : Array MVarId := #[]
-    for g' in gs, i in [:gs.length] do
-      match rule.goals[i]? with
-      | some tac => handed := handed ++ ((← evalTacticAt? tac g').getD [g'])
-      | none => handed := handed.push g'
-    return some handed.toList
+  if let some n ← spec.headOf? g then
+    for rule in spec.rules do
+      unless ← rule.appliesTo n do continue
+      let some gs ← evalTacticAt? rule.step g | continue
+      trace[Tactic.rdo] "{n}:{indentExpr (← g.getType)}"
+      let mut handed : Array MVarId := #[]
+      for g' in gs, i in [:gs.length] do
+        match rule.goals[i]? <|> rule.rest with
+        | some tac => handed := handed ++ ((← evalTacticAt? tac g').getD [g'])
+        | none => handed := handed.push g'
+      return some handed.toList
   evalTacticAt? spec.leaf g
 
 /-- Look through the definitions heading the program of the goal `g`, at most `fuel` of them,
@@ -167,7 +178,7 @@ def Spec.walk (spec : Spec) (fuel : Nat) (g : MVarId) : TacticM (List MVarId) :=
   let some g' ← dsimpOnly g | return []
   if let some gs ← spec.applyRules? g' then return gs
   if let some gs ← spec.lookThrough? g' fuel then
-    unless ← gs.anyM fun g'' ↦ return !(← spec.rulesOf g'').isEmpty do return gs
+    unless ← gs.anyM (spec.hasRule ·) do return gs
   s.restore
   return [g]
 

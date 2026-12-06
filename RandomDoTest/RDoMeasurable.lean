@@ -170,6 +170,42 @@ noncomputable def branchWithProof (c : ℝ) : Measure ℝ := rdo
 
 example : Measurable branchWithProof := by rdo_measurable
 
+/-! ## `match` -/
+
+/-- A `match` on the argument. -/
+noncomputable def pickByArg (n : ℕ) : Measure ℝ := rdo
+  match n with
+  | 0 => gaussianReal 2 3
+  | _ => gaussianReal 0 1
+
+/-- A `match` on a draw. -/
+noncomputable def shiftByCoin (c : ℝ) : Measure ℝ := rdo
+  let b ← bernoulli (m := Measure) (1 / 2 : ℝ)
+  match b with
+  | true => return c
+  | false => return c + 1
+
+/-- A `match` on two draws, with a draw in a branch. -/
+noncomputable def pickByTwo (c : ℝ) : Measure ℝ := rdo
+  let b ← bernoulli (m := Measure) (1 / 2 : ℝ)
+  let n ← binomial (m := Measure) 3 (1 / 2 : ℝ)
+  match b, n with
+  | true, 0 => return c
+  | true, _ + 1 => return c + 1
+  | false, k => gaussianReal (c + k) 1
+
+/-- A `match` whose second branch is the measure `μ`. -/
+noncomputable def pickOr (μ : Measure ℝ) (n : ℕ) : Measure ℝ := rdo
+  match n with
+  | 0 => gaussianReal 0 1
+  | _ => μ
+
+/-- `rdo_measurable` does not split a `match`: it hands it back. -/
+example : Measurable shiftByCoin := by
+  rdo_measurable
+  refine measurable_from_prod_countable_left fun b ↦ ?_
+  cases b <;> rdo_measurable
+
 /-! ## `for` over a fixed collection -/
 
 noncomputable def countUp (c : ℝ) : Measure ℝ := rdo
@@ -355,6 +391,10 @@ example (μ : Measure ℝ) [IsProbabilityMeasure μ] (g : ℝ → Measure ℝ)
   exact Measure.measurable_of_measurable_coe g hg
 
 example (c : ℝ) : firstAboveOr c Set.univ ≤ 1 := by rdo_subprob
+
+example (n : ℕ) : pickByArg n Set.univ ≤ 1 := by rdo_subprob
+
+example (c : ℝ) : shiftByCoin c Set.univ ≤ 1 := by rdo_subprob
 
 -- `rdo_subprob` fails when it makes no progress.
 /--
