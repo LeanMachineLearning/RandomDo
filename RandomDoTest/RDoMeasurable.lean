@@ -393,16 +393,25 @@ noncomputable def driftBy (a : ℝ) (c : ℝ) : Measure ℝ := rdo
 
 example (a : ℝ) : Measurable (driftBy a) := measurable_driftBy a
 
+/-- With `(attr := simp)`, `simp` also uses `measurable_shifted`. -/
+@[rdo_measurable (attr := simp)]
+noncomputable def shifted (c : ℝ) : Measure ℝ := rdo
+  let x ← gaussianReal c 1
+  return x - c
+
+example : Measurable shifted := by simp
+
 example : Measurable fun c ↦ gaussianReal c 1 >>=ₘ fun x ↦ driftBy 2 (x * c) := by
   rdo_measurable
 
-/-- error: `@[rdo_measurable]` needs a program with a parameter, but fixed has none -/
+/-- error: `@[rdo_measurable]` needs a program with a parameter, but `fixed` has none -/
 #guard_msgs in
 @[rdo_measurable]
 noncomputable def fixed : Measure ℝ := gaussianReal 0 1
 
 /--
-error: `@[rdo_measurable]` applies to a program valued in `Measure`, but notMeasure is valued in
+error: `@[rdo_measurable]` applies to a program valued in `Measure`, but `notMeasure` is valued
+in
   ℝ
 -/
 #guard_msgs (whitespace := lax) in
@@ -410,7 +419,7 @@ error: `@[rdo_measurable]` applies to a program valued in `Measure`, but notMeas
 noncomputable def notMeasure (c : ℝ) : ℝ := c
 
 /--
-error: `@[rdo_measurable]` reads the last argument of implicitLast as its parameter, so this
+error: `@[rdo_measurable]` reads the last argument of `implicitLast` as its parameter, so this
 argument must be explicit
 -/
 #guard_msgs (whitespace := lax) in

@@ -122,8 +122,10 @@ lemma forInArray {as : Array ι} (hb : Measurable b)
 lemma forInVector {n : ℕ} {as : Vector ι n} (hb : Measurable b)
     (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
     (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) :=
-  hb.forInArray (fun a h ↦ hf a (by simpa using h)) fun a h ↦ hfin a (by simpa using h)
+    Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) := by
+  simp_rw [← Vector.mForIn_toArray]
+  exact hb.forInArray (fun a h ↦ hf a ((Vector.mem_toArray_iff a as).mp h))
+    fun a h ↦ hfin a ((Vector.mem_toArray_iff a as).mp h)
 
 /-- `Measure.loopExit` is measurable jointly in the parameter of the body and in the initial state
 of the loop. -/

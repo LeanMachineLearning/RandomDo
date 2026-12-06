@@ -69,6 +69,10 @@ namespace Vector
 instance {n : ℕ} : MeasurableSpaceForIn' m (Vector α n) α inferInstance where
   mForIn' xs b f := Array.mForIn' xs.toArray b (fun a h b ↦ f a (by simpa using h) b)
 
+@[simp, grind =] theorem mForIn_toArray {n : ℕ} (xs : Vector α n) (b : β)
+    (f : α → β → m (ForInStep β)) : mForIn xs.toArray b f = mForIn xs b f :=
+  rfl
+
 end Vector
 
 namespace List

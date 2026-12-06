@@ -12,8 +12,10 @@ set_option linter.style.header false
 
 The programs of `Test.Computable`, written once over an arbitrary `MeasurableSpaceMonad` `m` and
 drawing through the distributions of `RandomDo.Polymorphic.Distributions`. Read at `m := Measure`,
-each one is the program of `Test.RDoMeasurable` when there is one, and a program with a parameter
-is measurable in it, checked by `rdo_measurable`. Run at `m := VariatesIO`, it samples.
+each one is the program of `Test.RDoMeasurable` when there is one, a program with a parameter is
+measurable in it, checked by `rdo_measurable`, and the programs whose distributions need no
+condition on their parameters are probability measures, checked by `rdo_prob`. Run at
+`m := VariatesIO`, it samples.
 -/
 
 @[expose] public section
@@ -52,6 +54,9 @@ def unfoldSumTwo [HasGaussian m R V R] : m R := rdo
   let x ← gaussian (m := m) (0 : R) (1 : V)
   return x + y
 
+example : IsProbabilityMeasure (unfoldSumTwo (m := Measure) (R := ℝ) (V := NNReal)) := by
+  rdo_prob
+
 run_cmd logPolymorphic (unfoldSumTwo (m := VariatesIO) (R := Float) (V := Float))
 
 def centred [HasGaussian m R V R] (c : R) : m R := rdo
@@ -86,6 +91,8 @@ def coin [HasBernoulli m R] (p : R) : m Bool := rdo
 
 example : Measurable (coin (m := Measure) (R := ℝ)) := by rdo_measurable
 
+example : IsProbabilityMeasure (coin (m := Measure) (1 / 2 : ℝ)) := by rdo_prob
+
 run_cmd logPolymorphic (coin (m := VariatesIO) (0.5 : Float))
 
 /--
@@ -105,6 +112,8 @@ def twoCoins [HasBernoulli m R] (p : R) : m Bool := rdo
   let y ← coin (m := m) p
   return x && y
 
+example : IsProbabilityMeasure (twoCoins (m := Measure) (1 / 2 : ℝ)) := by rdo_prob
+
 run_cmd logPolymorphic (twoCoins (m := VariatesIO) (0.5 : Float))
 
 def ex1 [HasGaussian m R V R] : m R := rdo
@@ -113,6 +122,8 @@ def ex1 [HasGaussian m R V R] : m R := rdo
     let y ← gaussian (m := m) (0 : R) (1 : V)
     x := x + y
   return x
+
+example : IsProbabilityMeasure (ex1 (m := Measure) (R := ℝ) (V := NNReal)) := by rdo_prob
 
 run_cmd logPolymorphic (ex1 (m := VariatesIO) (R := Float) (V := Float))
 
