@@ -27,7 +27,7 @@ namespace Test.Polymorphic
 #guard_msgs in
 noncomputable example : MeasureTheory.Measure ℝ := gaussian (0 : ℝ) (1 : NNReal)
 
-open Test.IsMarkov Lean.Elab.Command MeasureTheory ProbabilityTheory Distributions
+open Lean.Elab.Command MeasureTheory ProbabilityTheory Distributions
 
 open scoped Scalar
 

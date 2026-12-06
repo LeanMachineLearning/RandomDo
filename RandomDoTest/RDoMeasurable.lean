@@ -12,7 +12,7 @@ test here per construct of `rdo`, per distribution, and per option of the tactic
 `rdo_subprob` and of the `@[rdo_measurable]` attribute.
 -/
 
-open MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory Distributions
 
 @[expose] public section
 

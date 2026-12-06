@@ -19,11 +19,8 @@ public import RandomDo.Polymorphic.Scalar.Float
 public import RandomDo.Polymorphic.Scalar.Real
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
-public import RandomDo.Tactic.IsMarkov.Defs
-public import RandomDo.Tactic.IsMarkov.Deriving
-public import RandomDo.Tactic.IsMarkov.Elab
-public import RandomDo.Tactic.IsMarkov.ForInStep
-public import RandomDo.Tactic.IsMarkov.Lemmas
+public import RandomDo.Tactic.RDoMeasurable
+public import RandomDo.Tactic.RDoProb
 public import RandomDo.Utils.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
