@@ -23,9 +23,11 @@ open MeasureTheory
 
 namespace Test.List
 
+private inductive TestTag
+
 -- `record x` returns `x` and writes it in a log. The final log shows which actions ran.
-private def record (x : Nat) : PseudoRand (List Nat) Nat :=
-  fun s ↦ (x, ⟨s.down ++ [x]⟩)
+private def record (x : Nat) : PseudoRandM TestTag (List Nat) Nat :=
+  PseudoRandT.ofState fun s ↦ (x, s ++ [x])
 
 -- This checks that `mMapM` preserves the order of both the results and the actions.
 #guard ([1, 3, 7].mMapM record).run [] == ([1, 3, 7], [1, 3, 7])
