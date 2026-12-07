@@ -90,8 +90,8 @@ end ForMathlib
 
 /-! ## Supporting WP lemmas
 
-These lemmas reduce distribution equality to bounded expectations, prove termination from a bound
-on continuing, and reuse termination in later proofs. Select the loop rules explicitly in `vcgen`.
+These lemmas prove termination from a uniform bound on the probability of continuing.
+Select the geometric loop rule explicitly in `vcgen`.
 -/
 
 namespace MeasureTheory.Measure
@@ -100,14 +100,6 @@ open Std.Internal
 open scoped NNReal
 
 variable {α : Type*} [MeasurableSpace α] {f : α → Measure (ForInStep α)} {q : ℝ≥0∞}
-
-/-- Exact specifications for measurable payoffs bounded by `1` determine a measure. -/
-theorem eq_of_forall_triple_bounded {μ ν : Measure α}
-    (h : ∀ Q : α → ℝ≥0∞, Measurable Q → (∀ a, Q a ≤ 1) →
-      ⦃ exactly (∫⁻ a, Q a ∂ν) ⦄ μ ⦃ fun a ↦ exactly (Q a) ⦄) : μ = ν := by
-  ext s hs
-  simpa [hs, eq_comm] using
-    h (s.indicator 1) (measurable_const.indicator hs) (Set.indicator_le_self _ _)
 
 theorem loopContinue_apply_univ_le_pow (hf : Measurable f)
     (hcontinue : ∀ a, ∫⁻ t, ForInStep.elim 0 1 t ∂f a ≤ q) (n : ℕ) (b : α) :
@@ -150,25 +142,6 @@ theorem mForIn_loop_spec_of_geometric (l : Lean.Loop) (b : α)
   intro a
   simpa using hcontinue a
 
-/-- A loop specification for bounded lower invariants after termination has been proved.
-The body and loop must have total mass one. Select this rule explicitly in `vcgen`. -/
--- The mass-one assumptions are equations so `vcgen` generates proof goals instead of requiring
--- typeclass synthesis when selecting this rule.
-theorem mForIn_loop_spec_of_probability (l : Lean.Loop) (b : α)
-    (f : Unit → α → Measure (ForInStep α)) (inv : WhileInvariant α ExpectationBounds)
-    (E : EStack⟨⟩) (hbody : ∀ a, f () a Set.univ = 1)
-    (hterminates : (mForIn l b f) Set.univ = 1)
-    (hf : Measurable (f ())) (hpost : Measurable (inv true))
-    (hbound : ∃ C : ℝ≥0, ∀ a, (inv false a).lb ≤ C)
-    (step : ∀ a, ⦃ inv false a ⦄ f () a
-      ⦃ fun t ↦ match t with
-        | .done a => inv true a
-        | .yield a => inv false a; E ⦄) :
-    ⦃ inv false b ⦄ mForIn l b f ⦃ fun a ↦ inv true a; E ⦄ := by
-  refine mForIn_loop_spec_of_bounded l b f inv E hf hpost hbound ?_ step
-  exact (isProbabilityMeasure_loop_iff_tendsto_loopContinue hf hbody b).mp
-    (isProbabilityMeasure_iff.mpr hterminates)
-
 end MeasureTheory.Measure
 
 attribute [local simp, local vcgen_simp] ProbabilityTheory.lintegral_bernoulliMeasure
@@ -201,35 +174,28 @@ theorem isProbabilityMeasure {p : unitInterval} (hp : p ≠ 0) :
     -- Measurability of the loop body, its branches, the final return and their postconditions.
     exact measurable_of_countable _
 
--- It suffices to compare payoffs bounded by `1`. After `failures` failures, the invariant
--- averages the payoff over the remaining geometric count and is also bounded by `1`.
+-- Both measures have total mass one, so an upper bound for every expected payoff proves equality.
+-- The loop invariant gives this upper bound without another termination or mass-preservation proof.
 theorem eq_geometricMeasure {p : unitInterval} (hp : p ≠ 0) :
     geometric (p : ℝ) = geometricMeasure p := by
-  refine Measure.eq_of_forall_triple_bounded fun Q _ hQ_le_one ↦ ?_
-  vcgen [geometric, Measure.mForIn_loop_spec_of_probability (α := ℕ)] invariants
+  have := isProbabilityMeasure hp
+  refine Measure.eq_of_forall_triple_atMost fun Q _ ↦ ?_
+  vcgen [geometric] invariants
   | inv1 => fun done failures ↦
-      exactly (if done then Q failures else ∫⁻ k, Q (failures + k) ∂geometricMeasure p)
+      if done then exactly (Q failures)
+      else atMost (∫⁻ k, Q (failures + k) ∂geometricMeasure p)
   case vc1 =>
-    -- With no failures yet, the invariant is the expected payoff under `geometricMeasure p`.
+    -- Initially, the upper invariant is the expected payoff under the reference distribution.
     simp
-  case vc3 =>
-    -- Each iteration preserves total mass.
-    simp [mBind, mPure, bernoulli,
-      bind_apply MeasurableSet.univ (measurable_of_countable _).aemeasurable]
-  case vc4 =>
-    -- Reuse the termination theorem; the final `return` does not change the loop's measure.
-    simpa [geometric, mBind_mPure] using (isProbabilityMeasure hp).measure_univ
-  case vc7 =>
-    -- The continuing invariant is bounded by `1`, since `Q ≤ 1` and the reference measure
-    -- is a probability measure.
-    exact ⟨1, fun a ↦ lintegral_le_const (Eventually.of_forall fun k ↦ hQ_le_one (a + k))⟩
-  case vc8 failures =>
-    -- One iteration preserves the invariant: `I(failures) = p * Q(failures) +
-    -- (1 - p) * I(failures + 1)`, where `I(a)` is the expected payoff after `a` failures.
+  case vc6 =>
+    -- An upper invariant has zero lower component, so no tail estimate is needed.
+    simp
+  case vc7 failures =>
+    -- The geometric recurrence shows that one iteration preserves the upper invariant.
     simpa [measurable_of_countable, Nat.add_assoc, Nat.add_comm 1] using
-      lintegral_geometricMeasure_eq hp (fun k ↦ Q (failures + k))
-  case vc2 | vc5 | vc6 | vc9 | vc10 | vc11 | vc12 =>
-    -- Measurability of the loop body, its branches, the final return and their postconditions.
+      (lintegral_geometricMeasure_eq hp (fun k ↦ Q (failures + k))).ge
+  case vc2 | vc3 | vc4 | vc5 | vc8 | vc9 | vc10 | vc11 =>
+    -- Measurability of the body, branches, final return and postconditions.
     exact measurable_of_countable _
 
 end Examples.Geometric
