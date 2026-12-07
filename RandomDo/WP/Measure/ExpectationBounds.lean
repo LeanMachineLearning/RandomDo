@@ -143,15 +143,15 @@ theorem meet_eq_inf (p q : ExpectationBounds) :
     (Lean.Order.meet p q).ub = max p.ub q.ub := by rw [meet_eq_inf]; rfl
 
 @[simp, grind norm, vcgen_simp] theorem top_eq :
-    (Lean.Order.top : ExpectationBounds) = between ∞ 0 := by
+    Lean.Order.top = between ∞ 0 := by
   exact top_unique (Lean.Order.le_top (between ∞ 0))
 
 @[simp, grind norm, vcgen_simp] theorem bot_eq :
-    (Lean.Order.bot : ExpectationBounds) = between 0 ∞ := by
+    Lean.Order.bot = between 0 ∞ := by
   exact bot_unique (Lean.Order.bot_le (between 0 ∞))
 
 @[simp, grind norm, vcgen_simp] theorem ofProp_eq_ite (p : Prop) [Decidable p] :
-    (Lean.Order.CompleteLattice.ofProp p : ExpectationBounds) =
+    Lean.Order.CompleteLattice.ofProp p =
       if p then between ∞ 0 else between 0 ∞ := by
   simp [Lean.Order.CompleteLattice.ofProp]
 
