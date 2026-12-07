@@ -248,7 +248,7 @@ theorem le_lintegral_loop_of_bounded (I Q : α → ℝ≥0∞) (C : ℝ≥0)
     (htail : Tendsto (fun n ↦ loopContinue f n b Set.univ) atTop (𝓝 0)) :
     I b ≤ ∫⁻ a, Q a ∂loop f b := by
   have hlim := (tendsto_lintegral_loopUpTo f b Q).add
-    (ENNReal.Tendsto.const_mul htail (a := (C : ℝ≥0∞)) (Or.inr ENNReal.coe_ne_top))
+    (ENNReal.Tendsto.const_mul htail (a := C) (Or.inr ENNReal.coe_ne_top))
   simp only [mul_zero, add_zero] at hlim
   exact ge_of_tendsto' hlim
     (fun n ↦ le_lintegral_loopUpTo_add_loopContinue_of_bounded I Q C hf hQ hbound step n b)

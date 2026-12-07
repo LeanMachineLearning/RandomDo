@@ -94,7 +94,7 @@ lemma binomial_succ (n : ℕ) (p : unitInterval) :
   apply ext_of_measureReal_singleton
   intro k
   rw [measureReal_add_apply, measureReal_nnreal_smul_apply, measureReal_nnreal_smul_apply,
-    map_measureReal_apply (by fun_prop : Measurable Nat.succ) (measurableSet_singleton k)]
+    map_measureReal_apply (by fun_prop) (measurableSet_singleton k)]
   cases k with
   | zero =>
     simp [Set.preimage, binomial_real_singleton, coe_symm_eq, pow_succ, mul_comm]
@@ -144,7 +144,7 @@ theorem imperative_eq_binomial (n : ℕ) (p : unitInterval) :
     lintegral_binomial_succ, Nat.add_comm, Nat.add_left_comm]
 
 instance (n : ℕ) (p : unitInterval) :
-    IsProbabilityMeasure (imperativeBinomial (m := Measure) n (p : ℝ)) := by
+    IsProbabilityMeasure (imperativeBinomial n (p : ℝ)) := by
   rw [imperative_eq_binomial]
   infer_instance
 
@@ -159,7 +159,7 @@ theorem recursive_eq_binomial (n : ℕ) (p : unitInterval) :
       lintegral_map measurable_from_nat measurable_from_nat]
 
 theorem recursive_isProbabilityMeasure (n : ℕ) (p : unitInterval) :
-    IsProbabilityMeasure (recursiveBinomial (m := Measure) n (p : ℝ)) := by
+    IsProbabilityMeasure (recursiveBinomial n (p : ℝ)) := by
   rw [recursive_eq_binomial]
   infer_instance
 

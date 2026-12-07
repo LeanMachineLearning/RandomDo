@@ -68,7 +68,7 @@ private theorem lintegral_bernoulli (p : unitInterval)
   simp [bernoulliMeasure_def, ENNReal.smul_def (M := ℝ≥0∞)]
 
 theorem geometricMeasure_singleton_nnreal {p : unitInterval} (hp : p ≠ 0) (n : ℕ) :
-    geometricMeasure p {n} = (toNNReal (σ p) : ℝ≥0∞) ^ n * toNNReal p := by
+    geometricMeasure p {n} = ↑(toNNReal (σ p)) ^ n * toNNReal p := by
   rw [geometricMeasure_singleton hp,
     ENNReal.ofReal_mul (pow_nonneg (sub_nonneg.mpr p.property.2) _),
     ENNReal.ofReal_pow (sub_nonneg.mpr p.property.2)]
@@ -86,7 +86,7 @@ namespace Examples.Geometric
 
 /-- Probability of finishing with `target` failures, given the current failure count. -/
 noncomputable def hitProbability (p : unitInterval) (target failures : ℕ) : ℝ≥0∞ :=
-  if failures ≤ target then (toNNReal (σ p) : ℝ≥0∞) ^ (target - failures) * toNNReal p else 0
+  if failures ≤ target then ↑(toNNReal (σ p)) ^ (target - failures) * toNNReal p else 0
 
 /-- One trial, stopping on success or incrementing the failure count. -/
 noncomputable def step (p : unitInterval) (failures : ℕ) : Measure (ForInStep ℕ) := rdo
@@ -121,12 +121,12 @@ lemma hitProbability_step (p : unitInterval) (target failures : ℕ) :
         show ¬ failures + 1 ≤ target by omega]
 
 @[spec] private theorem bernoulli_eq (p : unitInterval) :
-    bernoulli (m := Measure) (p : ℝ) = bernoulliMeasure true false p := by
+    bernoulli (p : ℝ) = bernoulliMeasure true false p := by
   simp [bernoulli]
 
 -- Continuing for `n` iterations means that all `n` trials failed.
 lemma loopContinue_univ (p : unitInterval) (n failures : ℕ) :
-    loopContinue (step p) n failures Set.univ = (toNNReal (σ p) : ℝ≥0∞) ^ n := by
+    loopContinue (step p) n failures Set.univ = ↑(toNNReal (σ p)) ^ n := by
   induction n generalizing failures with
   | zero => simp
   | succ n ih =>
@@ -172,7 +172,7 @@ theorem singleton_spec (p : unitInterval) (hp : p ≠ 0) (target : ℕ) :
 
 theorem singleton_nnreal {p : unitInterval} (hp : p ≠ 0) (target : ℕ) :
     geometric (m := Measure) (p : ℝ) {target} =
-      (toNNReal (σ p) : ℝ≥0∞) ^ target * toNNReal p := by
+      ↑(toNNReal (σ p)) ^ target * toNNReal p := by
   rw [← lintegral_indicator_one (measurableSet_singleton target)]
   symm
   simpa [Measure.triple_exactly_iff, hitProbability, Set.indicator_apply] using
@@ -187,13 +187,13 @@ theorem eq_geometricMeasure {p : unitInterval} (hp : p ≠ 0) :
 
 -- No probability mass is lost to nontermination when `p` is positive.
 theorem isProbabilityMeasure {p : unitInterval} (hp : p ≠ 0) :
-    IsProbabilityMeasure (geometric (m := Measure) (p : ℝ)) := by
+    IsProbabilityMeasure (geometric (p : ℝ)) := by
   rw [eq_geometricMeasure hp]
   infer_instance
 
 -- With no chance of success, the loop never returns. This is why the theorem above needs
 -- `p ≠ 0`, despite mathlib assigning a probability measure to `geometricMeasure 0`.
-theorem zero : geometric (m := Measure) ((0 : unitInterval) : ℝ) = 0 := by
+theorem zero : geometric (m := Measure) (0 : ℝ) = 0 := by
   have h (n failures : ℕ) : loopExit (step 0) n failures = 0 := by
     induction n generalizing failures with
     | zero =>
@@ -202,8 +202,7 @@ theorem zero : geometric (m := Measure) ((0 : unitInterval) : ℝ) = 0 := by
     | succ n ih =>
       simp (disch := (apply measurable_fun_forInStep <;> fun_prop))
         [loopExit, step_eq, dirac_bind, ih]
-  rw [geometric_eq_loop (0 : unitInterval)]
-  simp [loop, h]
+  simpa [loop, h] using geometric_eq_loop 0
 
 -- Mathlib's convention counts failures before the first success, so the support starts at 0.
 theorem singleton {p : unitInterval} (hp : p ≠ 0) (n : ℕ) :
