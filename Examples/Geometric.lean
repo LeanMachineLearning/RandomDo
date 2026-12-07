@@ -18,8 +18,8 @@ meta import RandomDo.Polymorphic.Distributions.VariatesIO
 # Sampling a geometric distribution
 
 Count failures before the first successful Bernoulli trial. The same loop can be run with
-pseudorandom generators or interpreted as a measure. For a positive success probability, `vcgen`
-and the vanishing probability of continuing the loop identify its law with `geometricMeasure`.
+pseudorandom generators or interpreted as a measure. For a positive success probability, we first
+prove almost-sure termination, then reuse that proof to identify its law with `geometricMeasure`.
 
 At probability zero the loop never exits and has zero measure. Mathlib instead defines
 `geometricMeasure 0 = dirac 0`, so the distribution-equality theorem assumes `p ≠ 0`.
@@ -90,8 +90,8 @@ end ForMathlib
 
 /-! ## Supporting WP lemmas
 
-These lemmas reduce distribution equality to bounded expectations and loop convergence to a bound
-on one iteration. The geometric loop specification is selected explicitly in `vcgen`.
+These lemmas reduce distribution equality to bounded expectations, prove termination from a bound
+on continuing, and reuse termination in later proofs. Select the loop rules explicitly in `vcgen`.
 -/
 
 namespace MeasureTheory.Measure
@@ -150,6 +150,25 @@ theorem mForIn_loop_spec_of_geometric (l : Lean.Loop) (b : α)
   intro a
   simpa using hcontinue a
 
+/-- A loop specification for bounded lower invariants after termination has been proved.
+The body and loop must have total mass one. Select this rule explicitly in `vcgen`. -/
+-- The mass-one assumptions are equations so `vcgen` generates proof goals instead of requiring
+-- typeclass synthesis when selecting this rule.
+theorem mForIn_loop_spec_of_probability (l : Lean.Loop) (b : α)
+    (f : Unit → α → Measure (ForInStep α)) (inv : WhileInvariant α ExpectationBounds)
+    (E : EStack⟨⟩) (hbody : ∀ a, f () a Set.univ = 1)
+    (hterminates : (mForIn l b f) Set.univ = 1)
+    (hf : Measurable (f ())) (hpost : Measurable (inv true))
+    (hbound : ∃ C : ℝ≥0, ∀ a, (inv false a).lb ≤ C)
+    (step : ∀ a, ⦃ inv false a ⦄ f () a
+      ⦃ fun t ↦ match t with
+        | .done a => inv true a
+        | .yield a => inv false a; E ⦄) :
+    ⦃ inv false b ⦄ mForIn l b f ⦃ fun a ↦ inv true a; E ⦄ := by
+  refine mForIn_loop_spec_of_bounded l b f inv E hf hpost hbound ?_ step
+  exact (isProbabilityMeasure_loop_iff_tendsto_loopContinue hf hbody b).mp
+    (isProbabilityMeasure_iff.mpr hterminates)
+
 end MeasureTheory.Measure
 
 attribute [local simp, local vcgen_simp] ProbabilityTheory.lintegral_bernoulliMeasure
@@ -159,81 +178,58 @@ namespace Examples.Geometric
 @[spec] private theorem bernoulli_eq (p : unitInterval) :
     bernoulli (p : ℝ) = bernoulliMeasure true false p := by simp [bernoulli]
 
-/-- One trial, stopping on success or incrementing the failure count. -/
-noncomputable def step (p : unitInterval) (failures : ℕ) : Measure (ForInStep ℕ) := rdo
-  let success ← bernoulli (p : ℝ)
-  if success then return .done failures
-  else return .yield (failures + 1)
-
-lemma geometric_eq_loop (p : unitInterval) : geometric (p : ℝ) = loop (step p) 0 := by
-  simp only [geometric, mBind_mPure]
-  rfl
-
-lemma step_eq (p : unitInterval) (failures : ℕ) :
-    step p failures = bernoulliMeasure (.done failures) (.yield (failures + 1)) p := by
-  simp only [step, mBind, mPure, ← apply_ite]
-  rw [bind_dirac_eq_map _ (measurable_of_countable _), bernoulli_eq, map_bernoulliMeasure]
-  rfl
+-- Prove termination independently of the output distribution, using the constant invariant `1`.
+theorem isProbabilityMeasure {p : unitInterval} (hp : p ≠ 0) :
+    IsProbabilityMeasure (geometric (p : ℝ)) := by
+  apply (Measure.isProbabilityMeasure_iff_triple_one _ ⊥).2
+  vcgen [geometric, Measure.mForIn_loop_spec_of_geometric (α := ℕ) (q := toNNReal (σ p))] invariants
+  | inv1 => fun _ _ ↦ exactly 1
+  case vc2 =>
+    -- The failure probability `1 - p` is strictly less than `1`.
+    exact_mod_cast (coe_lt_one.mpr (unitInterval.lt_one_iff_ne_one.mpr
+      (symm_eq_one.not.mpr hp)))
+  case vc5 =>
+    -- The constant invariant is bounded by `1`.
+    exact ⟨1, fun _ ↦ le_rfl⟩
+  case vc6 =>
+    -- The probability of continuing for another iteration is at most `1 - p`.
+    simp
+  case vc9 =>
+    -- One iteration preserves total mass: its success and failure probabilities sum to `1`.
+    simp [← ENNReal.coe_add]
+  case vc1 | vc3 | vc4 | vc7 | vc8 | vc10 | vc11 | vc12 | vc13 =>
+    -- Measurability of the loop body, its branches, the final return and their postconditions.
+    exact measurable_of_countable _
 
 -- It suffices to compare payoffs bounded by `1`. After `failures` failures, the invariant
 -- averages the payoff over the remaining geometric count and is also bounded by `1`.
 theorem eq_geometricMeasure {p : unitInterval} (hp : p ≠ 0) :
     geometric (p : ℝ) = geometricMeasure p := by
   refine Measure.eq_of_forall_triple_bounded fun Q _ hQ_le_one ↦ ?_
-  vcgen [geometric, Measure.mForIn_loop_spec_of_geometric (α := ℕ) (q := toNNReal (σ p))] invariants
+  vcgen [geometric, Measure.mForIn_loop_spec_of_probability (α := ℕ)] invariants
   | inv1 => fun done failures ↦
       exactly (if done then Q failures else ∫⁻ k, Q (failures + k) ∂geometricMeasure p)
   case vc1 =>
     -- With no failures yet, the invariant is the expected payoff under `geometricMeasure p`.
     simp
-  case vc2 =>
-    -- The program's postcondition `fun a ↦ exactly (Q a)` is measurable.
-    exact measurable_of_countable _
   case vc3 =>
-    -- The failure probability `1 - p` is strictly less than `1` because `p ≠ 0`.
-    exact_mod_cast (coe_lt_one.mpr (unitInterval.lt_one_iff_ne_one.mpr
-      (symm_eq_one.not.mpr hp)))
+    -- Each iteration preserves total mass.
+    simp [mBind, mPure, bernoulli,
+      bind_apply MeasurableSet.univ (measurable_of_countable _).aemeasurable]
   case vc4 =>
-    -- One loop iteration depends measurably on the current failure count.
-    exact measurable_of_countable _
-  case vc5 =>
-    -- The loop's exit postcondition `fun a ↦ exactly (Q a)` is measurable.
-    exact measurable_of_countable _
-  case vc6 =>
+    -- Reuse the termination theorem; the final `return` does not change the loop's measure.
+    simpa [geometric, mBind_mPure] using (isProbabilityMeasure hp).measure_univ
+  case vc7 =>
     -- The continuing invariant is bounded by `1`, since `Q ≤ 1` and the reference measure
     -- is a probability measure.
     exact ⟨1, fun a ↦ lintegral_le_const (Eventually.of_forall fun k ↦ hQ_le_one (a + k))⟩
-  case vc7 =>
-    -- The probability of continuing for another iteration is at most `1 - p`.
-    simp
-  case vc8 =>
-    -- For the continuation-probability calculation, the branch after sampling is measurable.
-    exact measurable_of_countable _
-  case vc9 =>
-    -- The payoff assigning `0` to exit and `1` to continuation is measurable.
-    exact measurable_of_countable _
-  case vc10 failures =>
+  case vc8 failures =>
     -- One iteration preserves the invariant: `I(failures) = p * Q(failures) +
     -- (1 - p) * I(failures + 1)`, where `I(a)` is the expected payoff after `a` failures.
     simpa [measurable_of_countable, Nat.add_assoc, Nat.add_comm 1] using
       lintegral_geometricMeasure_eq hp (fun k ↦ Q (failures + k))
-  case vc11 =>
-    -- For invariant preservation, the branch after sampling is measurable.
+  case vc2 | vc5 | vc6 | vc9 | vc10 | vc11 | vc12 =>
+    -- Measurability of the loop body, its branches, the final return and their postconditions.
     exact measurable_of_countable _
-  case vc12 =>
-    -- The postcondition using `Q` on exit and the invariant on continuation is measurable.
-    exact measurable_of_countable _
-  case vc13 =>
-    -- Returning the final failure count depends measurably on that count.
-    exact measurable_of_countable _
-  case vc14 =>
-    -- The final `return` has the measurable postcondition `fun a ↦ exactly (Q a)`.
-    exact measurable_of_countable _
-
--- No probability mass is lost to nontermination when `p` is positive.
-theorem isProbabilityMeasure {p : unitInterval} (hp : p ≠ 0) :
-    IsProbabilityMeasure (geometric (p : ℝ)) := by
-  rw [eq_geometricMeasure hp]
-  infer_instance
 
 end Examples.Geometric
