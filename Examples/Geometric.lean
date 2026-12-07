@@ -17,7 +17,7 @@ meta import RandomDo.Polymorphic.Distributions.VariatesIO
 /-!
 # Sampling a geometric distribution
 
-Count failures before the first successful Bernoulli trial. The same while loop can be run with
+Count failures before the first successful Bernoulli trial. The same loop can be run with
 pseudorandom generators or interpreted as a measure. For a positive success probability, `vcgen`
 and the vanishing probability of continuing the loop identify its law with `geometricMeasure`.
 
@@ -41,7 +41,7 @@ def geometric {m : (α : Type) → [MeasurableSpace α] → Type*}
     [MeasurableSpaceMonad m] [MeasurableSpaceLoop m]
     {P : Type} [HasBernoulli m P] (p : P) : m ℕ := rdo
   let mut failures := 0
-  while true rdo
+  repeat rdo
     let success ← bernoulli p
     if success then break
     failures := failures + 1
@@ -166,7 +166,7 @@ noncomputable def step (p : unitInterval) (failures : ℕ) : Measure (ForInStep 
   else return .yield (failures + 1)
 
 lemma geometric_eq_loop (p : unitInterval) : geometric (p : ℝ) = loop (step p) 0 := by
-  simp only [geometric, mBind_mPure, ite_true]
+  simp only [geometric, mBind_mPure]
   rfl
 
 lemma step_eq (p : unitInterval) (failures : ℕ) :
@@ -180,38 +180,60 @@ lemma step_eq (p : unitInterval) (failures : ℕ) :
 theorem eq_geometricMeasure {p : unitInterval} (hp : p ≠ 0) :
     geometric (p : ℝ) = geometricMeasure p := by
   refine Measure.eq_of_forall_triple_bounded fun Q _ hQ_le_one ↦ ?_
-  vcgen [geometric,
-    Measure.mForIn_loop_spec_of_geometric (α := ℕ) (q := toNNReal (σ p))] invariants
+  vcgen [geometric, Measure.mForIn_loop_spec_of_geometric (α := ℕ) (q := toNNReal (σ p))] invariants
   | inv1 => fun done failures ↦
       exactly (if done then Q failures else ∫⁻ k, Q (failures + k) ∂geometricMeasure p)
-  all_goals try exact measurable_of_countable _
-  · simp
-  · exact_mod_cast (coe_lt_one.mpr (unitInterval.lt_one_iff_ne_one.mpr
-      (symm_eq_one.not.mpr hp)))
-  · exact ⟨1, fun a ↦ lintegral_le_const (Eventually.of_forall fun k ↦ hQ_le_one (a + k))⟩
-  · -- One iteration continues exactly when the Bernoulli trial fails.
+  case vc1 =>
+    -- With no failures yet, the invariant is the expected payoff under `geometricMeasure p`.
     simp
-  · rename_i failures
+  case vc2 =>
+    -- The program's postcondition `fun a ↦ exactly (Q a)` is measurable.
+    exact measurable_of_countable _
+  case vc3 =>
+    -- The failure probability `1 - p` is strictly less than `1` because `p ≠ 0`.
+    exact_mod_cast (coe_lt_one.mpr (unitInterval.lt_one_iff_ne_one.mpr
+      (symm_eq_one.not.mpr hp)))
+  case vc4 =>
+    -- One loop iteration depends measurably on the current failure count.
+    exact measurable_of_countable _
+  case vc5 =>
+    -- The loop's exit postcondition `fun a ↦ exactly (Q a)` is measurable.
+    exact measurable_of_countable _
+  case vc6 =>
+    -- The continuing invariant is bounded by `1`, since `Q ≤ 1` and the reference measure
+    -- is a probability measure.
+    exact ⟨1, fun a ↦ lintegral_le_const (Eventually.of_forall fun k ↦ hQ_le_one (a + k))⟩
+  case vc7 =>
+    -- The probability of continuing for another iteration is at most `1 - p`.
+    simp
+  case vc8 =>
+    -- For the continuation-probability calculation, the branch after sampling is measurable.
+    exact measurable_of_countable _
+  case vc9 =>
+    -- The payoff assigning `0` to exit and `1` to continuation is measurable.
+    exact measurable_of_countable _
+  case vc10 failures =>
+    -- One iteration preserves the invariant: `I(failures) = p * Q(failures) +
+    -- (1 - p) * I(failures + 1)`, where `I(a)` is the expected payoff after `a` failures.
     simpa [measurable_of_countable, Nat.add_assoc, Nat.add_comm 1] using
       lintegral_geometricMeasure_eq hp (fun k ↦ Q (failures + k))
+  case vc11 =>
+    -- For invariant preservation, the branch after sampling is measurable.
+    exact measurable_of_countable _
+  case vc12 =>
+    -- The postcondition using `Q` on exit and the invariant on continuation is measurable.
+    exact measurable_of_countable _
+  case vc13 =>
+    -- Returning the final failure count depends measurably on that count.
+    exact measurable_of_countable _
+  case vc14 =>
+    -- The final `return` has the measurable postcondition `fun a ↦ exactly (Q a)`.
+    exact measurable_of_countable _
 
 -- No probability mass is lost to nontermination when `p` is positive.
 theorem isProbabilityMeasure {p : unitInterval} (hp : p ≠ 0) :
     IsProbabilityMeasure (geometric (p : ℝ)) := by
   rw [eq_geometricMeasure hp]
   infer_instance
-
--- With no chance of success, the loop never returns. This is why the theorem above needs
--- `p ≠ 0`, despite mathlib assigning a probability measure to `geometricMeasure 0`.
-theorem zero : geometric (m := Measure) (0 : ℝ) = 0 := by
-  have h (n failures : ℕ) : loopExit (step 0) n failures = 0 := by
-    induction n generalizing failures <;>
-      simp (disch := exact measurable_of_countable _) [loopExit, step_eq, *]
-  simpa [loop, h] using geometric_eq_loop 0
-
--- Mathlib's convention counts failures before the first success, so the support starts at 0.
-theorem singleton {p : unitInterval} (hp : p ≠ 0) (n : ℕ) :
-    geometric (m := Measure) (p : ℝ) {n} = ENNReal.ofReal ((1 - p) ^ n * p) := by
-  rw [eq_geometricMeasure hp, geometricMeasure_singleton hp]
 
 end Examples.Geometric
