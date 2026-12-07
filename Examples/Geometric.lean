@@ -158,21 +158,9 @@ theorem isProbabilityMeasure {p : unitInterval} (hp : p ≠ 0) :
   vcgen [geometric, Measure.mForIn_loop_spec_of_geometric (α := ℕ) (q := toNNReal (σ p))] invariants
   | inv1 => fun _ _ ↦ exactly 1
   case vc2 =>
-    -- The failure probability `1 - p` is strictly less than `1`.
-    exact_mod_cast (coe_lt_one.mpr (unitInterval.lt_one_iff_ne_one.mpr
-      (symm_eq_one.not.mpr hp)))
-  case vc5 =>
-    -- The constant invariant is bounded by `1`.
-    exact ⟨1, fun _ ↦ le_rfl⟩
-  case vc6 =>
-    -- The probability of continuing for another iteration is at most `1 - p`.
-    simp
-  case vc9 =>
-    -- One iteration preserves total mass: its success and failure probabilities sum to `1`.
-    simp [← ENNReal.coe_add]
-  case vc1 | vc3 | vc4 | vc7 | vc8 | vc10 | vc11 | vc12 | vc13 =>
-    -- Measurability of the loop body, its branches, the final return and their postconditions.
-    exact measurable_of_countable _
+    simpa [← NNReal.coe_lt_coe, unitInterval.pos_iff_ne_zero] using hp
+  case vc5 => exact ⟨1, fun _ ↦ le_rfl⟩
+  all_goals simp [measurable_of_countable, ← ENNReal.coe_add]
 
 -- Both measures have total mass one, so an upper bound for every expected payoff proves equality.
 -- The loop invariant gives this upper bound without another termination or mass-preservation proof.
@@ -184,18 +172,9 @@ theorem eq_geometricMeasure {p : unitInterval} (hp : p ≠ 0) :
   | inv1 => fun done failures ↦
       if done then exactly (Q failures)
       else atMost (∫⁻ k, Q (failures + k) ∂geometricMeasure p)
-  case vc1 =>
-    -- Initially, the upper invariant is the expected payoff under the reference distribution.
-    simp
-  case vc6 =>
-    -- An upper invariant has zero lower component, so no tail estimate is needed.
-    simp
   case vc7 failures =>
-    -- The geometric recurrence shows that one iteration preserves the upper invariant.
     simpa [measurable_of_countable, Nat.add_assoc, Nat.add_comm 1] using
       (lintegral_geometricMeasure_eq hp (fun k ↦ Q (failures + k))).ge
-  case vc2 | vc3 | vc4 | vc5 | vc8 | vc9 | vc10 | vc11 =>
-    -- Measurability of the body, branches, final return and postconditions.
-    exact measurable_of_countable _
+  all_goals simp [measurable_of_countable]
 
 end Examples.Geometric
