@@ -163,23 +163,15 @@ theorem functional_eq_recursive
       [recursiveBinomial, ← ih, functionalBinomial, List.replicate_succ, List.mMapM_cons,
         List.count_cons]
 
-theorem recursive_spec (n : ℕ) (p : unitInterval) (Q : ℕ → ℝ≥0∞) :
-    ⦃ 𝔼[Q k | k ← recursiveBinomial n (p : ℝ)] is exactly (∫⁻ k, Q k ∂binomial n p) ⦄ := by
-  induction n generalizing Q with
-  | zero =>
-    unfold recursiveBinomial
-    vcgen
-    all_goals first | fun_prop | simp [binomial_zero]
-  | succ n ih =>
-    unfold recursiveBinomial
-    rw [Measure.eq_of_forall_triple fun Q _ ↦ ih Q]
-    vcgen
-    all_goals simp [measurable_of_countable, lintegral_binomial_succ,
-      lintegral_map measurable_from_nat measurable_from_nat]
-
 theorem recursive_eq_binomial (n : ℕ) (p : unitInterval) :
     recursiveBinomial n (p : ℝ) = binomial n p := by
-  exact Measure.eq_of_forall_triple fun Q _ ↦ recursive_spec n p Q
+  induction n with
+  | zero => simp [recursiveBinomial, binomial_zero, mPure]
+  | succ n ih =>
+    refine Measure.eq_of_forall_triple fun Q _ ↦ ?_
+    vcgen [recursiveBinomial]
+    all_goals simp [ih, measurable_of_countable, lintegral_binomial_succ,
+      lintegral_map measurable_from_nat measurable_from_nat]
 
 theorem recursive_isProbabilityMeasure (n : ℕ) (p : unitInterval) :
     IsProbabilityMeasure (recursiveBinomial (m := Measure) n (p : ℝ)) := by
@@ -188,6 +180,23 @@ theorem recursive_isProbabilityMeasure (n : ℕ) (p : unitInterval) :
 
 theorem functional_eq_binomial (n : ℕ) (p : unitInterval) :
     functionalBinomial n (p : ℝ) = binomial n p := by
-  rw [functional_eq_recursive, recursive_eq_binomial]
+  induction n with
+  | zero => simp [functionalBinomial, binomial_zero, measurable_of_countable]
+  | succ n ih =>
+    calc
+      functionalBinomial (n + 1) (p : ℝ) = bernoulli (p : ℝ) >>=ₘ fun b ↦
+          (fun k ↦ k + if b then 1 else 0) <$>ₘ functionalBinomial n (p : ℝ) := by
+        simp (disch := simp [measurable_of_countable]) only
+          [functionalBinomial, List.replicate_succ, List.mMapM_cons, mMap_mBind,
+            mBind_mPure_comp, mMap_mMap]
+        simp [List.count_cons]
+      _ = binomial (n + 1) p := by
+        rw [ih, bernoulli_eq]
+        apply Measure.ext_of_lintegral
+        intro Q hQ
+        simp only [mBind]
+        rw [lintegral_bind (measurable_of_countable _).aemeasurable hQ.aemeasurable]
+        simp [mMap, Function.comp_def, measurable_of_countable,
+          lintegral_map, lintegral_binomial_succ]
 
 end Examples.Binomial
