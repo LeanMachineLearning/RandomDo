@@ -27,3 +27,4 @@ name = "RandomDoTest"
 
 [[lean_lib]]
 name = "Examples"
+globs = ["Examples.+"]

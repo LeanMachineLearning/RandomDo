@@ -53,4 +53,8 @@ jobs:
           build: true
           build-args: "--wfail"
           lint: true
-          mk_all-check: true
+
+      - name: Check library imports
+        run: |
+          lake exe mk_all --lib RandomDo --check
+          lake exe mk_all --lib RandomDoTest --check
