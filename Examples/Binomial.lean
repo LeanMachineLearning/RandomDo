@@ -32,7 +32,7 @@ set_option linter.hashCommand false
 
 open MeasureTheory Measure MeasureTheory.WP ProbabilityTheory HasBernoulli unitInterval Std.WP
   ExpectationBounds
-open scoped ENNReal MeasureTheory.Measure
+open scoped ENNReal
 
 namespace Examples
 

@@ -32,7 +32,7 @@ set_option linter.hashCommand false
 
 open MeasureTheory Measure MeasureTheory.WP ProbabilityTheory HasBernoulli Std.WP unitInterval
   Filter ExpectationBounds
-open scoped ENNReal Topology MeasureTheory.Measure
+open scoped ENNReal Topology
 
 namespace Examples
 
@@ -156,8 +156,8 @@ lemma hitProbability_le_one (p : unitInterval) (target failures : ℕ) :
 -- reached; on exit, it becomes the indicator of `failures = target`. Both bounds are
 -- proved in one `vcgen` call, using boundedness and the vanishing continuation probability.
 theorem singleton_spec (p : unitInterval) (hp : p ≠ 0) (target : ℕ) :
-    ⦃ 𝔼[if n = target then 1 else 0 | n ← geometric (p : ℝ)]
-      is exactly (hitProbability p target 0) ⦄ := by
+    ⦃ exactly (hitProbability p target 0) ⦄
+      geometric (m := Measure) (p : ℝ) ⦃ fun n ↦ exactly (if n = target then 1 else 0) ⦄ := by
   unfold geometric
   vcgen [Measure.mForIn_loop_spec_of_bounded] invariants
   | inv1 => fun done failures ↦
