@@ -581,6 +581,27 @@ example : Measurable fun c ↦ gaussianReal c 1 >>=ₘ fun x ↦ layerOne (x + c
 example : Measurable fun c ↦ gaussianReal c 1 >>=ₘ fun x ↦ twoStep (x + c) := by
   rdo_measurable
 
+/-! ## Kernels defined as structures -/
+
+/-- A kernel whose function is a program: `rdo_measurable` proves its field `measurable'`. -/
+noncomputable def shiftKernel : Kernel ℝ ℝ where
+  toFun c := rdo
+    let x ← gaussianReal c 1
+    return x + c
+  measurable' := by rdo_measurable
+
+/-- A kernel whose function is a program defined elsewhere. -/
+noncomputable def twoStepKernel : Kernel ℝ ℝ where
+  toFun := twoStep
+  measurable' := measurable_twoStep
+
+/-- The coercion of `shiftKernel` to a function is looked through. -/
+example : Measurable fun c ↦ shiftKernel c >>=ₘ fun x ↦ gaussianReal x 1 := by rdo_measurable
+
+example (c : ℝ) : shiftKernel c Set.univ ≤ 1 := by rdo_subprob
+
+example (c : ℝ) : twoStepKernel c Set.univ ≤ 1 := by rdo_subprob
+
 /-! ## The `@[rdo_measurable]` attribute -/
 
 /-- The attribute adds `measurable_drift`, registered with `fun_prop`. -/

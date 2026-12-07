@@ -26,8 +26,8 @@ On a goal asking for the property of a program, the engine
 * applies the rules of the construct heading the program, and runs their steps on the goals the
   first step leaves;
 * otherwise, proves it with the leaf step of the spec;
-* otherwise, looks through the definitions heading the program, until a rule applies or a leaf is
-  proved;
+* otherwise, looks through the definitions heading the program, and the coercions to functions
+  such as `⇑κ` for a kernel `κ`, until a rule applies or a leaf is proved;
 * otherwise, hands it back.
 
 The bind rules of `rdo_subprob` and `rdo_prob` ask what follows a draw `x ← μ` to have the
@@ -49,7 +49,7 @@ initialize registerTraceClass `Tactic.rdo
 
 /-- The options of the `rdo` tactics. -/
 structure RDoConfig where
-  /-- The number of definitions heading a program that the tactic looks through. -/
+  /-- The number of definitions or coercions heading a program that the tactic looks through. -/
   fuel : Nat := 8
 
 /-- Elaborate the options of the `rdo` tactics. -/
@@ -153,17 +153,45 @@ def dsimpOnly (g : MVarId) : TacticM (Option MVarId) := do
   | some [g'] => return some g'
   | _ => return some g
 
-/-- Look through the definition heading the program of the goal `g`. The constructs that `spec`
-has rules for are not looked through. -/
-def Spec.unfold? (spec : Spec) (g : MVarId) : MetaM (Option MVarId) := g.withContext do
-  let some n ← spec.headOf? g | return none
-  if (← spec.rules.anyM (·.appliesTo n)) || (← isProjectionFn n) ||
-      !(← getConstInfo n).hasValue then
-    return none
+/-- Replace the target `T` of the goal `g` with `f T`, which is defeq to it. Return `none` if
+`f T` is `T`. -/
+def replaceTarget? (g : MVarId) (f : Expr → MetaM Expr) : MetaM (Option MVarId) := do
   let target ← instantiateMVars (← g.getType)
-  let target' ← deltaExpand target (· == n)
+  let target' ← f target
   if target' == target then return none
   return some (← g.replaceTargetDefEq target')
+
+/-- Look through the coercion `⇑f` to a function heading the program `prog` of the goal `g`, such
+as a kernel `κ` in `κ a`: unfold the definition heading `f`, then reduce the coercion of the
+structure it gives, such as `⇑{ toFun := fun a ↦ … }`, to its field. When `f` unfolds to another
+definition, its coercion is kept, for the next step. Return `none` if `f` is not headed by a
+definition, as when it is a variable, or if it depends on the variables of `prog`. -/
+def unfoldCoe? (g : MVarId) (prog : Expr) : MetaM (Option MVarId) := g.withContext do
+  let some coe ← lambdaTelescope prog fun xs body ↦ do
+      let body := body.headBeta
+      -- `DFunLike.coe F α β inst f` takes five arguments before those of `f`.
+      unless body.isAppOf ``DFunLike.coe && 5 ≤ body.getAppNumArgs do return none
+      let coe := body.getBoundedAppFn (body.getAppNumArgs - 5)
+      return if coe.hasAnyFVar (xs.contains <| .fvar ·) then none else some coe
+    | return none
+  let .const n _ := coe.appArg!.getAppFn | return none
+  unless (← getConstInfo n).hasValue do return none
+  let coe' ← deltaExpand coe (· == n)
+  let fn ← withReducibleAndInstances <| whnf coe'
+  -- When the definition unfolds to another one, such as `Kernel.comap κ g hg`, keep its coercion.
+  let fn := if fn.getAppFn.isProj then coe' else fn
+  replaceTarget? g (pure <| ·.replace fun e ↦ if e == coe then some fn else none)
+
+/-- Look through the definition heading the program of the goal `g`, or through the coercion to a
+function heading it, with `unfoldCoe?`. The constructs that `spec` has rules for are not looked
+through. -/
+def Spec.unfold? (spec : Spec) (g : MVarId) : MetaM (Option MVarId) := g.withContext do
+  let some prog ← spec.programOf? g | return none
+  let some n ← RDo.Tactic.headOf? prog | return none
+  if ← spec.rules.anyM (·.appliesTo n) then return none
+  if n == ``DFunLike.coe then return ← unfoldCoe? g prog
+  if (← isProjectionFn n) || !(← getConstInfo n).hasValue then return none
+  replaceTarget? g (deltaExpand · (· == n))
 
 /-- Prove the goal `g` with a rule of `spec`, or as a leaf. Return the goals handed back, or `none`
 if neither applies. -/

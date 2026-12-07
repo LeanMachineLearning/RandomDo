@@ -244,6 +244,27 @@ example (c : ℝ) : IsProbabilityMeasure (branchLayer c) := by
   fail_if_success rdo_prob (fuel := 1)
   rdo_prob (fuel := 2)
 
+/-! ## Kernels defined as structures -/
+
+/-- The coercion of a kernel to a function is looked through. -/
+example (c : ℝ) : IsProbabilityMeasure (shiftKernel c) := by rdo_prob
+
+/-- Looking through the coercion of `twoStepKernel`, then through `twoStep`, takes two units of
+fuel. -/
+example (c : ℝ) : IsProbabilityMeasure (twoStepKernel c) := by
+  fail_if_success rdo_prob (fuel := 1)
+  rdo_prob (fuel := 2)
+
+example (c : ℝ) : IsProbabilityMeasure (shiftKernel c >>=ₘ fun x ↦ twoStepKernel x) := by rdo_prob
+
+/-- A kernel defined from another one by a kernel of Mathlib. -/
+noncomputable def shiftedKernel : Kernel ℝ ℝ := shiftKernel.comap (· + 1) (by fun_prop)
+
+example (c : ℝ) : IsProbabilityMeasure (shiftedKernel c) := by rdo_prob
+
+/-- A kernel given as a variable is a probability measure by an instance. -/
+example {κ : Kernel ℝ ℝ} [IsMarkovKernel κ] (c : ℝ) : IsProbabilityMeasure (κ c) := by rdo_prob
+
 /-! ## The `@[rdo_prob]` attribute -/
 
 -- The attribute adds the instances `isProbabilityMeasure_drift` and `isProbabilityMeasure_driftBy`.
