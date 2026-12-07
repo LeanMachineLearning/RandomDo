@@ -81,6 +81,62 @@ end ProbabilityTheory
 
 end ForMathlib
 
+/-! ## Geometric convergence for measure loops
+
+A uniform bound `q < 1` on the mass of steps that continue gives geometric decay. The final lemma
+exposes this criterion as a loop specification that can be selected explicitly in `vcgen`.
+-/
+
+namespace MeasureTheory.Measure
+
+open Std.Internal
+open scoped NNReal
+
+variable {α : Type*} [MeasurableSpace α] {f : α → Measure (ForInStep α)} {q : ℝ≥0∞}
+
+theorem loopContinue_apply_univ_le_pow (hf : Measurable f)
+    (hcontinue : ∀ a, ∫⁻ t, ForInStep.elim 0 1 t ∂f a ≤ q) (n : ℕ) (b : α) :
+    loopContinue f n b Set.univ ≤ q ^ n := by
+  induction n generalizing b with
+  | zero => simp
+  | succ n ih =>
+    rw [loopContinue_succ_apply_univ hf]
+    calc
+      _ ≤ ∫⁻ t, q ^ n * ForInStep.elim 0 1 t ∂f b :=
+        lintegral_mono fun t ↦ by cases t <;> simp [ih]
+      _ = q ^ n * ∫⁻ t, ForInStep.elim 0 1 t ∂f b :=
+        lintegral_const_mul _ (by fun_prop)
+      _ ≤ q ^ n * q := mul_le_mul' le_rfl (hcontinue b)
+      _ = q ^ (n + 1) := (pow_succ _ _).symm
+
+theorem tendsto_loopContinue_of_continue_le (hf : Measurable f) (hq : q < 1)
+    (hcontinue : ∀ a, ∫⁻ t, ForInStep.elim 0 1 t ∂f a ≤ q) (b : α) :
+    Tendsto (fun n ↦ loopContinue f n b Set.univ) atTop (𝓝 0) :=
+  tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
+    (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one hq) (fun _ ↦ bot_le)
+    (fun n ↦ loopContinue_apply_univ_le_pow hf hcontinue n b)
+
+/-- A loop specification for bounded lower invariants and a uniform continuation bound `q < 1`.
+The postcondition in `hcontinue` assigns `0` to `.done` and `1` to `.yield`, bounding the mass of
+another iteration. Select this rule explicitly in `vcgen`; it is not tagged `@[spec]`. -/
+theorem mForIn_loop_spec_of_geometric (l : Lean.Loop) (b : α)
+    (f : Unit → α → Measure (ForInStep α)) (inv : WhileInvariant α ExpectationBounds)
+    (E : EStack⟨⟩) (hq : q < 1) (hf : Measurable (f ())) (hpost : Measurable (inv true))
+    (hbound : ∃ C : ℝ≥0, ∀ a, (inv false a).lb ≤ C)
+    (hcontinue : ∀ a, ⦃ atMost q ⦄ f () a
+      ⦃ fun t ↦ exactly (ForInStep.elim 0 1 t); E ⦄)
+    (step : ∀ a, ⦃ inv false a ⦄ f () a
+      ⦃ fun t ↦ match t with
+        | .done a => inv true a
+        | .yield a => inv false a; E ⦄) :
+    ⦃ inv false b ⦄ mForIn l b f ⦃ fun a ↦ inv true a; E ⦄ := by
+  refine mForIn_loop_spec_of_bounded l b f inv E hf hpost hbound ?_ step
+  apply tendsto_loopContinue_of_continue_le hf hq
+  intro a
+  simpa using hcontinue a
+
+end MeasureTheory.Measure
+
 attribute [local simp, local vcgen_simp] ProbabilityTheory.lintegral_bernoulliMeasure
 
 namespace Examples.Geometric
@@ -118,23 +174,6 @@ lemma hitProbability_step (p : unitInterval) (target failures : ℕ) :
   · simp [hitProbability]
   · simp [hitProbability, h.ne', h.not_ge, (Nat.lt_succ_of_lt h).not_ge]
 
--- Continuing for `n` iterations means that all `n` trials failed.
-lemma loopContinue_univ (p : unitInterval) (n failures : ℕ) :
-    loopContinue (step p) n failures Set.univ = ↑(toNNReal (σ p)) ^ n := by
-  induction n generalizing failures with
-  | zero => simp
-  | succ n ih =>
-    rw [loopContinue_succ_apply_univ measurable_from_nat]
-    simp [step_eq, ih, pow_succ, mul_comm]
-
--- For a positive success probability, the probability of still looping tends to zero.
-lemma tendsto_loopContinue {p : unitInterval} (hp : p ≠ 0) (failures : ℕ) :
-    Tendsto (fun n ↦ loopContinue (step p) n failures Set.univ) atTop (𝓝 0) := by
-  simp_rw [loopContinue_univ]
-  apply ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one
-  exact_mod_cast (coe_lt_one.mpr (unitInterval.lt_one_iff_ne_one.mpr
-    (symm_eq_one.not.mpr hp)))
-
 lemma hitProbability_le_one (p : unitInterval) (target failures : ℕ) :
     hitProbability p target failures ≤ 1 := by
   unfold hitProbability
@@ -146,17 +185,22 @@ lemma hitProbability_le_one (p : unitInterval) (target failures : ℕ) :
 
 -- Fix a possible final count `target`. The invariant is its remaining probability of being
 -- reached; on exit, it becomes the indicator of `failures = target`. Both bounds are
--- proved in one `vcgen` call, using boundedness and the vanishing continuation probability.
+-- proved in one `vcgen` call. The geometric rule reduces convergence to bounding the probability
+-- of continuing for one iteration by `1 - p`.
 theorem singleton_spec (p : unitInterval) (hp : p ≠ 0) (target : ℕ) :
     ⦃ exactly (hitProbability p target 0) ⦄
       geometric (m := Measure) (p : ℝ) ⦃ fun n ↦ exactly (if n = target then 1 else 0) ⦄ := by
-  vcgen [geometric, Measure.mForIn_loop_spec_of_bounded] invariants
+  vcgen [geometric,
+    Measure.mForIn_loop_spec_of_geometric (α := ℕ) (q := toNNReal (σ p))] invariants
   | inv1 => fun done failures ↦
       exactly (if done then (if failures = target then 1 else 0)
         else hitProbability p target failures)
   all_goals try exact measurable_of_countable _
+  · exact_mod_cast (coe_lt_one.mpr (unitInterval.lt_one_iff_ne_one.mpr
+      (symm_eq_one.not.mpr hp)))
   · exact ⟨1, fun _ ↦ hitProbability_le_one _ _ _⟩
-  · exact tendsto_loopContinue hp 0
+  · -- One iteration continues exactly when the Bernoulli trial fails.
+    simp
   · simpa [measurable_of_countable] using hitProbability_step p target _
 
 theorem singleton_nnreal {p : unitInterval} (hp : p ≠ 0) (target : ℕ) :
