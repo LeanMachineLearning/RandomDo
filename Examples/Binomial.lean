@@ -148,21 +148,6 @@ instance (n : ℕ) (p : unitInterval) :
   rw [imperative_eq_binomial]
   infer_instance
 
--- The functional and recursive programs agree for every lawful measurable space monad,
--- so this also preserves the result and final state of a pseudorandom interpretation.
-theorem functional_eq_recursive
-    {m : (α : Type) → [MeasurableSpace α] → Type*} [MeasurableSpaceMonad m]
-    [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
-    {P : Type} [HasBernoulli m P] (n : ℕ) (p : P) :
-    functionalBinomial (m := m) n p = recursiveBinomial n p := by
-  induction n with
-  | zero =>
-    simp (disch := exact measurable_of_countable _) [functionalBinomial, recursiveBinomial]
-  | succ n ih =>
-    simp (disch := first | fun_prop | exact measurable_of_countable _)
-      [recursiveBinomial, ← ih, functionalBinomial, List.replicate_succ, List.mMapM_cons,
-        List.count_cons]
-
 theorem recursive_eq_binomial (n : ℕ) (p : unitInterval) :
     recursiveBinomial n (p : ℝ) = binomial n p := by
   induction n with
@@ -178,25 +163,23 @@ theorem recursive_isProbabilityMeasure (n : ℕ) (p : unitInterval) :
   rw [recursive_eq_binomial]
   infer_instance
 
+-- The functional and recursive programs agree for every lawful measurable space monad,
+-- so this also preserves the result and final state of a pseudorandom interpretation.
+theorem functional_eq_recursive
+    {m : (α : Type) → [MeasurableSpace α] → Type*} [MeasurableSpaceMonad m]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
+    {P : Type} [HasBernoulli m P] (n : ℕ) (p : P) :
+    functionalBinomial (m := m) n p = recursiveBinomial n p := by
+  induction n with
+  | zero =>
+    simp (disch := exact measurable_of_countable _) [functionalBinomial, recursiveBinomial]
+  | succ n ih =>
+    simp (disch := first | fun_prop | exact measurable_of_countable _)
+      [recursiveBinomial, ← ih, functionalBinomial, List.replicate_succ, List.mMapM_cons,
+        List.count_cons]
+
 theorem functional_eq_binomial (n : ℕ) (p : unitInterval) :
     functionalBinomial n (p : ℝ) = binomial n p := by
-  induction n with
-  | zero => simp [functionalBinomial, binomial_zero, measurable_of_countable]
-  | succ n ih =>
-    calc
-      functionalBinomial (n + 1) (p : ℝ) = bernoulli (p : ℝ) >>=ₘ fun b ↦
-          (fun k ↦ k + if b then 1 else 0) <$>ₘ functionalBinomial n (p : ℝ) := by
-        simp (disch := simp [measurable_of_countable]) only
-          [functionalBinomial, List.replicate_succ, List.mMapM_cons, mMap_mBind,
-            mBind_mPure_comp, mMap_mMap]
-        simp [List.count_cons]
-      _ = binomial (n + 1) p := by
-        rw [ih, bernoulli_eq]
-        apply Measure.ext_of_lintegral
-        intro Q hQ
-        simp only [mBind]
-        rw [lintegral_bind (measurable_of_countable _).aemeasurable hQ.aemeasurable]
-        simp [mMap, Function.comp_def, measurable_of_countable,
-          lintegral_map, lintegral_binomial_succ]
+  rw [functional_eq_recursive, recursive_eq_binomial]
 
 end Examples.Binomial
