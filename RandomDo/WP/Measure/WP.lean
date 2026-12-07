@@ -13,7 +13,7 @@ public import Std.WP.EStack
 /-!
 # Verifying both expectation bounds of a measure
 
-`⦃ 𝔼[Q x | x ← μ] is between l u ⦄` states `l ≤ ∫⁻ x, Q x ∂μ ≤ u`.
+`⦃ between l u ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄` states `l ≤ ∫⁻ x, Q x ∂μ ≤ u`.
 Use `atLeast`, `atMost`, or `exactly` for a lower bound, an upper bound, or equality.
 
 ## Implementation details
@@ -38,23 +38,6 @@ open Std.WP MeasureTheory.WP ExpectationBounds
 open scoped ENNReal Lean.Order Topology
 
 namespace MeasureTheory.Measure
-
-section Notation
-
-/-- `⦃ 𝔼[Q a | a ← μ] is p ⦄` states that the nonnegative expectation of `Q` under `μ`
-satisfies the bound `p`. Use `exactly c`, `atMost c`, `atLeast c`, or `between l u`.
-This is notation for a WP triple with postcondition `fun a ↦ exactly (Q a)`.
-The optional `; E` supplies an explicit `EStack⟨⟩` argument. -/
-scoped macro:60 atomic("⦃ " "𝔼[") body:term " | " x:ident " ← " μ:term "]" " is " p:term
-    " ⦄" : term =>
-  `(⦃ $p ⦄ ($μ : Measure _) ⦃ fun $x:ident ↦ exactly $body ⦄)
-
-/-- Expectation notation with an explicit empty exception postcondition. -/
-scoped macro:60 atomic("⦃ " "𝔼[") body:term " | " x:ident " ← " μ:term "]" " is " p:term
-    "; " E:term " ⦄" : term =>
-  `(⦃ $p ⦄ ($μ : Measure _) ⦃ fun $x:ident ↦ exactly $body; $E ⦄)
-
-end Notation
 
 variable {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
 
@@ -92,17 +75,17 @@ theorem triple_iff (μ : Measure α) (p : ExpectationBounds)
 
 @[simp] theorem triple_atLeast_iff (μ : Measure α) (l : ℝ≥0∞)
     (Q : α → ℝ≥0∞) (E : EStack⟨⟩) :
-    ⦃ 𝔼[Q x | x ← μ] is atLeast l; E ⦄ ↔ l ≤ ∫⁻ x, Q x ∂μ := by
+    ⦃ atLeast l ⦄ μ ⦃ fun x ↦ exactly (Q x); E ⦄ ↔ l ≤ ∫⁻ x, Q x ∂μ := by
   simp [triple_iff]
 
 @[simp] theorem triple_atMost_iff (μ : Measure α) (u : ℝ≥0∞)
     (Q : α → ℝ≥0∞) (E : EStack⟨⟩) :
-    ⦃ 𝔼[Q x | x ← μ] is atMost u; E ⦄ ↔ ∫⁻ x, Q x ∂μ ≤ u := by
+    ⦃ atMost u ⦄ μ ⦃ fun x ↦ exactly (Q x); E ⦄ ↔ ∫⁻ x, Q x ∂μ ≤ u := by
   simp [triple_iff]
 
 @[simp] theorem triple_exactly_iff (μ : Measure α) (c : ℝ≥0∞)
     (Q : α → ℝ≥0∞) (E : EStack⟨⟩) :
-    ⦃ 𝔼[Q x | x ← μ] is exactly c; E ⦄ ↔ c = ∫⁻ x, Q x ∂μ := by
+    ⦃ exactly c ⦄ μ ⦃ fun x ↦ exactly (Q x); E ⦄ ↔ c = ∫⁻ x, Q x ∂μ := by
   simp [triple_iff]
 
 @[simp] theorem wp_dirac (a : α) {Q : α → ExpectationBounds}
@@ -146,17 +129,17 @@ theorem isProbabilityMeasure_iff_wp_one (μ : Measure α) (E : EStack⟨⟩) :
   simp [ExpectationBounds.ext_iff, isProbabilityMeasure_iff]
 
 theorem isProbabilityMeasure_iff_triple_one (μ : Measure α) (E : EStack⟨⟩) :
-    IsProbabilityMeasure μ ↔ ⦃ 𝔼[1 | _x ← μ] is exactly 1; E ⦄ := by
+    IsProbabilityMeasure μ ↔ ⦃ exactly 1 ⦄ μ ⦃ fun _ ↦ exactly 1; E ⦄ := by
   simp [triple_exactly_iff, isProbabilityMeasure_iff, eq_comm]
 
 theorem isProbabilityMeasure_iff_triple_atLeast_one (μ : Measure α) (hμ : μ Set.univ ≤ 1)
-    (E : EStack⟨⟩) : IsProbabilityMeasure μ ↔ ⦃ 𝔼[1 | _x ← μ] is atLeast 1; E ⦄ := by
+    (E : EStack⟨⟩) : IsProbabilityMeasure μ ↔ ⦃ atLeast 1 ⦄ μ ⦃ fun _ ↦ exactly 1; E ⦄ := by
   rw [isProbabilityMeasure_iff, triple_atLeast_iff, lintegral_one]
   exact ⟨fun h ↦ h.ge, fun h ↦ le_antisymm hμ h⟩
 
 theorem eq_of_forall_triple {μ ν : Measure α}
     (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
-      ⦃ 𝔼[Q x | x ← μ] is exactly (∫⁻ x, Q x ∂ν) ⦄) : μ = ν := by
+      ⦃ exactly (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
   apply ext_of_lintegral
   intro Q hQ
   simpa [triple_exactly_iff, eq_comm] using h Q hQ
@@ -164,7 +147,7 @@ theorem eq_of_forall_triple {μ ν : Measure α}
 theorem eq_of_forall_triple_atLeast {μ ν : Measure α}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
     (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
-      ⦃ 𝔼[Q x | x ← μ] is atLeast (∫⁻ x, Q x ∂ν) ⦄) : μ = ν := by
+      ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
   apply (eq_of_le_of_isProbabilityMeasure ?_).symm
   refine Measure.le_iff.mpr fun s hs ↦ ?_
   simpa [hs] using h (s.indicator 1) (measurable_const.indicator hs)
@@ -172,7 +155,7 @@ theorem eq_of_forall_triple_atLeast {μ ν : Measure α}
 theorem eq_of_forall_triple_atMost {μ ν : Measure α}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
     (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
-      ⦃ 𝔼[Q x | x ← μ] is atMost (∫⁻ x, Q x ∂ν) ⦄) : μ = ν := by
+      ⦃ atMost (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
   apply eq_of_le_of_isProbabilityMeasure
   refine Measure.le_iff.mpr fun s hs ↦ ?_
   simpa [hs] using h (s.indicator 1) (measurable_const.indicator hs)
