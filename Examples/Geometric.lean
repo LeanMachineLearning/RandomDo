@@ -54,35 +54,39 @@ end Examples
 
 /-! ## ForMathlib
 
-Bernoulli integration and geometric masses using nonnegative probability parameters.
+Countability of loop steps, Bernoulli integration, and geometric masses using nonnegative
+probability parameters.
 -/
 
 section ForMathlib
 
+instance {α : Type*} [Countable α] : Countable (ForInStep α) :=
+  (show Function.Injective (ForInStep.elim (Sum.inl (β := α)) Sum.inr) from by
+    rintro (a | a) (b | b) <;> simp [ForInStep.elim]).countable
+
 namespace ProbabilityTheory
 
-private theorem lintegral_bernoulli (p : unitInterval)
-    (Q : Bool → ℝ≥0∞) :
-    ∫⁻ b, Q b ∂bernoulliMeasure true false p =
-      toNNReal p * Q true + toNNReal (σ p) * Q false := by
+lemma lintegral_bernoulliMeasure {α : Type*} [MeasurableSpace α]
+    [MeasurableSingletonClass α] (a b : α) (p : unitInterval) (Q : α → ℝ≥0∞) :
+    ∫⁻ x, Q x ∂bernoulliMeasure a b p = toNNReal p * Q a + toNNReal (σ p) * Q b := by
   simp [bernoulliMeasure_def, ENNReal.smul_def (M := ℝ≥0∞)]
 
 theorem geometricMeasure_singleton_nnreal {p : unitInterval} (hp : p ≠ 0) (n : ℕ) :
     geometricMeasure p {n} = ↑(toNNReal (σ p)) ^ n * toNNReal p := by
-  rw [geometricMeasure_singleton hp,
-    ENNReal.ofReal_mul (pow_nonneg (sub_nonneg.mpr p.property.2) _),
-    ENNReal.ofReal_pow (sub_nonneg.mpr p.property.2)]
-  rw [← coe_symm_eq p, ← coe_toNNReal (σ p), ← coe_toNNReal p,
-    ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_coe_nnreal]
+  rw [geometricMeasure_singleton hp, ← coe_symm_eq, ← coe_toNNReal (σ p), ← coe_toNNReal p]
+  norm_cast
+  exact ENNReal.ofReal_coe_nnreal
 
 end ProbabilityTheory
 
 end ForMathlib
 
-attribute [local simp] ProbabilityTheory.lintegral_bernoulli
-attribute [local vcgen_simp] ProbabilityTheory.lintegral_bernoulli
+attribute [local simp, local vcgen_simp] ProbabilityTheory.lintegral_bernoulliMeasure
 
 namespace Examples.Geometric
+
+@[spec] private theorem bernoulli_eq (p : unitInterval) :
+    bernoulli (p : ℝ) = bernoulliMeasure true false p := by simp [bernoulli]
 
 /-- Probability of finishing with `target` failures, given the current failure count. -/
 noncomputable def hitProbability (p : unitInterval) (target failures : ℕ) : ℝ≥0∞ :=
@@ -99,30 +103,20 @@ lemma geometric_eq_loop (p : unitInterval) : geometric (p : ℝ) = loop (step p)
   rfl
 
 lemma step_eq (p : unitInterval) (failures : ℕ) :
-    step p failures = toNNReal p • dirac (.done failures) +
-      toNNReal (σ p) • dirac (.yield (failures + 1)) := by
-  ext s hs
-  simp only [step, mBind, mPure]
-  rw [bind_apply hs (measurable_of_countable _).aemeasurable]
-  simp [bernoulli, bernoulliMeasure, lintegral_add_measure, lintegral_smul_measure,
-    lintegral_dirac]
+    step p failures = bernoulliMeasure (.done failures) (.yield (failures + 1)) p := by
+  simp only [step, mBind, mPure, ← apply_ite]
+  rw [bind_dirac_eq_map _ (measurable_of_countable _), bernoulli_eq, map_bernoulliMeasure]
+  rfl
 
 lemma hitProbability_step (p : unitInterval) (target failures : ℕ) :
     hitProbability p target failures =
       toNNReal p * (if failures = target then 1 else 0) +
         toNNReal (σ p) * hitProbability p target (failures + 1) := by
-  by_cases h : failures = target
-  · subst failures
-    simp [hitProbability]
-  · by_cases hlt : failures < target
-    · have he : target - failures = (target - (failures + 1)) + 1 := by omega
-      simp [hitProbability, h, Nat.le_of_lt hlt, hlt, he, pow_succ, mul_left_comm, mul_comm]
-    · simp [hitProbability, h, show ¬ failures ≤ target by omega,
-        show ¬ failures + 1 ≤ target by omega]
-
-@[spec] private theorem bernoulli_eq (p : unitInterval) :
-    bernoulli (p : ℝ) = bernoulliMeasure true false p := by
-  simp [bernoulli]
+  rcases lt_trichotomy failures target with h | rfl | h
+  · have he : target - failures = target - (failures + 1) + 1 := by omega
+    simp [hitProbability, h.le, h.ne, h, he, pow_succ, mul_comm, mul_left_comm]
+  · simp [hitProbability]
+  · simp [hitProbability, h.ne', h.not_ge, (Nat.lt_succ_of_lt h).not_ge]
 
 -- Continuing for `n` iterations means that all `n` trials failed.
 lemma loopContinue_univ (p : unitInterval) (n failures : ℕ) :
@@ -131,26 +125,24 @@ lemma loopContinue_univ (p : unitInterval) (n failures : ℕ) :
   | zero => simp
   | succ n ih =>
     rw [loopContinue_succ_apply_univ measurable_from_nat]
-    simp [step_eq, lintegral_add_measure, lintegral_smul_measure,
-      ih, pow_succ, mul_comm, ENNReal.smul_def, -coe_nnreal_smul]
+    simp [step_eq, ih, pow_succ, mul_comm]
 
 -- For a positive success probability, the probability of still looping tends to zero.
 lemma tendsto_loopContinue {p : unitInterval} (hp : p ≠ 0) (failures : ℕ) :
     Tendsto (fun n ↦ loopContinue (step p) n failures Set.univ) atTop (𝓝 0) := by
   simp_rw [loopContinue_univ]
   apply ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one
-  have hpos : (0 : ℝ) < p := by exact_mod_cast pos_iff_ne_zero.mpr hp
-  exact_mod_cast (show (toNNReal (σ p) : ℝ) < 1 by simpa using sub_lt_self 1 hpos)
+  exact_mod_cast (coe_lt_one.mpr (unitInterval.lt_one_iff_ne_one.mpr
+    (symm_eq_one.not.mpr hp)))
 
 lemma hitProbability_le_one (p : unitInterval) (target failures : ℕ) :
     hitProbability p target failures ≤ 1 := by
   unfold hitProbability
-  split
-  · calc
-      _ ≤ 1 * (toNNReal p : ℝ≥0∞) :=
-        mul_le_mul' (pow_le_one₀ (by positivity) (by exact_mod_cast (σ p).property.2)) le_rfl
-      _ ≤ 1 := by simpa using (show (toNNReal p : ℝ≥0∞) ≤ 1 by exact_mod_cast p.property.2)
-  · simp
+  split_ifs
+  · exact (mul_le_of_le_one_left (by positivity)
+      (pow_le_one₀ (by positivity) (by exact_mod_cast (σ p).property.2))).trans
+        (by exact_mod_cast p.property.2)
+  · exact zero_le_one
 
 -- Fix a possible final count `target`. The invariant is its remaining probability of being
 -- reached; on exit, it becomes the indicator of `failures = target`. Both bounds are
@@ -158,17 +150,14 @@ lemma hitProbability_le_one (p : unitInterval) (target failures : ℕ) :
 theorem singleton_spec (p : unitInterval) (hp : p ≠ 0) (target : ℕ) :
     ⦃ exactly (hitProbability p target 0) ⦄
       geometric (m := Measure) (p : ℝ) ⦃ fun n ↦ exactly (if n = target then 1 else 0) ⦄ := by
-  unfold geometric
-  vcgen [Measure.mForIn_loop_spec_of_bounded] invariants
+  vcgen [geometric, Measure.mForIn_loop_spec_of_bounded] invariants
   | inv1 => fun done failures ↦
       exactly (if done then (if failures = target then 1 else 0)
         else hitProbability p target failures)
-  all_goals try first
-    | fun_prop (maxTransitionDepth := 2)
-    | exact measurable_from_nat
+  all_goals try exact measurable_of_countable _
   · exact ⟨1, fun _ ↦ hitProbability_le_one _ _ _⟩
   · exact tendsto_loopContinue hp 0
-  · simpa using hitProbability_step p target _
+  · simpa [measurable_of_countable] using hitProbability_step p target _
 
 theorem singleton_nnreal {p : unitInterval} (hp : p ≠ 0) (target : ℕ) :
     geometric (m := Measure) (p : ℝ) {target} =
@@ -195,13 +184,8 @@ theorem isProbabilityMeasure {p : unitInterval} (hp : p ≠ 0) :
 -- `p ≠ 0`, despite mathlib assigning a probability measure to `geometricMeasure 0`.
 theorem zero : geometric (m := Measure) (0 : ℝ) = 0 := by
   have h (n failures : ℕ) : loopExit (step 0) n failures = 0 := by
-    induction n generalizing failures with
-    | zero =>
-      simp (disch := (apply measurable_fun_forInStep <;> fun_prop))
-        [loopExit, step_eq, dirac_bind]
-    | succ n ih =>
-      simp (disch := (apply measurable_fun_forInStep <;> fun_prop))
-        [loopExit, step_eq, dirac_bind, ih]
+    induction n generalizing failures <;>
+      simp (disch := exact measurable_of_countable _) [loopExit, step_eq, *]
   simpa [loop, h] using geometric_eq_loop 0
 
 -- Mathlib's convention counts failures before the first success, so the support starts at 0.
