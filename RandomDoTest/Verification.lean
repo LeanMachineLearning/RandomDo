@@ -7,7 +7,7 @@ module
 
 import RandomDo.RDo.Loop
 import RandomDo.WP.ForIn
-import RandomDo.WP.Measure
+import RandomDo.WP.Measure.WP
 import Lean.Elab.Tactic.VCGen
 meta import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 meta import RandomDo.WP.ForIn
@@ -25,6 +25,7 @@ set_option experimental.intrinsic true
 set_option experimental.vcgen true
 
 open MeasureTheory Measure Std.WP Filter
+open MeasureTheory.WP ExpectationBounds
 open scoped ENNReal Lean.Order Topology
 
 namespace Test.Verification
@@ -53,7 +54,8 @@ example : Triple (rdo assert False : MId PUnit) True (fun _ ↦ True) estack⟨�
 example {m : Type → Type} [Monad m] [WPMonad m Prop EStack⟨⟩] (P : Prop) :
     (do assert P : m PUnit) = Gadget.assertGadget P := rfl
 
--- `bound` lets the same invariant use `True` for propositional assertions or `1` for `Measure`.
+-- `bound` lets the same invariant use `True` for propositional assertions or
+-- `atLeast 1` for `Measure`.
 private noncomputable def sumWithInvariant {m : (α : Type) → [MeasurableSpace α] → Type}
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
     {Pred : Type} [Assertion Pred] [MeasurableSpace Pred]
@@ -75,17 +77,17 @@ example {m : (α : Type) → [MeasurableSpace α] → Type}
   vcgen
   all_goals first | fun_prop | exact measurable_from_nat | grind
 
--- This checks that the same annotated program also verifies with `Measure`'s ENNReal assertions.
--- The postcondition is 1 exactly when the returned total is `xs.sum`.
-example (xs : List Nat) : Triple (sumWithInvariant (m := Measure) 1 xs)
-    1 (fun r ↦ if r = xs.sum then 1 else 0) estack⟨⟩ := by
+-- This checks that the same annotated program also verifies with `Measure`'s expectation bounds.
+-- The postcondition gives a probability lower bound of 1 for returning `xs.sum`.
+example (xs : List Nat) : Triple (sumWithInvariant (m := Measure) (atLeast 1) xs)
+    (atLeast 1) (fun r ↦ atLeast (if r = xs.sum then 1 else 0)) estack⟨⟩ := by
   unfold sumWithInvariant
   vcgen
   all_goals first
     | fun_prop
     | exact measurable_from_nat
     | exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
-    | simp_all +zetaDelta [Lean.Order.ofProp_ennreal_eq_ite]
+    | simp_all +zetaDelta
 
 section
 
@@ -130,16 +132,16 @@ end
 private noncomputable def fairCoin : Measure Bool :=
   (1 / 2 : ℝ≥0∞) • Measure.dirac true + (1 / 2 : ℝ≥0∞) • Measure.dirac false
 
-private theorem fairCoin_spec (Q : Bool → ℝ≥0∞) :
-    Triple fairCoin ((1 / 2) * Q true + (1 / 2) * Q false) Q estack⟨⟩ := by
-  constructor
-  simp [fairCoin, Measure.wp_eq_lintegral, lintegral_add_measure,
-    lintegral_smul_measure, lintegral_dirac]
+private theorem fairCoin_spec (Q : Bool → ExpectationBounds) :
+    Triple fairCoin
+      (between ((1 / 2) * (Q true).lb + (1 / 2) * (Q false).lb)
+        ((1 / 2) * (Q true).ub + (1 / 2) * (Q false).ub)) Q estack⟨⟩ := by
+  simp [Measure.triple_iff, fairCoin, lintegral_add_measure, lintegral_smul_measure]
 
 private noncomputable def coinWithCounter (n : Nat) : Measure (Bool × Nat) := rdo
   let mut count := n
   count := count + 1
-  assert (1 / 2 : ℝ≥0∞)
+  assert atLeast (1 / 2)
   assert ⌜count = n + 1⌝
   let heads ← fairCoin
   return (heads, count)
@@ -147,20 +149,20 @@ private noncomputable def coinWithCounter (n : Nat) : Measure (Bool × Nat) := r
 -- This checks that a `Measure` program can combine a numerical assertion with a fact about an
 -- updated mutable variable. `vcgen` proves a probability lower bound of 1/2 for heads and the
 -- correct counter value.
-example (n : Nat) : Triple (coinWithCounter n) (1 / 2)
-    (fun (heads, count) ↦ if heads ∧ count = n + 1 then 1 else 0) estack⟨⟩ := by
+example (n : Nat) : Triple (coinWithCounter n) (atLeast (1 / 2))
+    (fun (heads, count) ↦ atLeast (if heads ∧ count = n + 1 then 1 else 0)) estack⟨⟩ := by
   unfold coinWithCounter
   vcgen [fairCoin_spec]
-  all_goals first | fun_prop | simp_all [Measure.wp_eq_lintegral, mPure]
+  all_goals first | fun_prop | simp_all [Measure.wp_eq_between_lintegrals, mPure]
 
 private noncomputable def repeatFairCoin : Measure Unit := rdo
-  while true invariant _ => (1 : ℝ≥0∞) rdo
+  while true invariant _ => atLeast 1 rdo
     if ← fairCoin then break
   return ()
 
 -- This checks that `vcgen` verifies a fair-coin loop using its invariant and the fact that
 -- the probability of continuing for n steps tends to zero. No `decreasing` clause is used.
-example : Triple repeatFairCoin 1 (fun _ ↦ 1) estack⟨⟩ := by
+example : Triple repeatFairCoin (atLeast 1) (fun _ ↦ atLeast 1) estack⟨⟩ := by
   let step : Unit → Measure (ForInStep Unit) := fun _ ↦
     (2 : ℝ≥0∞)⁻¹ • dirac (.done ⟨⟩) + (2 : ℝ≥0∞)⁻¹ • dirac (.yield ⟨⟩)
   have hstep : (fun _ : Unit ↦ fairCoin.bind (fun b ↦
@@ -179,14 +181,14 @@ example : Triple repeatFairCoin 1 (fun _ ↦ 1) estack⟨⟩ := by
       rw [ForInStep.elim_done, ForInStep.elim_yield, ih]
       simp [pow_succ, mul_comm]
   unfold repeatFairCoin
-  vcgen [fairCoin_spec]
+  vcgen [mForInLoop_invariant_spec_of_bounded, fairCoin_spec]
   all_goals try (first | fun_prop | exact ⟨1, by simp⟩)
   · simp only [mBind, mPure]
     rw [hstep]
     simp_rw [htail]
     exact ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num)
   · simp (disch := apply measurable_fun_forInStep <;> fun_prop) only
-      [Measure.wp_eq_lintegral, mPure, lintegral_dirac']
+      [Measure.wp_eq_between_lintegrals, mPure, lintegral_dirac']
     norm_num [← two_mul, ENNReal.mul_inv_cancel]
 
 private def countdown (n : Nat) : MId Nat := rdo
@@ -211,15 +213,15 @@ example (n : Nat) : Triple (countdown n) True (fun r ↦ r = 0) estack⟨⟩ := 
 private noncomputable def measureCountdown (n : Nat) : Measure Nat := rdo
   let mut remaining := n
   while remaining > 0
-    invariant _ => (1 : ℝ≥0∞)
+    invariant _ => atLeast 1
     decreasing remaining
   rdo
     remaining := remaining - 1
   return remaining
 
--- This checks that loop annotations also work with `Measure`'s ENNReal assertions.
+-- This checks that loop annotations also work with `Measure`'s expectation bounds.
 -- Using the invariant and decreasing clause, `vcgen` lets us prove total mass at least 1.
-example (n : Nat) : Triple (measureCountdown n) 1 (fun _ ↦ 1) estack⟨⟩ := by
+example (n : Nat) : Triple (measureCountdown n) (atLeast 1) (fun _ ↦ atLeast 1) estack⟨⟩ := by
   simp only [measureCountdown, mBind_mPure]
   vcgen
   all_goals try fun_prop
@@ -232,19 +234,19 @@ example (n : Nat) : Triple (measureCountdown n) 1 (fun _ ↦ 1) estack⟨⟩ := 
   · simp [heq]
 
 -- This checks that `grind` can use an ordinary ENNReal inequality to prove a WP lattice
--- inequality, including translating the lattice meet into `min`.
+-- inequality for lower bounds, including translating the lattice meet into `min`.
 example (a b c : ℝ≥0∞) (h : min a b ≤ c) :
-    Lean.Order.PartialOrder.rel (Lean.Order.meet a b) c := by
+    Lean.Order.PartialOrder.rel (Lean.Order.meet (atLeast a) (atLeast b)) (atLeast c) := by
   grind
 
--- This checks that `vcgen` simplifies the ENNReal lattice inequality automatically,
--- leaving only measurability of the postcondition to prove.
+-- This checks that `vcgen` and `simp` reduce a meet of lower bounds to the minimum.
 example (a b : ℝ≥0∞) :
-    Triple (rdo return ⟨⟩ : Measure PUnit) (Lean.Order.meet a b)
-      (fun _ ↦ min a b) estack⟨⟩ := by
+    Triple (rdo return ⟨⟩ : Measure PUnit) (Lean.Order.meet (atLeast a) (atLeast b))
+      (fun _ ↦ atLeast (min a b)) estack⟨⟩ := by
   vcgen
-  guard_target = Measurable (fun _ : PUnit ↦ min a b)
-  fun_prop
+  all_goals first
+    | guard_target = Measurable (fun _ : PUnit ↦ atLeast (min a b)); fun_prop
+    | simp
 
 private def erasedSum (xs : List Nat) : MId Nat := rdo
   erased mut visited := 0
