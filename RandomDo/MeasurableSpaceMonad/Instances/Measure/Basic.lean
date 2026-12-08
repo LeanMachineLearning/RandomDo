@@ -63,6 +63,9 @@ instance : LawfulMeasurableSpaceMonad Measure where
   mPure_mBind x _ hf := Measure.dirac_bind hf x
   mBind_assoc _ _ _ hf hg := Measure.bind_bind hf.aemeasurable hg.aemeasurable
 
+instance {α : Type*} [MeasurableSpace α] (a : α) : IsProbabilityMeasure (mPure a : Measure α) :=
+  inferInstanceAs <| IsProbabilityMeasure (Measure.dirac a)
+
 namespace Measure
 
 variable {α β : Type*} [MeasurableSpace α]
@@ -111,6 +114,9 @@ noncomputable def loop (f : α → Measure (ForInStep α)) (b : α) : Measure α
 
 noncomputable instance : MeasurableSpaceLoop Measure where
   mForIn _ b f := loop (f ()) b
+
+theorem mForIn_eq_loop (l : Lean.Loop) (b : α) (f : Unit → α → Measure (ForInStep α)) :
+    mForIn l b f = loop (f ()) b := rfl
 
 -- No core analogue: a countable sum of measurable finite-exit approximations is measurable.
 @[fun_prop] theorem measurable_loop {f : α → Measure (ForInStep α)} (hf : Measurable f) :

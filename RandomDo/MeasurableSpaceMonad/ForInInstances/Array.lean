@@ -69,6 +69,10 @@ namespace Vector
 instance {n : ℕ} : MeasurableSpaceForIn' m (Vector α n) α inferInstance where
   mForIn' xs b f := Array.mForIn' xs.toArray b (fun a h b ↦ f a (by simpa using h) b)
 
+@[simp, grind =] theorem mForIn_toArray {n : ℕ} (xs : Vector α n) (b : β)
+    (f : α → β → m (ForInStep β)) : mForIn xs.toArray b f = mForIn xs b f :=
+  rfl
+
 end Vector
 
 namespace List
@@ -77,8 +81,7 @@ namespace List
     (f : (a : α) → a ∈ l.toArray → β → m (ForInStep β)) (i : Nat)
     (h : i ≤ l.length) (b : β) :
     Array.mForIn'.loop l.toArray f i h b =
-      mForIn' (l.drop (l.length - i)) b
-        (fun a ha b ↦ f a (by simpa using mem_of_mem_drop ha) b) := by
+      mForIn' (l.drop (l.length - i)) b (fun a ha b ↦ f a (by grind) b) := by
   induction i generalizing l b with
   | zero => simp [Array.mForIn'.loop]
   | succ i ih =>
@@ -92,11 +95,24 @@ namespace List
 @[simp, grind =] theorem mForIn'_toArray (l : List α) (b : β)
     (f : (a : α) → a ∈ l.toArray → β → m (ForInStep β)) :
     mForIn' l.toArray b f = mForIn' l b (fun a ha b ↦ f a (mem_toArray.mpr ha) b) := by
-  rw [← Array.mForIn'_eq_mForIn', Array.mForIn', mForIn'_loop_toArray]
-  simp
+  simp [← Array.mForIn'_eq_mForIn', Array.mForIn']
 
 @[simp, grind =] theorem mForIn_toArray (l : List α) (b : β) (f : α → β → m (ForInStep β)) :
     mForIn l.toArray b f = mForIn l b f :=
   mForIn'_toArray l b (fun a _ b ↦ f a b)
 
 end List
+
+namespace Array
+
+@[simp, grind =] theorem mForIn'_toList {xs : Array α} {b : β}
+    {f : (a : α) → a ∈ xs.toList → β → m (ForInStep β)} :
+    mForIn' xs.toList b f = mForIn' xs b fun a h b ↦ f a (mem_toList_iff.mpr h) b := by
+  cases xs
+  simp
+
+@[simp, grind =] theorem mForIn_toList {xs : Array α} {b : β} {f : α → β → m (ForInStep β)} :
+    mForIn xs.toList b f = mForIn xs b f :=
+  mForIn'_toList
+
+end Array
