@@ -17,11 +17,6 @@ public import RandomDo.Polymorphic.Scalar.Float
 public import RandomDo.Polymorphic.Scalar.Real
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
-public import RandomDo.Tactic.IsMarkov.Defs
-public import RandomDo.Tactic.IsMarkov.Deriving
-public import RandomDo.Tactic.IsMarkov.Elab
-public import RandomDo.Tactic.IsMarkov.ForInStep
-public import RandomDo.Tactic.IsMarkov.Lemmas
 public import RandomDo.Utils.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
@@ -33,6 +28,13 @@ public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Option
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.StdGen
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Vector
 public import RandomDo.Utils.MeasureTheory.Measure.GiryMonad
+public import RandomDo.Utils.Probability.ConditionalProbability
+public import RandomDo.Utils.Probability.Distributions.Bernoulli
+public import RandomDo.Utils.Probability.Distributions.Binomial
+public import RandomDo.Utils.Probability.Distributions.Exponential
+public import RandomDo.Utils.Probability.Distributions.Gamma
+public import RandomDo.Utils.Probability.Kernel.MeasurableLIntegral
+public import RandomDo.Utils.Probability.Kernel.WithDensity
 public import RandomDo.WP.ForIn
 public import RandomDo.WP.MeasurableSpaceMonad
 public import RandomDo.WP.Measure
