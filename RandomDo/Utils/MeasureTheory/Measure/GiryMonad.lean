@@ -8,10 +8,10 @@ module
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 
 /-!
-# Measurability of measure evaluation and countable sums
+# Measurability of measure evaluation and countable sums, and mass of a bind
 
 This file adds `fun_prop` rules for evaluating a measurable family of measures on a fixed
-measurable set and for taking a countable sum of measures.
+measurable set and for taking a countable sum of measures. It also bounds the mass of a bind.
 -/
 
 @[expose] public section
@@ -26,7 +26,7 @@ variable {α : Type*} [MeasurableSpace α]
 @[fun_prop]
 theorem Measurable.measure_apply {β : Type*} [MeasurableSpace β] {μ : β → Measure α}
     (hμ : Measurable μ) {s : Set α} (hs : MeasurableSet s) :
-    Measurable (fun b => μ b s) :=
+    Measurable (fun b ↦ μ b s) :=
   (Measure.measurable_coe hs).comp hμ
 
 namespace MeasureTheory.Measure
@@ -37,8 +37,18 @@ namespace MeasureTheory.Measure
 @[fun_prop]
 theorem measurable_sum {ι : Type*} [Countable ι] :
     Measurable (sum : (ι → Measure α) → Measure α) := by
-  refine measurable_of_measurable_coe _ fun s hs => ?_
+  refine measurable_of_measurable_coe _ fun s hs ↦ ?_
   simp only [Measure.sum_apply _ hs]
   fun_prop
+
+/-- Binding a measure of mass at most `1` with an almost everywhere measurable family of measures of
+mass at most `1` gives a measure of mass at most `1`. Compare `isProbabilityMeasure_bind`. -/
+theorem bind_apply_univ_le_one {β : Type*} [MeasurableSpace β] {μ : Measure α}
+    {η : α → Measure β} (hμ : μ Set.univ ≤ 1) (hη : AEMeasurable η μ)
+    (hsub : ∀ᵐ a ∂μ, η a Set.univ ≤ 1) : μ.bind η Set.univ ≤ 1 :=
+  calc μ.bind η Set.univ = ∫⁻ a, η a Set.univ ∂μ := bind_apply .univ hη
+    _ ≤ ∫⁻ _, 1 ∂μ := lintegral_mono_ae hsub
+    _ = μ Set.univ := lintegral_one
+    _ ≤ 1 := hμ
 
 end MeasureTheory.Measure
