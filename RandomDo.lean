@@ -11,12 +11,17 @@ public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.Lift
 public import RandomDo.MeasurableSpaceMonad.List
+public import RandomDo.Polymorphic.Arith
 public import RandomDo.Polymorphic.Distributions.Defs
 public import RandomDo.Polymorphic.Distributions.Measure
 public import RandomDo.Polymorphic.Distributions.VariatesIO
 public import RandomDo.Polymorphic.Scalar.Defs
 public import RandomDo.Polymorphic.Scalar.Float
 public import RandomDo.Polymorphic.Scalar.Real
+public import RandomDo.Polymorphic.SpecialFunctions
+public import RandomDo.Polymorphic.Vector.Defs
+public import RandomDo.Polymorphic.Vector.Pi
+public import RandomDo.Polymorphic.Vector.Tensor
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
 public import RandomDo.Tactic.Core

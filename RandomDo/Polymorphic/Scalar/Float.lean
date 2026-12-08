@@ -12,8 +12,7 @@ public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Float
 /-!
 # Floating-point scalars
 
-This file makes `Float` an instance of `Scalar`, with the functions of core, so that a polymorphic
-program on it runs.
+This file makes `Float` an instance of `Scalar`, with the functions of core.
 -/
 
 @[expose] public section

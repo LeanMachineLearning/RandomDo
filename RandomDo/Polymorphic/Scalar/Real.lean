@@ -14,14 +14,12 @@ import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
 /-!
 # Real scalars
 
-This file makes `ℝ` and `NNReal` instances of `Scalar`, with the functions of Mathlib, so that a
-polymorphic program on them denotes a measure. Each function is measurable, so that `fun_prop` goes
-through it.
+This file makes `ℝ` and `NNReal` instances of `Scalar`, with the functions of Mathlib, and proves
+these functions measurable.
 
-On `NNReal`, each function is that of `ℝ` truncated at `0`, which only changes the subtraction, the
-negation, always `0`, and the logarithm, `0` on `[0, 1]`. Mathlib gives no negation to `NNReal`, so
-the instances `ScalarArith NNReal` and `Scalar NNReal` are scoped: they need `open scoped Scalar`,
-or `open Scalar`.
+On `NNReal`, the subtraction, the negation and the logarithm are truncated at `0`. Mathlib gives
+no negation to `NNReal`, so `ScalarArith NNReal` and `Scalar NNReal` are scoped: they need
+`open Scalar`.
 -/
 
 @[expose] public section
@@ -42,15 +40,11 @@ noncomputable instance : Scalar ℝ where
 
 namespace Scalar
 
-/-- `NNReal` has no negation, so `-x` is `0 - x`, that is `0` by truncated subtraction. -/
-noncomputable scoped instance : ScalarArith NNReal where
-  neg x := 0 - x
-
-/-- `NNReal` is a `Scalar` once `Scalar` is open, as it is a `ScalarArith` only then. -/
+/-- `NNReal` has no negation, so `-x` is `0 - x`, that is `0`. -/
 noncomputable scoped instance : Scalar NNReal where
+  neg _ := 0
 
-@[simp] lemma neg_nnreal (x : NNReal) : -x = 0 :=
-  zero_tsub x
+@[simp] lemma neg_nnreal (x : NNReal) : -x = 0 := rfl
 
 end Scalar
 
