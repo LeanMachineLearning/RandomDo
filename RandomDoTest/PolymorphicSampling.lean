@@ -207,6 +207,56 @@ noncomputable example : Measure ℝ := mixture (m := Measure) (1 / 2 : ℝ)
 
 run_cmd logPolymorphic (mixture (m := VariatesIO) (0.5 : Float))
 
+/-! ## Vectors
+
+A program on vectors is written once over a family `W` of types of vectors, one for each size.
+Read at `W := fun n ↦ Fin n → ℝ`, it is a measure on vectors, measurable in its parameters, and
+run at `W := TensorVec`, it samples. -/
+
+/-- The sum of two vectors. -/
+def addVectors {W : ℕ → Type} [VecArith W R] {n : ℕ} (x y : W n) : m (W n) := rdo
+  return x + y
+
+example (y : Fin 3 → ℝ) :
+    Measurable fun x ↦ addVectors (m := Measure) (W := fun n ↦ Fin n → ℝ) x y := by
+  rdo_measurable
+
+example (x y : Fin 3 → ℝ) :
+    IsProbabilityMeasure (addVectors (m := Measure) (W := fun n ↦ Fin n → ℝ) x y) := by
+  rdo_prob
+
+/-- The vector `[1, 2, 3]`. -/
+def u : TensorVec 3 := VecArith.ofFn 3 fun i ↦ (i : ℕ).toFloat + 1
+
+/-- The vector `[10, 20, 30]`. -/
+def w : TensorVec 3 := VecArith.ofFn 3 fun i ↦ 10 * ((i : ℕ).toFloat + 1)
+
+/-- info: [11.000000, 22.000000, 33.000000] -/
+#guard_msgs in
+#eval (addVectors (m := VariatesIO) u w).runWith 42
+
+/-- The sum of two vectors, shifted in each entry by the same Gaussian draw. -/
+def addVectorsShifted [HasGaussian m R V R] {W : ℕ → Type} [VecArith W R] {n : ℕ}
+    (x y : W n) : m (W n) := rdo
+  let z ← gaussian (m := m) (0 : R) (1 : V)
+  return x + y + VecArith.replicate n z
+
+example (y : Fin 3 → ℝ) :
+    Measurable fun x ↦
+      addVectorsShifted (m := Measure) (V := NNReal) (W := fun n ↦ Fin n → ℝ) x y := by
+  rdo_measurable
+
+example (x y : Fin 3 → ℝ) : IsProbabilityMeasure
+    (addVectorsShifted (m := Measure) (V := NNReal) (W := fun n ↦ Fin n → ℝ) x y) := by
+  rdo_prob
+
+-- Since `u + -u` is exactly `0`, each entry of the sample is the same Gaussian draw.
+/-- info: true -/
+#guard_msgs in
+#eval show IO Bool from do
+  let x ← (addVectorsShifted (m := VariatesIO) (V := Float) u (-u)).runWith 42
+  return (List.ofFn (VecArith.get x)).all (· == VecArith.get x 0)
+
 end Test.Polymorphic
 
 end

@@ -12,4 +12,5 @@ public import RandomDoTest.PolymorphicSampling
 public import RandomDoTest.RDoMeasurable
 public import RandomDoTest.RDoProb
 public import RandomDoTest.Scalar
+public import RandomDoTest.Vector
 public import RandomDoTest.Verification

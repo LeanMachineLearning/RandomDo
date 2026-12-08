@@ -25,6 +25,12 @@ theorem Measurable.congr {α β : Type*} [MeasurableSpace α] [MeasurableSpace �
     {f g : α → β} (hf : Measurable f) (h : ∀ a, f a = g a) : Measurable g :=
   funext h ▸ hf
 
+@[fun_prop]
+protected theorem Measurable.piMap {ι : Type*} {α β : ι → Type*} [∀ i, MeasurableSpace (α i)]
+    [∀ i, MeasurableSpace (β i)] {f : ∀ i, α i → β i} (hf : ∀ i, Measurable (f i)) :
+    Measurable (Pi.map f) :=
+  Measurable.of_eval fun i ↦ (hf i).comp (measurable_pi_apply i)
+
 variable {α : Type*} [MeasurableSpace α]
 
 @[fun_prop]

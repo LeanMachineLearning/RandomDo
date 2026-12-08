@@ -19,6 +19,11 @@ name = "variates"
 git = "https://github.com/LeanMachineLearning/Variates"
 rev = "main"
 
+[[require]]
+name = "tensorlib"
+git = "https://github.com/gaetanserre/TensorLib"
+rev = "module"
+
 [[lean_lib]]
 name = "RandomDo"
 

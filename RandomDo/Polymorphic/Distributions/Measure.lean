@@ -16,9 +16,7 @@ public import RandomDo.Utils.Probability.Distributions.Exponential
 /-!
 # Distributions on `Measure`
 
-This file gives the distributions of `RandomDo.Polymorphic.Distributions.Defs` on `Measure`, so that
-a polymorphic program read at `m := Measure` denotes the measure of its outputs. They are the
-distributions of Mathlib:
+This file gives the distributions of `RandomDo.Polymorphic.Distributions.Defs` on `Measure`:
 
 * `gaussian` is `ProbabilityTheory.gaussianReal`;
 * `exponential` is `ProbabilityTheory.expMeasure`;
@@ -27,10 +25,9 @@ distributions of Mathlib:
 * `bernoulli` is `ProbabilityTheory.bernoulliMeasure`, and `binomial` is
   `ProbabilityTheory.binomial`, with the probability clamped to `[0, 1]`.
 
-On `Measure`, each distribution is a probability measure or zero, and a measurable function of its
-parameters. These facts let `rdo_measurable` and `rdo_subprob` go through the draws of a program.
-The exponential distribution is a probability measure for a positive rate, and the uniform
-distribution on `[a, b)` for `a < b`.
+Each one is a probability measure or zero, and a probability measure for valid parameters, such as
+`0 < r` for `exponential r`. All but `uniform` are measurable in their parameters. These facts let
+`rdo_subprob`, `rdo_prob` and `rdo_measurable` go through the draws of a program.
 -/
 
 @[expose] public section
@@ -55,8 +52,8 @@ lemma HasExponential.isProbabilityMeasure_exponential {r : ℝ} (hr : 0 < r) :
     IsProbabilityMeasure (HasExponential.exponential (m := Measure) r : Measure ℝ) :=
   isProbabilityMeasure_expMeasure hr
 
-/-- The uniform distribution on `s` is `volume` conditioned on `s`. Its priority is low so that
-`uniformOn` is used on a type that is both a measure space and countable. -/
+/-- `uniform s` is `volume` conditioned on `s`. Its priority is low, so that `uniformOn` comes
+first on a countable type. -/
 noncomputable instance (priority := low) {α : Type*} [MeasureSpace α] :
     HasUniform Measure α where
   uniform s := volume[|s]
@@ -65,8 +62,8 @@ instance {α : Type*} [MeasureSpace α] (s : Set α) :
     IsZeroOrProbabilityMeasure (HasUniform.uniform s : Measure α) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (volume[|s])
 
-/-- On a countable type, the uniform distribution on `s` is `uniformOn s`, the counting measure
-conditioned on `s`. The assumption `Countable α` only selects this instance. -/
+/-- `uniform s` is the counting measure conditioned on `s`. `Countable α` serves only to select
+this instance. -/
 @[nolint unusedArguments]
 noncomputable instance {α : Type*} [MeasurableSpace α] [Countable α] :
     HasUniform Measure α where
@@ -138,9 +135,8 @@ noncomputable instance : HasDistributions Measure ℝ NNReal where
 /-!
 ### Measurability in the parameters
 
-On `Measure`, each distribution is a measurable function of its parameters. These lemmas let
-`fun_prop`, hence `rdo_measurable`, go through the draws of a program. A uniform distribution on a
-set that depends on the parameter is not covered: `Set R` has no measurable space structure.
+These lemmas let `fun_prop` go through the draws. A uniform distribution on a set that depends on
+the parameter is not covered, as `Set α` has no measurable space structure.
 -/
 
 section Measurable
