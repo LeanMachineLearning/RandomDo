@@ -5,7 +5,7 @@ Authors: Gaëtan Serré, David Ledvinka
 -/
 module
 
-public import RandomDo.MeasurableSpaceMonad.Instances.Measure
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Basic
 public import RandomDo.WP.ForIn
 public import RandomDo.WP.MeasurableSpaceMonad
 public import Std.WP.EStack
