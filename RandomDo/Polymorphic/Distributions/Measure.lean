@@ -28,9 +28,8 @@ distributions of Mathlib:
   `ProbabilityTheory.binomial`, with the probability clamped to `[0, 1]`.
 
 On `Measure`, each distribution is a probability measure or zero, and a measurable function of its
-parameters. These facts let `rdo_measurable` and `rdo_subprob` go through the draws of a program.
-The exponential distribution is a probability measure for a positive rate, and the uniform
-distribution on `[a, b)` for `a < b`.
+parameters. The exponential distribution is a probability measure for a positive rate, and the
+uniform distribution on `[a, b)` for `a < b`.
 -/
 
 @[expose] public section
