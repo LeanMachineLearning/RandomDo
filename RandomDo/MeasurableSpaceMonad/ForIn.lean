@@ -59,15 +59,17 @@ used to assert that the instance satisfies the loop equation.
 
 namespace ForInStep
 
+variable {α β : Type*}
+
 /-- Case analysis for loop steps that applies the appropriate function `done` or `yield`
 after checking which constructor is present. -/
-protected def elim {α β : Type*} (done yield : α → β) : ForInStep α → β :=
+protected def elim (done yield : α → β) : ForInStep α → β :=
   fun t ↦ ForInStep.casesOn t done yield
 
-@[simp, grind =] theorem elim_done {α β : Type*} (done yield : α → β) (a : α) :
+@[simp, grind =] theorem elim_done (done yield : α → β) (a : α) :
     ForInStep.elim done yield (.done a) = done a := rfl
 
-@[simp, grind =] theorem elim_yield {α β : Type*} (done yield : α → β) (a : α) :
+@[simp, grind =] theorem elim_yield (done yield : α → β) (a : α) :
     ForInStep.elim done yield (.yield a) = yield a := rfl
 
 end ForInStep
@@ -80,30 +82,46 @@ instance instMeasurableSpaceForInStep {β : Type u} [mβ : MeasurableSpace β] :
     MeasurableSpace (ForInStep β) :=
   mβ.map ForInStep.yield ⊓ mβ.map ForInStep.done
 
-@[fun_prop]
-theorem measurable_forInStep_yield {β : Type*} [MeasurableSpace β] :
-    Measurable (@ForInStep.yield β) := fun _ hs ↦ hs.1
+section Measurable
+
+variable {α β γ : Type*} [MeasurableSpace α] [MeasurableSpace β] [MeasurableSpace γ]
 
 @[fun_prop]
-theorem measurable_forInStep_done {β : Type*} [MeasurableSpace β] :
-    Measurable (@ForInStep.done β) := fun _ hs ↦ hs.2
+theorem measurable_forInStep_yield : Measurable (@ForInStep.yield β) := fun _ hs ↦ hs.1
 
 @[fun_prop]
-theorem measurable_fun_forInStep {β γ : Type*} [MeasurableSpace β] [MeasurableSpace γ]
-    {f : ForInStep β → γ} (hd : Measurable (fun b ↦ f (.done b)))
+theorem measurable_forInStep_done : Measurable (@ForInStep.done β) := fun _ hs ↦ hs.2
+
+@[fun_prop]
+theorem measurable_fun_forInStep {f : ForInStep β → γ} (hd : Measurable (fun b ↦ f (.done b)))
     (hy : Measurable (fun b ↦ f (.yield b))) : Measurable f :=
   fun _ hs ↦ ⟨hy hs, hd hs⟩
 
 @[fun_prop]
-theorem _root_.Measurable.forInStepElim {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
-    {done yield : α → β} (hd : Measurable done) (hy : Measurable yield) :
-    Measurable (ForInStep.elim done yield) :=
+theorem _root_.Measurable.forInStepElim {done yield : α → β} (hd : Measurable done)
+    (hy : Measurable yield) : Measurable (ForInStep.elim done yield) :=
   measurable_fun_forInStep hd hy
 
 /-- Extracting the value from either loop step is measurable. -/
-@[fun_prop] theorem measurable_forInStep_value {β : Type*} [MeasurableSpace β] :
-    Measurable (@ForInStep.value β) :=
+@[fun_prop] theorem measurable_forInStep_value : Measurable (@ForInStep.value β) :=
   measurable_fun_forInStep measurable_id measurable_id
+
+/-- A case analysis on a measurable loop step is measurable as soon as both of its branches are
+measurable jointly in the parameter and in the value the step carries. -/
+@[fun_prop] theorem _root_.Measurable.forInStepCasesOn {s : α → ForInStep β} (hs : Measurable s)
+    {done yield : α → β → γ} (hd : Measurable fun p : α × β ↦ done p.1 p.2)
+    (hy : Measurable fun p : α × β ↦ yield p.1 p.2) :
+    Measurable fun a ↦ ForInStep.casesOn (motive := fun _ ↦ γ) (s a) (done a) (yield a) := by
+  have key : (fun a ↦ ForInStep.casesOn (motive := fun _ ↦ γ) (s a) (done a) (yield a)) =
+      fun a ↦ if (s a).elim (fun _ ↦ true) (fun _ ↦ false) then done a (s a).value
+        else yield a (s a).value := by
+    ext a
+    cases s a <;> simp
+  rw [key]
+  exact Measurable.ite (((measurable_const.forInStepElim measurable_const).comp hs)
+    (measurableSet_singleton true)) (by fun_prop) (by fun_prop)
+
+end Measurable
 
 /--
 Monadic iteration in `rdo` blocks, using the `for x in xs rdo ...` notation.
