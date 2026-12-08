@@ -21,12 +21,14 @@ public import RandomDo.Polymorphic.Scalar.Real
 public import RandomDo.Polymorphic.SpecialFunctions
 public import RandomDo.Polymorphic.Vector.Defs
 public import RandomDo.Polymorphic.Vector.Pi
+public import RandomDo.Polymorphic.Vector.PiLp
 public import RandomDo.Polymorphic.Vector.Tensor
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
 public import RandomDo.Tactic.Core
 public import RandomDo.Tactic.RDoMeasurable
 public import RandomDo.Tactic.RDoProb
+public import RandomDo.Utils.Analysis.Normed.Lp.MeasurableSpace
 public import RandomDo.Utils.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions

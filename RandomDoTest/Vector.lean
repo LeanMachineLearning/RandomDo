@@ -2,8 +2,10 @@ module
 
 meta import RandomDo.Polymorphic.Vector.Pi
 meta import RandomDo.Polymorphic.Vector.Tensor
+import Mathlib.Analysis.InnerProductSpace.PiL2
 import RandomDo.Polymorphic.Scalar.Real
 import RandomDo.Polymorphic.Vector.Pi
+import RandomDo.Polymorphic.Vector.PiLp
 import RandomDo.Polymorphic.Vector.Tensor
 
 set_option linter.style.header false
@@ -14,8 +16,9 @@ set_option linter.hashCommand false
 # Vectors
 
 These tests check that a function written once over `Arith` runs on scalars and on vectors, and
-that a function written once over `VecArith` or `Vec` is measurable at
-`fun n ↦ Fin n → ℝ`, and runs at `fun n ↦ Fin n → Float` and at `TensorVec`.
+that a function written once over `VecArith` or `Vec` is measurable at `fun n ↦ Fin n → ℝ` and
+at `fun n ↦ WithLp p (Fin n → ℝ)`, such as `EuclideanSpace`, and runs at `fun n ↦ Fin n → Float`
+and at `TensorVec`.
 -/
 
 namespace Test.Vector
@@ -92,6 +95,72 @@ example {R : Type} [Scalar R] (n : ℕ) :
 
 -- This checks that the functions run on vectors of floats.
 #guard sum (V := fun n ↦ Fin n → Float) (fun i : Fin 3 ↦ (i : ℕ).toFloat) == 3
+
+/-! ## Euclidean and `Lᵖ` spaces -/
+
+/-- The Euclidean space `ℝ ^ n`, as a family of vector types. -/
+private abbrev E : ℕ → Type := fun n ↦ EuclideanSpace ℝ (Fin n)
+
+-- This checks that `fun_prop` goes through the functions on Euclidean spaces.
+example : Measurable fun p : E 3 × E 3 ↦ f p.1 p.2 := by unfold f; fun_prop
+
+example : Measurable (shift (V := E) (n := 3)) := by unfold shift; fun_prop
+
+example : Measurable (bump (V := E) (n := 2)) := by unfold bump; fun_prop
+
+example : Measurable (softplus (V := E) (n := 3)) := by unfold softplus; fun_prop
+
+example : Measurable fun a : ℝ ↦ ofFn (V := E) 3 fun i ↦ a * i := by fun_prop
+
+example : Measurable (sqrt : E 3 → E 3) := by fun_prop
+
+-- This checks that the instances hold for any `p`.
+example {p : ENNReal} : Measurable (softplus (V := fun n ↦ WithLp p (Fin n → ℝ)) (n := 3)) := by
+  unfold softplus; fun_prop
+
+example {p : ENNReal} : Measurable fun q : WithLp p (Fin 3 → ℝ) × WithLp p (Fin 3 → ℝ) ↦
+    f q.1 q.2 := by
+  unfold f; fun_prop
+
+-- This checks that `simp` computes the functions on Euclidean spaces entry by entry.
+example (x y : E 3) (i : Fin 3) : f x y i = Real.exp (x i) * y i - x i / y i + -y i := by
+  simp [f]
+
+example (x : E 3) (i : Fin 3) : softplus (V := E) x i = Real.log (Real.exp (x i) + 1) := by
+  simp [softplus]
+
+example (x : E 3) : bump (V := E) x 0 = x 0 + 1 := by simp [bump]
+
+example (x : E 3) (i : Fin 3) : sqrt x i = Real.sqrt (x i) := by simp
+
+example (u v : Fin 3 → ℝ) : ofFn (V := E) 3 (u * v) = ofFn (V := E) 3 u * ofFn (V := E) 3 v := by
+  simp
+
+-- This checks that the instances of `Arith` agree with those of Mathlib.
+example (n : ℕ) : Arith.toAdd (α := E n) = (inferInstance : Add (E n)) := by
+  with_reducible_and_instances rfl
+
+example (n : ℕ) : Arith.toSub (α := E n) = (inferInstance : Sub (E n)) := by
+  with_reducible_and_instances rfl
+
+example (n : ℕ) : Arith.toNeg (α := E n) = (inferInstance : Neg (E n)) := by
+  with_reducible_and_instances rfl
+
+example (n : ℕ) :
+    Arith.toMeasurableSpace (α := E n) = (inferInstance : MeasurableSpace (E n)) := by
+  with_reducible_and_instances rfl
+
+-- This checks that the instances given by default in `VecArith` and `Vec` are those on `E n`.
+example (n : ℕ) : VecArith.toArith (V := E) n = (inferInstance : Arith (E n)) := by
+  with_reducible_and_instances rfl
+
+example (n : ℕ) : Vec.toHasExp (V := E) n = (inferInstance : HasExp (E n)) := by
+  with_reducible_and_instances rfl
+
+-- This checks that the lemmas of Mathlib apply to the functions on Euclidean spaces.
+example (x y : E 3) : shift (V := E) x - shift y = x - y := by simp [shift]
+
+example (x : E 3) : ‖shift (V := E) x‖ ≤ ‖x‖ + ‖replicate (V := E) 3 1‖ := norm_add_le _ _
 
 /-! ## Tensors -/
 

@@ -13,9 +13,9 @@ import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 /-!
 # Functions as vectors
 
-This file makes `ι → R` an instance of `Arith`, `HasExp`, `HasLog` and `HasSqrt`, entry by entry
-and with the product measurable space, and `fun n ↦ Fin n → R` an instance of `VecArith` and
-`Vec`. It proves their functions measurable, `exp`, `log` and `sqrt` when they are on `R`.
+This file makes `ι → R` an instance of `Arith`, `HasExp`, `HasLog` and `HasSqrt`, entry by entry,
+and `fun n ↦ Fin n → R` an instance of `VecArith` and `Vec`, and proves their functions
+measurable.
 -/
 
 @[expose] public section

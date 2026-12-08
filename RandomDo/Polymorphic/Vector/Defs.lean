@@ -10,9 +10,11 @@ public import RandomDo.Polymorphic.Scalar.Defs
 /-!
 # Vectors of polymorphic programs
 
-`VecArith V R` makes `V n` a type of vectors of `n` scalars of `R`, with `Arith` and functions to
-build a vector, read an entry and replace it. `Vec` adds `exp`, `log` and `sqrt`. Like `Arith`,
-these classes have no axioms.
+Given a family `V : ℕ → Type*` representing vectors with entries in `R` and such that `V n` is
+the type of the vectors of size `n`, this file equips vectors with the same arithmetic as scalars,
+applied entry by entry. It defines the classes `VecArith V R` and `Vec V R` giving each `V n` the
+operations of `Arith`, `HasExp`, `HasLog` and `HasSqrt`, and the functions `ofFn`, `get` and `set`,
+which build a vector, read an entry and replace it.
 
 `get` and `set` are not exported, so that they do not clash with those of state monads.
 
@@ -24,8 +26,8 @@ these classes have no axioms.
 
 @[expose] public section
 
-/-- `VecArith V R` makes `V n` a type of vectors of `n` scalars of `R`, with `Arith` applied
-entry by entry. -/
+/-- `VecArith V R` gives the type `V n` of the vectors of size `n` with entries in `R` the
+operations of `Arith`, applied entry by entry, and functions to build and read its vectors. -/
 class VecArith (V : ℕ → Type*) (R : outParam Type*) [ScalarArith R] where
   /-- The arithmetic on the vectors of size `n`. -/
   toArith (n : ℕ) : Arith (V n) := by infer_instance
