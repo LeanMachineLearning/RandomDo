@@ -1,0 +1,165 @@
+/-
+Copyright (c) 2026 David Ledvinka. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: David Ledvinka, Gaëtan Serré
+-/
+module
+
+public import Mathlib.MeasureTheory.Constructions.BorelSpace.Real
+public import Mathlib.Order.CompleteBooleanAlgebra
+public import Std.WP.Assertion
+
+/-!
+# Lower and upper expectation bounds
+
+**TODO**
+
+-/
+
+@[expose] public section
+
+open MeasureTheory
+open scoped ENNReal
+
+namespace MeasureTheory.WP
+
+/-- Lower and upper expectation bounds. -/
+@[ext]
+structure ExpectationBounds where
+  /-- The lower bound. -/
+  lb : ℝ≥0∞
+  /-- The upper bound. -/
+  ub : ℝ≥0∞
+
+namespace ExpectationBounds
+
+/-- The product representation, with the upper bound ordered dually. -/
+def equivProd : ExpectationBounds ≃ ℝ≥0∞ × OrderDual ℝ≥0∞ where
+  toFun p := (p.lb, p.ub)
+  invFun p := ⟨p.1, p.2⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+noncomputable instance : CompleteDistribLattice ExpectationBounds :=
+  equivProd.completeDistribLattice
+
+instance : MeasurableSpace ExpectationBounds :=
+  MeasurableSpace.comap equivProd inferInstance
+
+/-- Specify a lower bound `l` and an upper bound `u`. -/
+def between (l u : ℝ≥0∞) : ExpectationBounds := ⟨l, u⟩
+
+/-- Specify a lower bound. -/
+def atLeast (l : ℝ≥0∞) : ExpectationBounds := between l ∞
+
+/-- Specify an upper bound. -/
+def atMost (u : ℝ≥0∞) : ExpectationBounds := between 0 u
+
+/-- Specify an exact expectation. -/
+def exactly (x : ℝ≥0∞) : ExpectationBounds := between x x
+
+@[simp, grind norm, vcgen_simp] theorem lb_between (l u : ℝ≥0∞) :
+    (between l u).lb = l := rfl
+
+@[simp, grind norm, vcgen_simp] theorem ub_between (l u : ℝ≥0∞) :
+    (between l u).ub = u := rfl
+
+@[simp, grind norm, vcgen_simp] theorem lb_atLeast (l : ℝ≥0∞) :
+    (atLeast l).lb = l := rfl
+
+@[simp, grind norm, vcgen_simp] theorem ub_atLeast (l : ℝ≥0∞) :
+    (atLeast l).ub = ∞ := rfl
+
+@[simp, grind norm, vcgen_simp] theorem lb_atMost (u : ℝ≥0∞) :
+    (atMost u).lb = 0 := rfl
+
+@[simp, grind norm, vcgen_simp] theorem ub_atMost (u : ℝ≥0∞) :
+    (atMost u).ub = u := rfl
+
+@[simp, grind norm, vcgen_simp] theorem lb_exactly (x : ℝ≥0∞) :
+    (exactly x).lb = x := rfl
+
+@[simp, grind norm, vcgen_simp] theorem ub_exactly (x : ℝ≥0∞) :
+    (exactly x).ub = x := rfl
+
+@[fun_prop] theorem measurable_lb : Measurable lb := (comap_measurable equivProd).fst
+
+@[fun_prop] theorem measurable_ub : Measurable ub := (comap_measurable equivProd).snd
+
+@[fun_prop] theorem measurable_mk {α : Type*} [MeasurableSpace α]
+    {l u : α → ℝ≥0∞} (hl : Measurable l) (hu : Measurable u) :
+    Measurable (fun a ↦ mk (l a) (u a)) := measurable_comap_iff.mpr (hl.prodMk hu)
+
+@[fun_prop] theorem measurable_between {α : Type*} [MeasurableSpace α]
+    {l u : α → ℝ≥0∞} (hl : Measurable l) (hu : Measurable u) :
+    Measurable (fun a ↦ between (l a) (u a)) := measurable_mk hl hu
+
+@[fun_prop] theorem measurable_atLeast : Measurable atLeast := by fun_prop [atLeast]
+
+@[fun_prop] theorem measurable_atMost : Measurable atMost := by fun_prop [atMost]
+
+@[fun_prop] theorem measurable_exactly : Measurable exactly := by fun_prop [exactly]
+
+noncomputable instance : Lean.Order.CompleteLattice ExpectationBounds where
+  rel := (· ≤ ·)
+  rel_refl := le_rfl
+  rel_trans := le_trans
+  rel_antisymm := le_antisymm
+  has_sup s := ⟨sSup {x | s x}, fun _ ↦ sSup_le_iff⟩
+
+open scoped Lean.Order
+
+@[simp, grind norm, vcgen_simp] theorem le_and_ge_iff (x y : ℝ≥0∞) :
+    x ≤ y ∧ y ≤ x ↔ x = y := le_antisymm_iff.symm
+
+@[simp] theorem le_iff (p q : ExpectationBounds) :
+    p ≤ q ↔ p.lb ≤ q.lb ∧ q.ub ≤ p.ub := Iff.rfl
+
+@[simp, grind norm, vcgen_simp] theorem rel_iff (p q : ExpectationBounds) :
+    p ⊑ q ↔ p.lb ≤ q.lb ∧ q.ub ≤ p.ub := Iff.rfl
+
+@[grind norm, vcgen_simp] theorem atLeast_rel (l : ℝ≥0∞) (q : ExpectationBounds) :
+    atLeast l ⊑ q ↔ l ≤ q.lb := by simp
+
+@[grind norm, vcgen_simp] theorem atMost_rel (u : ℝ≥0∞) (q : ExpectationBounds) :
+    atMost u ⊑ q ↔ q.ub ≤ u := by simp
+
+@[grind norm, vcgen_simp] theorem exactly_rel_exactly (x y : ℝ≥0∞) :
+    exactly x ⊑ exactly y ↔ x = y := by simp
+
+@[simp] theorem sup_eq_sSup (s : ExpectationBounds → Prop) :
+    Lean.Order.CompleteLattice.sup s = sSup {x | s x} :=
+  Lean.Order.is_sup_unique (Lean.Order.CompleteLattice.sup_spec s) (fun _ ↦ sSup_le_iff)
+
+theorem meet_eq_inf (p q : ExpectationBounds) :
+    Lean.Order.meet p q = min p q :=
+  le_antisymm (le_inf (Lean.Order.meet_le_left p q) (Lean.Order.meet_le_right p q))
+    (Lean.Order.le_meet _ p q inf_le_left inf_le_right)
+
+@[simp, grind norm, vcgen_simp] theorem lb_meet (p q : ExpectationBounds) :
+    (Lean.Order.meet p q).lb = min p.lb q.lb := by rw [meet_eq_inf]; rfl
+
+@[simp, grind norm, vcgen_simp] theorem ub_meet (p q : ExpectationBounds) :
+    (Lean.Order.meet p q).ub = max p.ub q.ub := by rw [meet_eq_inf]; rfl
+
+@[simp, grind norm, vcgen_simp] theorem top_eq :
+    Lean.Order.top = between ∞ 0 := by
+  exact top_unique (Lean.Order.le_top (between ∞ 0))
+
+@[simp, grind norm, vcgen_simp] theorem bot_eq :
+    Lean.Order.bot = between 0 ∞ := by
+  exact bot_unique (Lean.Order.bot_le (between 0 ∞))
+
+@[simp, grind norm, vcgen_simp] theorem ofProp_eq_ite (p : Prop) [Decidable p] :
+    Lean.Order.CompleteLattice.ofProp p =
+      if p then between ∞ 0 else between 0 ∞ := by
+  simp [Lean.Order.CompleteLattice.ofProp]
+
+instance (p : ExpectationBounds) : Lean.Order.PreservesSup (Lean.Order.meet p) where
+  map_sup s := by
+    rw [sup_eq_sSup, meet_eq_inf, inf_sSup_eq, ← sSup_image]
+    simp [meet_eq_inf, Set.image, eq_comm]
+
+end ExpectationBounds
+
+end MeasureTheory.WP

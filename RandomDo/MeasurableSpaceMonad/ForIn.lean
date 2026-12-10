@@ -86,6 +86,14 @@ section Measurable
 
 variable {α β γ : Type*} [MeasurableSpace α] [MeasurableSpace β] [MeasurableSpace γ]
 
+theorem measurableSet_forInStep_iff {s : Set (ForInStep β)} :
+    MeasurableSet s ↔ MeasurableSet (ForInStep.yield ⁻¹' s) ∧
+      MeasurableSet (ForInStep.done ⁻¹' s) := Iff.rfl
+
+instance [MeasurableSingletonClass β] : MeasurableSingletonClass (ForInStep β) where
+  measurableSet_singleton s := by
+    cases s <;> simp [measurableSet_forInStep_iff, Set.preimage]
+
 @[fun_prop]
 theorem measurable_forInStep_yield : Measurable (@ForInStep.yield β) := fun _ hs ↦ hs.1
 

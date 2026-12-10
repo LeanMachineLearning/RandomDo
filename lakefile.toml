@@ -1,5 +1,5 @@
 name = "RandomDo"
-defaultTargets = ["RandomDo"]
+defaultTargets = ["RandomDo", "Examples"]
 lintDriver = "batteries/runLinter"
 testDriver = "RandomDoTest"
 
@@ -24,3 +24,7 @@ name = "RandomDo"
 
 [[lean_lib]]
 name = "RandomDoTest"
+
+[[lean_lib]]
+name = "Examples"
+globs = ["Examples.+"]
