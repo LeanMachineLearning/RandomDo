@@ -55,45 +55,54 @@ lemma HasExponential.isProbabilityMeasure_exponential {r : ℝ} (hr : 0 < r) :
     IsProbabilityMeasure (HasExponential.exponential (m := Measure) r : Measure ℝ) :=
   isProbabilityMeasure_expMeasure hr
 
+variable {α : Type*}
+
 /-- The uniform distribution on `s` is `volume` conditioned on `s`. Its priority is low so that
 `uniformOn` is used on a type that is both a measure space and countable. -/
-noncomputable instance (priority := low) {α : Type*} [MeasureSpace α] :
-    HasUniform Measure α where
+noncomputable instance (priority := low) [MeasureSpace α] : HasUniform Measure α where
   uniform s := volume[|s]
 
-instance {α : Type*} [MeasureSpace α] (s : Set α) :
+instance [MeasureSpace α] (s : Set α) :
     IsZeroOrProbabilityMeasure (HasUniform.uniform s : Measure α) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (volume[|s])
 
 /-- On a countable type, the uniform distribution on `s` is `uniformOn s`, the counting measure
 conditioned on `s`. The assumption `Countable α` only selects this instance. -/
 @[nolint unusedArguments]
-noncomputable instance {α : Type*} [MeasurableSpace α] [Countable α] :
-    HasUniform Measure α where
+noncomputable instance [MeasurableSpace α] [Countable α] : HasUniform Measure α where
   uniform s := uniformOn s
 
-instance {α : Type*} [MeasurableSpace α] [Countable α] (s : Set α) :
+instance [MeasurableSpace α] [Countable α] (s : Set α) :
     IsZeroOrProbabilityMeasure (HasUniform.uniform s : Measure α) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (Measure.count[|s])
 
-noncomputable instance {α : Type*} [MeasurableSpace α] [Preorder α] [HasUniform Measure α] :
+noncomputable instance [MeasurableSpace α] [Preorder α] [HasUniform Measure α] :
     HasUniformInterval Measure α where
   uniformInterval a b := HasUniform.uniform (Set.Ico a b)
 
-instance {α : Type*} [MeasurableSpace α] [Preorder α] [HasUniform Measure α]
+instance [MeasurableSpace α] [Preorder α] [HasUniform Measure α]
     [∀ s : Set α, IsZeroOrProbabilityMeasure (HasUniform.uniform s : Measure α)] (a b : α) :
     IsZeroOrProbabilityMeasure (HasUniformInterval.uniformInterval a b : Measure α) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (HasUniform.uniform (Set.Ico a b) : Measure α)
 
+lemma HasUniform.isProbabilityMeasure_uniform [MeasureSpace α] {s : Set α} (hs₀ : volume s ≠ 0)
+    (hs₁ : volume s ≠ ⊤) : IsProbabilityMeasure (HasUniform.uniform (m := Measure) s) :=
+  cond_isProbabilityMeasure_of_finite hs₀ hs₁
+
+lemma HasUniform.isProbabilityMeasure_uniform_of_countable [Countable α] [m : MeasurableSpace α]
+    [MeasurableSingletonClass α] {s : Set α} (hsf : s.Finite) (hsne : s.Nonempty) :
+    IsProbabilityMeasure (@HasUniform.uniform Measure α m _ s) :=
+  isProbabilityMeasure_uniformOn hsf hsne
+
 lemma HasUniformInterval.isProbabilityMeasure_uniformInterval_real {a b : ℝ} (h : a < b) :
     IsProbabilityMeasure (HasUniformInterval.uniformInterval (m := Measure) a b : Measure ℝ) :=
-  cond_isProbabilityMeasure_of_finite (by simp [h]) (by simp)
+  HasUniform.isProbabilityMeasure_uniform (by simp [h]) (by simp)
 
-lemma HasUniformInterval.isProbabilityMeasure_uniformInterval_of_countable {α : Type*}
-    [MeasurableSpace α] [Countable α] [MeasurableSingletonClass α] [Preorder α]
-    [LocallyFiniteOrder α] {a b : α} (h : a < b) :
+lemma HasUniformInterval.isProbabilityMeasure_uniformInterval_of_countable [MeasurableSpace α]
+    [Countable α] [MeasurableSingletonClass α] [Preorder α] [LocallyFiniteOrder α] {a b : α}
+    (h : a < b) :
     IsProbabilityMeasure (HasUniformInterval.uniformInterval (m := Measure) a b : Measure α) :=
-  isProbabilityMeasure_uniformOn (Set.finite_Ico a b) (Set.nonempty_Ico.2 h)
+  HasUniform.isProbabilityMeasure_uniform_of_countable (Set.finite_Ico a b) (Set.nonempty_Ico.2 h)
 
 /-- A probability outside `[0, 1]` is clamped to it. -/
 noncomputable instance : HasBernoulli Measure ℝ where
@@ -119,7 +128,14 @@ noncomputable instance : HasDistributions Measure ℝ NNReal where
     HasExponential.exponential (m := Measure) r = expMeasure r :=
   rfl
 
-@[simp] lemma HasUniformInterval.uniformInterval_measure {α : Type*} [MeasurableSpace α]
+@[simp] lemma HasUniform.uniform_measure [MeasureSpace α] (s : Set α) :
+    HasUniform.uniform (m := Measure) s = volume[|s] :=
+  rfl
+
+@[simp] lemma HasUniform.uniform_measure_of_countable [MeasureSpace α] [Countable α]
+    (s : Set α) : HasUniform.uniform (m := Measure) s = uniformOn s := rfl
+
+@[simp] lemma HasUniformInterval.uniformInterval_measure [MeasurableSpace α]
     [Preorder α] [HasUniform Measure α] (a b : α) :
     HasUniformInterval.uniformInterval (m := Measure) a b =
       HasUniform.uniform (m := Measure) (Set.Ico a b) :=
@@ -158,14 +174,14 @@ lemma Measurable.exponential {r : γ → ℝ} (hr : Measurable r) :
   measurable_expMeasure.comp hr
 
 @[fun_prop]
-lemma Measurable.uniformInterval {α : Type*} [MeasureSpace α] [SFinite (volume : Measure α)]
+lemma Measurable.uniformInterval [MeasureSpace α] [SFinite (volume : Measure α)]
     [LinearOrder α] [TopologicalSpace α] [OrderClosedTopology α] [SecondCountableTopology α]
     [OpensMeasurableSpace α] {a b : γ → α} (ha : Measurable a) (hb : Measurable b) :
     Measurable fun c ↦ (HasUniformInterval.uniformInterval (a c) (b c) : Measure α) :=
   (measurable_cond_Ico volume).comp (f := fun c ↦ (a c, b c)) (ha.prodMk hb)
 
 @[fun_prop]
-lemma Measurable.uniformInterval_of_countable {α : Type*} [MeasurableSpace α] [Countable α]
+lemma Measurable.uniformInterval_of_countable [MeasurableSpace α] [Countable α]
     [MeasurableSingletonClass α] [HasUniformInterval Measure α] {a b : γ → α} (ha : Measurable a)
     (hb : Measurable b) :
     Measurable fun c ↦ (HasUniformInterval.uniformInterval (a c) (b c) : Measure α) :=
