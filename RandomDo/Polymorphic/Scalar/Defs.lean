@@ -6,7 +6,7 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.Polymorphic.Arith
-public import RandomDo.Polymorphic.SpecialFunctions
+public import RandomDo.Polymorphic.UFunc
 
 /-!
 # Scalars of polymorphic programs
@@ -24,11 +24,3 @@ class ScalarArith (R : Type*) extends Arith R, Zero R, One R, NatCast R, OfScien
 
 /-- `Scalar R` is `ScalarArith R` with `exp`, `log` and `sqrt`. -/
 class Scalar (R : Type*) extends ScalarArith R, HasExp R, HasLog R, HasSqrt R
-
-namespace Scalar
-
-export HasExp (exp)
-export HasLog (log)
-export HasSqrt (sqrt)
-
-end Scalar

@@ -31,16 +31,19 @@ noncomputable instance : Arith (WithLp p (ι → ℝ)) where
   mul x y := toLp p (ofLp x * ofLp y)
   div x y := toLp p (ofLp x / ofLp y)
 
+noncomputable instance : VecArith (fun n ↦ WithLp p (Fin n → ℝ)) ℝ where
+  ofFn _ f := toLp p f
+  get x i := ofLp x i
+  set x i a := toLp p (Function.update (ofLp x) i a)
+
 noncomputable instance : HasExp (WithLp p (ι → ℝ)) := ⟨fun x ↦ toLp p (HasExp.exp (ofLp x))⟩
 
 noncomputable instance : HasLog (WithLp p (ι → ℝ)) := ⟨fun x ↦ toLp p (HasLog.log (ofLp x))⟩
 
 noncomputable instance : HasSqrt (WithLp p (ι → ℝ)) := ⟨fun x ↦ toLp p (HasSqrt.sqrt (ofLp x))⟩
 
-noncomputable instance : VecArith (fun n ↦ WithLp p (Fin n → ℝ)) ℝ where
-  ofFn _ f := toLp p f
-  get x i := ofLp x i
-  set x i a := toLp p (Function.update (ofLp x) i a)
+noncomputable instance : HasDot (fun n ↦ WithLp p (Fin n → ℝ)) ℝ where
+  dot a b := HasDot.dot (V := (fun n ↦ Fin n → ℝ)) (ofLp a) (ofLp b)
 
 noncomputable instance : Vec (fun n ↦ WithLp p (Fin n → ℝ)) ℝ where
 

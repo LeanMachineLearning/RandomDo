@@ -74,6 +74,9 @@ instance : HasLog (TensorVec n) := ⟨fun x ↦ ⟨get! (Tensor.Ufunc.log x.tens
 instance : HasSqrt (TensorVec n) :=
   ⟨fun x ↦ ⟨get! (Tensor.Ufunc.unop x.tensor Dtype.float64.sqrt)⟩⟩
 
+instance : HasDot TensorVec Float where
+  dot a b := Float.ofLEByteArray! (get! <| Tensor.Ufunc.dot a.tensor b.tensor).data
+
 instance : Vec TensorVec Float where
 
 end TensorVec

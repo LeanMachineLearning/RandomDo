@@ -40,17 +40,6 @@ class VecArith (V : ℕ → Type*) (R : outParam Type*) [ScalarArith R] where
 
 attribute [instance_reducible, instance] VecArith.toArith
 
-/-- `Vec V R` is `VecArith V R` with `exp`, `log` and `sqrt` applied entry by entry. -/
-class Vec (V : ℕ → Type*) (R : outParam Type*) [Scalar R] extends VecArith V R where
-  /-- The exponential function on the vectors of size `n`. -/
-  toHasExp (n : ℕ) : HasExp (V n) := by infer_instance
-  /-- The logarithm function on the vectors of size `n`. -/
-  toHasLog (n : ℕ) : HasLog (V n) := by infer_instance
-  /-- The square root function on the vectors of size `n`. -/
-  toHasSqrt (n : ℕ) : HasSqrt (V n) := by infer_instance
-
-attribute [instance_reducible, instance] Vec.toHasExp Vec.toHasLog Vec.toHasSqrt
-
 namespace VecArith
 
 variable {V : ℕ → Type*} {R : Type*} [ScalarArith R] [VecArith V R]
@@ -60,3 +49,15 @@ def replicate (n : ℕ) (a : R) : V n :=
   ofFn n fun _ ↦ a
 
 end VecArith
+
+/-- `Vec V R` is `VecArith V R` with `exp`, `log` and `sqrt` applied entry by entry. -/
+class Vec (V : ℕ → Type*) (R : outParam Type*) [Scalar R] extends VecArith V R where
+  /-- The exponential function on the vectors of size `n`. -/
+  toHasExp (n : ℕ) : HasExp (V n) := by infer_instance
+  /-- The logarithm function on the vectors of size `n`. -/
+  toHasLog (n : ℕ) : HasLog (V n) := by infer_instance
+  /-- The square root function on the vectors of size `n`. -/
+  toHasSqrt (n : ℕ) : HasSqrt (V n) := by infer_instance
+  HasDot : HasDot V R := by infer_instance
+
+attribute [instance_reducible, instance] Vec.toHasExp Vec.toHasLog Vec.toHasSqrt Vec.HasDot

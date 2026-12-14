@@ -23,7 +23,7 @@ and at `TensorVec`.
 
 namespace Test.Vector
 
-open _root_.Scalar VecArith
+open Scalar VecArith
 
 /-! ## A function on scalars and on vectors alike -/
 

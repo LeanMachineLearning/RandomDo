@@ -18,7 +18,7 @@ public import RandomDo.Polymorphic.Distributions.VariatesIO
 public import RandomDo.Polymorphic.Scalar.Defs
 public import RandomDo.Polymorphic.Scalar.Float
 public import RandomDo.Polymorphic.Scalar.Real
-public import RandomDo.Polymorphic.SpecialFunctions
+public import RandomDo.Polymorphic.UFunc
 public import RandomDo.Polymorphic.Vector.Defs
 public import RandomDo.Polymorphic.Vector.Pi
 public import RandomDo.Polymorphic.Vector.PiLp

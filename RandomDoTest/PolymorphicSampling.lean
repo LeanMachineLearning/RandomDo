@@ -235,6 +235,12 @@ def w : TensorVec 3 := VecArith.ofFn 3 fun i ↦ 10 * ((i : ℕ).toFloat + 1)
 #guard_msgs in
 #eval (addVectors (m := VariatesIO) u w).runWith 42
 
+open UFunc in
+def dotVectors {W : ℕ → Type} [Scalar R] [Vec W R] {n : ℕ} (x y : W n) : m R := rdo
+  return sqrt <| dot x y
+
+#eval (dotVectors (m := VariatesIO) u w).runWith 42
+
 /-- The sum of two vectors, shifted in each entry by the same Gaussian draw. -/
 def addVectorsShifted [HasGaussian m R V R] {W : ℕ → Type} [VecArith W R] {n : ℕ}
     (x y : W n) : m (W n) := rdo

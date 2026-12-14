@@ -24,16 +24,19 @@ variable {ι R : Type*}
 
 instance [Arith R] : Arith (ι → R) where
 
+instance [ScalarArith R] : VecArith (fun n ↦ Fin n → R) R where
+  ofFn _ f := f
+  get x i := x i
+  set x i a := Function.update x i a
+
 instance [HasExp R] : HasExp (ι → R) := ⟨fun x i ↦ HasExp.exp (x i)⟩
 
 instance [HasLog R] : HasLog (ι → R) := ⟨fun x i ↦ HasLog.log (x i)⟩
 
 instance [HasSqrt R] : HasSqrt (ι → R) := ⟨fun x i ↦ HasSqrt.sqrt (x i)⟩
 
-instance [ScalarArith R] : VecArith (fun n ↦ Fin n → R) R where
-  ofFn _ f := f
-  get x i := x i
-  set x i a := Function.update x i a
+instance [Scalar R] : HasDot (fun n ↦ Fin n → R) R :=
+  ⟨fun a b ↦ (Fin.sum fun i ↦ a i * b i)⟩
 
 instance [Scalar R] : Vec (fun n ↦ Fin n → R) R where
 
