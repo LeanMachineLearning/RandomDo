@@ -221,8 +221,6 @@ def Spec.lookThrough? (spec : Spec) (g : MVarId) (fuel : Nat) : TacticM (Option 
     | some gs => return some gs
     | none => spec.lookThrough? g fuel
 
--- gs.anyM (spec.hasRule ·)
-
 /-- Prove the goal `g` as far as the engine of `spec` can, looking through at most `fuel`
 definitions, and return the goals it hands back. When the engine looks through a definition and
 then gets stuck on a construct of its body, the goal about the definition is handed back rather
