@@ -92,22 +92,25 @@ namespace List
     simp only [t, mForIn'_cons, Nat.sub_sub, Nat.add_comm]
     congr
 
-@[simp, grind =] theorem mForIn'_toArray (l : List α) (b : β)
-    (f : (a : α) → a ∈ l.toArray → β → m (ForInStep β)) :
+@[simp, grind =] theorem mForIn'_toArray {l : List α} {b : β}
+    {f : (a : α) → a ∈ l.toArray → β → m (ForInStep β)} :
     mForIn' l.toArray b f = mForIn' l b (fun a ha b ↦ f a (mem_toArray.mpr ha) b) := by
   simp [← Array.mForIn'_eq_mForIn', Array.mForIn']
 
-@[simp, grind =] theorem mForIn_toArray (l : List α) (b : β) (f : α → β → m (ForInStep β)) :
-    mForIn l.toArray b f = mForIn l b f :=
-  mForIn'_toArray l b (fun a _ b ↦ f a b)
+@[simp, grind =] theorem mForIn_toArray {l : List α} {b : β} {f : α → β → m (ForInStep β)} :
+    mForIn l.toArray b f = mForIn l b f := mForIn'_toArray
 
 end List
 
 namespace Array
 
-@[simp, grind =] theorem mForIn_toList {xs : Array α} {b : β} {f : α → β → m (ForInStep β)} :
-    mForIn xs.toList b f = mForIn xs b f := by
+@[simp, grind =] theorem mForIn'_toList {xs : Array α} {b : β}
+    {f : (a : α) → a ∈ xs.toList → β → m (ForInStep β)} :
+    mForIn' xs.toList b f = mForIn' xs b fun a h b ↦ f a (mem_toList_iff.mpr h) b := by
   cases xs
   simp
+
+@[simp, grind =] theorem mForIn_toList {xs : Array α} {b : β} {f : α → β → m (ForInStep β)} :
+    mForIn xs.toList b f = mForIn xs b f := mForIn'_toList
 
 end Array
