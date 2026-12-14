@@ -4,7 +4,9 @@ public import RandomDo.MeasurableSpaceMonad.Defs
 public import RandomDo.MeasurableSpaceMonad.ForIn
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
-public import RandomDo.MeasurableSpaceMonad.Instances.Measure
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Basic
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable
 public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.Lift
@@ -17,6 +19,9 @@ public import RandomDo.Polymorphic.Scalar.Float
 public import RandomDo.Polymorphic.Scalar.Real
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
+public import RandomDo.Tactic.Core
+public import RandomDo.Tactic.RDoMeasurable
+public import RandomDo.Tactic.RDoProb
 public import RandomDo.Utils.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
@@ -37,7 +42,7 @@ public import RandomDo.Utils.Probability.Distributions.Gamma
 public import RandomDo.Utils.Probability.Kernel.MeasurableLIntegral
 public import RandomDo.Utils.Probability.Kernel.WithDensity
 public import RandomDo.Utils.Probability.UniformOn
-public import RandomDo.WP.Distributions
 public import RandomDo.WP.ForIn
 public import RandomDo.WP.MeasurableSpaceMonad
-public import RandomDo.WP.Measure
+public import RandomDo.WP.Measure.ExpectationBounds
+public import RandomDo.WP.Measure.WP

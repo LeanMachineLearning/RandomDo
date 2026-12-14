@@ -60,7 +60,7 @@ class HasExponential (α : Type*) (R : Type u) [MeasurableSpace R] where
   exponential (r : α) : m R
 
 /-- A typeclass for measurable space monads that can draw from a uniform distribution on a set. -/
-class HasUniform (R : Type u) [MeasurableSpace R] where
+class HasUniform (R : Type u) [outParam (MeasurableSpace R)] where
   /-- Draw a sample uniformly in `s`. -/
   uniform (s : Set R) : m R
 
@@ -91,10 +91,15 @@ class HasDistributions (m : (α : Type) → [MeasurableSpace α] → Type v) (R 
 namespace Distributions
 
 export HasGaussian (gaussian)
+
 export HasExponential (exponential)
+
 export HasUniform (uniform)
+
 export HasUniformInterval (uniformInterval)
+
 export HasBernoulli (bernoulli)
+
 export HasBinomial (binomial)
 
 end Distributions

@@ -2,7 +2,7 @@ module
 
 import Mathlib.Control.Random
 import RandomDo.MeasurableSpaceMonad.ForInInstances.List
-import RandomDo.MeasurableSpaceMonad.Instances.Measure
+import RandomDo.MeasurableSpaceMonad.Instances.Measure.Basic
 import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 import RandomDo.RDo.Loop
 meta import RandomDo.MeasurableSpaceMonad.ForInInstances.List
