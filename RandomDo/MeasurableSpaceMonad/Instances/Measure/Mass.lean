@@ -19,13 +19,6 @@ are `MeasureTheory.Measure.bind_apply_univ_le_one` and `MeasureTheory.isProbabil
 `Measure.bind` has an arbitrary mass when its continuation is not measurable, so the lemmas ask for
 the measurability of what follows a draw. These results are the rules of `rdo_subprob` and
 `rdo_prob`.
-
-## Main results
-
-* `MeasureTheory.Measure.mForIn_list_induction`: A property of measures that holds for Dirac masses
-  and passes through binds holds for a `for` loop over a list whose body has it.
-* `MeasureTheory.Measure.mForIn_loop_apply_univ_le_one`: A `while` or `repeat` loop whose body is
-  measurable in the state and of mass at most `1` has mass at most `1`.
 -/
 
 @[expose] public section
