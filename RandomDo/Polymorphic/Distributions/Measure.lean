@@ -51,7 +51,7 @@ instance (r : ℝ) :
     IsZeroOrProbabilityMeasure (HasExponential.exponential (m := Measure) (R := ℝ) r) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (expMeasure r)
 
-lemma HasExponential.isProbabilityMeasure_exponential {r : ℝ} (hr : 0 < r) :
+lemma HasExponential.isProbabilityMeasure {r : ℝ} (hr : 0 < r) :
     IsProbabilityMeasure (HasExponential.exponential (m := Measure) r : Measure ℝ) :=
   isProbabilityMeasure_expMeasure hr
 
@@ -85,24 +85,24 @@ instance [MeasurableSpace α] [Preorder α] [HasUniform Measure α]
     IsZeroOrProbabilityMeasure (HasUniformInterval.uniformInterval a b : Measure α) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (HasUniform.uniform (Set.Ico a b) : Measure α)
 
-lemma HasUniform.isProbabilityMeasure_uniform [MeasureSpace α] {s : Set α} (hs₀ : volume s ≠ 0)
+lemma HasUniform.isProbabilityMeasure [MeasureSpace α] {s : Set α} (hs₀ : volume s ≠ 0)
     (hs₁ : volume s ≠ ⊤) : IsProbabilityMeasure (HasUniform.uniform (m := Measure) s) :=
   cond_isProbabilityMeasure_of_finite hs₀ hs₁
 
-lemma HasUniform.isProbabilityMeasure_uniform_of_countable [Countable α] [m : MeasurableSpace α]
+lemma HasUniform.isProbabilityMeasure_of_countable [Countable α] [m : MeasurableSpace α]
     [MeasurableSingletonClass α] {s : Set α} (hsf : s.Finite) (hsne : s.Nonempty) :
     IsProbabilityMeasure (@HasUniform.uniform Measure α m _ s) :=
   isProbabilityMeasure_uniformOn hsf hsne
 
 lemma HasUniformInterval.isProbabilityMeasure_uniformInterval_real {a b : ℝ} (h : a < b) :
     IsProbabilityMeasure (HasUniformInterval.uniformInterval (m := Measure) a b : Measure ℝ) :=
-  HasUniform.isProbabilityMeasure_uniform (by simp [h]) (by simp)
+  HasUniform.isProbabilityMeasure (by simp [h]) (by simp)
 
 lemma HasUniformInterval.isProbabilityMeasure_uniformInterval_of_countable [MeasurableSpace α]
     [Countable α] [MeasurableSingletonClass α] [Preorder α] [LocallyFiniteOrder α] {a b : α}
     (h : a < b) :
     IsProbabilityMeasure (HasUniformInterval.uniformInterval (m := Measure) a b : Measure α) :=
-  HasUniform.isProbabilityMeasure_uniform_of_countable (Set.finite_Ico a b) (Set.nonempty_Ico.2 h)
+  HasUniform.isProbabilityMeasure_of_countable (Set.finite_Ico a b) (Set.nonempty_Ico.2 h)
 
 /-- A probability outside `[0, 1]` is clamped to it. -/
 noncomputable instance : HasBernoulli Measure ℝ where
