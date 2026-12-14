@@ -13,7 +13,7 @@ import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 /-!
 # The mass of `rdo` programs
 
-This file proves that the loops of `rdo` in the `Measure` monad keep the mass of a measure at
+This file proves that the for loops of `rdo` in the `Measure` monad keep the mass of a measure at
 most `1`, and give a probability measure when their bodies are. Through a bind, these properties
 are `MeasureTheory.Measure.bind_apply_univ_le_one` and `MeasureTheory.isProbabilityMeasure_bind`.
 `Measure.bind` has an arbitrary mass when its continuation is not measurable, so the lemmas ask for
