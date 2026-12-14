@@ -2,6 +2,7 @@ module  -- shake: keep-all --deprecated_module: ignore
 
 public import RandomDoTest.Bind
 public import RandomDoTest.Control
+public import RandomDoTest.DistributionSpecs
 public import RandomDoTest.Inference
 public import RandomDoTest.KnownDifferences
 public import RandomDoTest.Lift
