@@ -184,8 +184,8 @@ private def checkPureForIn (invClause : Syntax) (h? : Option Syntax) (xs α : Ex
       iterating the container produces its elements without effects.")
 
 /-- The assertion language of the `rdo` block's monad, which `WPMeasurableSpaceMonad` computes as an
-output parameter: synthesizing `WPMeasurableSpaceMonad Measure _ _` assigns `ℝ≥0∞` for the
-quantitative assertions of `Measure`. The result is what the monad's assertions are known to be
+output parameter: synthesizing `WPMeasurableSpaceMonad Measure _ _` assigns `ExpectationBounds`
+for the assertions of `Measure`. The result is what the monad's assertions are known to be
 right here, so a monad whose instance is not available reports nothing. The class's arguments are
 fresh natural metavariables that the found instance assigns, so the query registers no pending
 instance goals. Analogue of `do` notation's `Lean.Elab.Do.assertionLanguage?`.
