@@ -94,6 +94,12 @@ theorem triple_iff (μ : Measure α) (p : ExpectationBounds)
   · simpa using lintegral_dirac' a (measurable_lb.comp hQ)
   · simpa using lintegral_dirac' a (measurable_ub.comp hQ)
 
+/-- The expectation of a branch, for the branches that `vcgen` leaves under an integral. -/
+@[simp] theorem wp_ite (c : Prop) [Decidable c] (μ ν : Measure α) (Q : α → ExpectationBounds)
+    (E : EStack⟨⟩) :
+    wp (if c then μ else ν) Q E = if c then wp μ Q E else wp ν Q E := by
+  split_ifs <;> rfl
+
 @[simp] theorem wp_bind (μ : Measure α) (f : α → Measure β)
     {Q : β → ExpectationBounds} (hf : Measurable f) (hQ : Measurable Q) (E : EStack⟨⟩) :
     wp (μ.bind f) Q E = wp μ (fun a ↦ wp (f a) Q E) E := by

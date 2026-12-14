@@ -8,6 +8,7 @@ module
 import Lean.Elab.Tactic.VCGen
 import RandomDo.RDo.Loop
 import RandomDo.Polymorphic.Distributions.Measure
+import RandomDo.Tactic.RDoMeasurable
 import RandomDo.Utils.MeasureTheory.Measure.Prod
 import RandomDo.WP.Measure.WP
 
@@ -15,7 +16,7 @@ import RandomDo.WP.Measure.WP
 # Expectations under the distributions
 
 These tests check that the expectations of the distributions compute the integrals that `vcgen`
-leaves for the draws of a program.
+leaves for the draws of a program, also when a branch or an invariant follows the draw.
 -/
 
 set_option linter.privateModule false
@@ -38,6 +39,38 @@ example : ⦃ exactly (1 / 6) ⦄ die ⦃ fun i ↦ exactly (if i = 3 then 1 els
   vcgen
   simp [lintegral_uniformInterval, -uniformInterval_measure]
 
+private noncomputable def walk (p : ℝ) (T : ℕ) : Measure ℕ := rdo
+  let mut steps := 0
+  for _ in List.range T rdo
+    let up ← bernoulli p
+    if up then
+      steps := steps + 1
+  return steps
+
+-- This checks that the branch after a draw is computed under its integral, by `wp_ite`.
+example {p : ℝ} (h0 : 0 ≤ p) (h1 : p ≤ 1) (T : ℕ) :
+    ⦃ exactly (T * ENNReal.ofReal p) ⦄ walk p T ⦃ fun k : ℕ ↦ exactly k ⦄ := by
+  unfold walk
+  vcgen invariants
+  · fun _ rest steps ↦ exactly (steps + rest.length * ENNReal.ofReal p)
+  case vc1 => simp
+  case vc2 => simp
+  case vc6 _ _ rest _ steps =>
+    have hp : ENNReal.ofReal p + ENNReal.ofReal (1 - p) = 1 := by
+      rw [← ENNReal.ofReal_add h0 (by linarith), add_sub_cancel, ENNReal.ofReal_one]
+    simp (disch := fun_prop (maxTransitionDepth := 2)) [binderNameHint, lintegral_bernoulli h0 h1,
+      -bernoulli_measure]
+    calc _ = (ENNReal.ofReal p + ENNReal.ofReal (1 - p)) *
+          (steps + rest.length * ENNReal.ofReal p) + ENNReal.ofReal p := by rw [hp]; ring
+      _ = _ := by ring
+  all_goals first
+    | fun_prop (maxTransitionDepth := 2)
+    | rdo_measurable
+
+-- This checks that the conjunction of a condition and a bound, as in an invariant, is measurable.
+example : Measurable fun s : ℕ × ℝ≥0∞ ↦ Lean.Order.meet ⌜s.1 ≠ 0⌝ (atMost s.2) := by
+  rdo_measurable
+
 -- The probability of an event, on `ℤ`.
 example : (uniformInterval (-1) 2 : Measure ℤ) {0} = 1 / 3 := by
   rw [← lintegral_indicator_one (measurableSet_singleton 0), lintegral_uniformInterval]
@@ -48,7 +81,7 @@ example (μ ν : Measure ℝ) [SFinite ν] : (rdo
     let x ← μ
     let y ← ν
     return x + y : Measure ℝ) = (μ.prod ν).bind fun z ↦ dirac (z.1 + z.2) := by
-  rw [prod_bind _ _ (by fun_prop)]
-  rfl
+  dsimp only [mBind, mPure]
+  rw [bind_bind_eq_prod_bind _ _ (by fun_prop)]
 
 end Test.DistributionSpecs

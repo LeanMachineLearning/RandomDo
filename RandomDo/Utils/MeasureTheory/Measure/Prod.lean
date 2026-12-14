@@ -32,4 +32,11 @@ theorem prod_bind (μ : Measure α) (ν : Measure β) [SFinite ν] {f : α × β
     bind_apply hs hbind.aemeasurable]
   simp_rw [bind_apply hs (hf' _).aemeasurable]
 
+/-- The reverse of `prod_bind`, for a function in curried form. It rewrites two independent draws of
+a program as one draw from the product measure. Compare `lintegral_lintegral`. -/
+theorem bind_bind_eq_prod_bind (μ : Measure α) (ν : Measure β) [SFinite ν] {f : α → β → Measure γ}
+    (hf : Measurable fun z : α × β ↦ f z.1 z.2) :
+    (μ.bind fun x ↦ ν.bind fun y ↦ f x y) = (μ.prod ν).bind fun z ↦ f z.1 z.2 :=
+  (prod_bind μ ν hf).symm
+
 end MeasureTheory.Measure
