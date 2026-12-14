@@ -105,14 +105,9 @@ end List
 
 namespace Array
 
-@[simp, grind =] theorem mForIn'_toList {xs : Array α} {b : β}
-    {f : (a : α) → a ∈ xs.toList → β → m (ForInStep β)} :
-    mForIn' xs.toList b f = mForIn' xs b fun a h b ↦ f a (mem_toList_iff.mpr h) b := by
+@[simp, grind =] theorem mForIn_toList {xs : Array α} {b : β} {f : α → β → m (ForInStep β)} :
+    mForIn xs.toList b f = mForIn xs b f := by
   cases xs
   simp
-
-@[simp, grind =] theorem mForIn_toList {xs : Array α} {b : β} {f : α → β → m (ForInStep β)} :
-    mForIn xs.toList b f = mForIn xs b f :=
-  mForIn'_toList
 
 end Array
