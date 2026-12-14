@@ -221,18 +221,22 @@ def Spec.lookThrough? (spec : Spec) (g : MVarId) (fuel : Nat) : TacticM (Option 
     | some gs => return some gs
     | none => spec.lookThrough? g fuel
 
+-- gs.anyM (spec.hasRule ·)
+
 /-- Prove the goal `g` as far as the engine of `spec` can, looking through at most `fuel`
-definitions, and return the goals it hands back. -/
+definitions, and return the goals it hands back. When the engine looks through a definition and
+then gets stuck on a construct of its body, the goal about the definition is handed back rather
+than the goal about the construct. -/
 def Spec.walk (spec : Spec) (fuel : Nat) (g : MVarId) : TacticM (List MVarId) := g.withContext do
   if (← spec.programOf? g).isNone then return [g]
   if ← g.assumptionCore then return []
   let s ← saveState
   let some g' ← dsimpOnly g | return []
   if let some gs ← spec.applyRules? g' then return gs
-  if let some gs ← spec.lookThrough? g' fuel then return gs
-  else
-    s.restore
-    return [g]
+  if let some gs ← spec.lookThrough? g' fuel then
+    if not (← gs.anyM (spec.hasRule ·)) then return gs
+  s.restore
+  return [g]
 
 /-- The name of the bound variable of `∀ᶠ x in l, P x`, from the predicate before its metavariables
 are instantiated. When `P x` applies a continuation `?f` to `x`, as the statements of the bind
