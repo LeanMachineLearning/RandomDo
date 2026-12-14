@@ -78,6 +78,12 @@ example (c : ℝ) : IsProbabilityMeasure (walkForArray c) := by rdo_prob
 
 example (c : ℝ) : IsProbabilityMeasure (walkForVector c) := by rdo_prob
 
+example (c : ℝ) : IsProbabilityMeasure (walkMem c) := by rdo_prob
+
+example (c : ℝ) : IsProbabilityMeasure (walkMemArray c) := by rdo_prob
+
+example (c : ℝ) : IsProbabilityMeasure (walkMemVector c) := by rdo_prob
+
 example (xs : List ℝ) : IsProbabilityMeasure (addAll xs) := by rdo_prob
 
 example (xs : Array ℝ) : IsProbabilityMeasure (addAllArray xs) := by rdo_prob
@@ -138,11 +144,11 @@ example {s : Set ℝ} (h₀ : volume s ≠ 0) (h : volume s < ⊤) :
 
 /-- On a countable type, the condition is that `s` is finite and nonempty. -/
 example {s : Set ℤ} (hf : s.Finite) (hne : s.Nonempty) :
-    IsProbabilityMeasure (uniform s : Measure ℤ) := by
+    IsProbabilityMeasure (uniform s) := by
   rdo_prob
 
 example {s : Set ℤ} (hf : s.Finite) (h : 0 ∈ s) :
-    IsProbabilityMeasure (uniform s : Measure ℤ) := by
+    IsProbabilityMeasure (uniform s) := by
   rdo_prob
   guard_target =ₛ s.Nonempty
   exact ⟨0, h⟩

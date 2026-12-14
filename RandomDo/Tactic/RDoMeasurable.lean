@@ -80,10 +80,11 @@ syntax (name := rdoMeasurable) "rdo_measurable" optConfig (" [" ident,* "]")? : 
 /-! ### The rules -/
 
 /-- The rules of a property of measures, such as having mass at most `1`, that goes through a bind
-by the tactic `bind`, through a `for` loop by the lemmas `forIn`, and through an `if` or a `match`
-by cases. The tactic `self` proves the property of a smaller program, and `measurable` the
-measurability of what follows a draw. -/
-def massRules (self measurable bind : TSyntax `tactic) (forIn : List Name) : MetaM (List Rule) := do
+by the tactic `bind`, through a `for` loop by the lemmas `forIn`, or `forIn'` when its body reads
+the membership of the element, and through an `if` or a `match` by cases. The tactic `self` proves
+the property of a smaller program, and `measurable` the measurability of what follows a draw. -/
+def massRules (self measurable bind : TSyntax `tactic) (forIn forIn' : List Name) :
+    MetaM (List Rule) := do
   let split ← `(tactic| split)
   return [
     { appliesTo := Rule.headIs ``MeasurableSpaceBind.mBind, step := bind,
@@ -92,7 +93,8 @@ def massRules (self measurable bind : TSyntax `tactic) (forIn : List Name) : Met
       rest := self },
     { appliesTo := Rule.headIs ``Break.runK, step := ← `(tactic| (unfold Break.runK; split)),
       rest := self }] ++
-    (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn forIn [measurable, self])
+    (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn forIn [measurable, self]) ++
+    (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' forIn' [measurable, self])
 
 /-- The spec of `rdo_subprob`, whose calls to the `rdo` tactics take the options `cfg`. -/
 def subprobSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
@@ -108,6 +110,8 @@ def subprobSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
         refine Measure.bind_apply_univ_le_one ?_ (Measurable.aemeasurable ?_) ?_))
       (forIn := [``Measure.mForIn_list_apply_univ_le_one, ``Measure.mForIn_array_apply_univ_le_one,
         ``Measure.mForIn_vector_apply_univ_le_one, ``Measure.mForIn_loop_apply_univ_le_one])
+      (forIn' := [``Measure.mForIn'_list_apply_univ_le_one,
+        ``Measure.mForIn'_array_apply_univ_le_one, ``Measure.mForIn'_vector_apply_univ_le_one])
     leaf := ← `(tactic| first | exact prob_le_one | solve_by_elim only [*]) }
 
 /-- Take apart a goal `Measurable fun a ↦ match d a, … with …`, where the value `d a` matched on
@@ -175,7 +179,9 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
         ``Measurable.forInArray, ``Measurable.forInVector, ``Measurable.forInLoop]
         [self, self, finite]) ++
       (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.forInList_comp,
-        ``Measurable.forInArray_comp, ``Measurable.forInVector_comp] [self, self, self, finite])
+        ``Measurable.forInArray_comp, ``Measurable.forInVector_comp] [self, self, self, finite]) ++
+      (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' [``Measurable.forInList',
+        ``Measurable.forInArray', ``Measurable.forInVector'] [self, self, finite])
     leaf := ← `(tactic| first
       | fun_prop (disch := first | $setOf:tactic | ($finite:tactic; done) | measurability) [$ids,*]
       | exact measurable_of_countable _) }

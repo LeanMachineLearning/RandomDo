@@ -76,7 +76,10 @@ def probSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
         refine @isProbabilityMeasure_bind _ _ _ _ _ ?_ _ (Measurable.aemeasurable ?_) ?_))
       (forIn := [``Measure.isProbabilityMeasure_mForIn_list,
         ``Measure.isProbabilityMeasure_mForIn_array,
-        ``Measure.isProbabilityMeasure_mForIn_vector])) ++
+        ``Measure.isProbabilityMeasure_mForIn_vector])
+      (forIn' := [``Measure.isProbabilityMeasure_mForIn'_list,
+        ``Measure.isProbabilityMeasure_mForIn'_array,
+        ``Measure.isProbabilityMeasure_mForIn'_vector])) ++
       (← Rule.ofLemmas ``HasExponential.exponential
         [``HasExponential.isProbabilityMeasure] [← `(tactic| positivity)]) ++
       (← Rule.ofLemmas ``HasUniform.uniform

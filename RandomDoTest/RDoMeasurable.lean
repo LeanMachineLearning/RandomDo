@@ -394,6 +394,39 @@ noncomputable def waitFor (c : ℝ) : Measure ℝ := rdo
 
 example : Measurable waitFor := by rdo_measurable
 
+/-! ## `for h : x in xs`, whose body reads the membership of the element -/
+
+/-- A loop over a list, whose body reads `i < 3` off `h : i ∈ List.range 3`. -/
+noncomputable def walkMem (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  for h : i in List.range 3 rdo
+    let k : Fin 3 := ⟨i, List.mem_range.mp h⟩
+    let x ← gaussianReal (k + c : ℝ) 1
+    s := s + x
+  return s
+
+example : Measurable walkMem := by rdo_measurable
+
+noncomputable def walkMemArray (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  for h : x in #[(1 : ℝ), 2, 3] rdo
+    let y : {y // y ∈ #[(1 : ℝ), 2, 3]} := ⟨x, h⟩
+    let z ← gaussianReal (y.val + c) 1
+    s := s + z
+  return s
+
+example : Measurable walkMemArray := by rdo_measurable
+
+noncomputable def walkMemVector (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  for h : x in #v[(1 : ℝ), 2, 3] rdo
+    let y : {y // y ∈ #v[(1 : ℝ), 2, 3]} := ⟨x, h⟩
+    let z ← gaussianReal (y.val + c) 1
+    s := s + z
+  return s
+
+example : Measurable walkMemVector := by rdo_measurable
+
 /-! ## `for` over a collection read off the argument -/
 
 noncomputable def addAll (xs : List ℝ) : Measure ℝ := rdo
@@ -501,6 +534,12 @@ example (c : ℝ) : walkFor c Set.univ ≤ 1 := by rdo_subprob
 example (c : ℝ) : walkForArray c Set.univ ≤ 1 := by rdo_subprob
 
 example (c : ℝ) : walkForVector c Set.univ ≤ 1 := by rdo_subprob
+
+example (c : ℝ) : walkMem c Set.univ ≤ 1 := by rdo_subprob
+
+example (c : ℝ) : walkMemArray c Set.univ ≤ 1 := by rdo_subprob
+
+example (c : ℝ) : walkMemVector c Set.univ ≤ 1 := by rdo_subprob
 
 example {κ : ℝ → Measure ℝ} (hsub : ∀ c, κ c Set.univ ≤ 1) (c : ℝ) :
     (κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1) Set.univ ≤ 1 := by
