@@ -211,41 +211,40 @@ def Spec.applyRules? (spec : Spec) (g : MVarId) : TacticM (Option (List MVarId))
 
 /-- Look through the definitions heading the program of the goal `g`, at most `fuel` of them,
 until a rule of `spec` applies or a leaf is proved. -/
-def Spec.lookThrough? (spec : Spec) (g : MVarId) (fuel : Nat) :
-    TacticM (Option (List MVarId)) := do
+def Spec.lookThrough? (spec : Spec) (g : MVarId) (fuel : Nat) : TacticM (Option (List MVarId)) := do
   match fuel with
   | 0 => return none
   | fuel + 1 =>
     let some g ← spec.unfold? g | return none
     let some g ← dsimpOnly g | return some []
-    if let some gs ← spec.applyRules? g then return some gs
-    spec.lookThrough? g fuel
+    match ← spec.applyRules? g with
+    | some gs => return some gs
+    | none => spec.lookThrough? g fuel
 
 /-- Prove the goal `g` as far as the engine of `spec` can, looking through at most `fuel`
-definitions, and return the goals it hands back. When the engine looks through a definition and
-then gets stuck on a construct of its body, the goal about the definition is handed back rather
-than the goal about the construct. -/
+definitions, and return the goals it hands back. -/
 def Spec.walk (spec : Spec) (fuel : Nat) (g : MVarId) : TacticM (List MVarId) := g.withContext do
   if (← spec.programOf? g).isNone then return [g]
   if ← g.assumptionCore then return []
   let s ← saveState
   let some g' ← dsimpOnly g | return []
   if let some gs ← spec.applyRules? g' then return gs
-  if let some gs ← spec.lookThrough? g' fuel then
-    unless ← gs.anyM (spec.hasRule ·) do return gs
-  s.restore
-  return [g]
+  if let some gs ← spec.lookThrough? g' fuel then return gs
+  else
+    s.restore
+    return [g]
 
-/-- The name of the variable of `∀ᶠ x in l, P x`, from `p := fun x ↦ P x` before its metavariables
+/-- The name of the bound variable of `∀ᶠ x in l, P x`, from the predicate before its metavariables
 are instantiated. When `P x` applies a continuation `?f` to `x`, as the statements of the bind
-lemmas do, this is `u` if `?f := fun u ↦ …`, the name of the value drawn, and `x` otherwise. -/
+lemmas do, the name is `u` if `?f := fun u ↦ …`, the name of the value drawn, the name of the
+original bound variable otherwise. -/
 def eventuallyVarName (p : Expr) : MetaM Name := do
   let .lam n type body _ := p | return `x
   withLocalDeclD n type fun y ↦ do
     let some e := (body.instantiate1 y).find? fun e ↦
         e.isApp && e.appArg! == y && e.appFn!.getAppFn.isMVar | return n
-    if let .lam u .. ← instantiateMVars e.appFn! then return u
-    return `x
+    let .lam u .. ← instantiateMVars e.appFn! | return `x
+    return u
 
 /-- A goal left by the proof of `P x`, in `openEventually?`. -/
 structure GoalLeft where
@@ -340,8 +339,9 @@ def openEventually? (prove : MVarId → TacticM (List MVarId)) (g : MVarId) :
 /-- Prove the goal `g` as far as the engine of `spec` can, after opening its `∀ᶠ`, looking through
 at most `fuel` definitions. Return the goals it hands back. -/
 partial def Spec.prove (spec : Spec) (fuel : Nat) (g : MVarId) : TacticM (List MVarId) := do
-  if let some gs ← openEventually? (spec.prove fuel) g then return gs
-  spec.walk fuel g
+  match ← openEventually? (spec.prove fuel) g with
+  | some gs => return gs
+  | none => spec.walk fuel g
 
 /-- Remove the duplicates from `gs`: a goal with the statement of an earlier goal, in a local
 context extending it, is assigned to that goal. -/
@@ -352,10 +352,9 @@ def shareDuplicateGoals (gs : List MVarId) : MetaM (List MVarId) := do
     let type ← instantiateMVars decl.type
     let dup ← kept.findM? fun (k, kType) ↦ do
       return (← k.getDecl).lctx.isSubPrefixOf decl.lctx && type == kType
-    if let some (k, _) := dup then
-      g.assign (mkMVar k)
-    else
-      kept := kept.push (g, type)
+    match dup with
+    | some (k, _) => g.assign (mkMVar k)
+    | none => kept := kept.push (g, type)
   return kept.toList.map (·.1)
 
 /-- Run the engine of `spec` with the options `cfg` on the main goal, and replace it with the goals
