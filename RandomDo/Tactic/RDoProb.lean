@@ -78,7 +78,10 @@ def probSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
         ``Measure.isProbabilityMeasure_mForIn_array,
         ``Measure.isProbabilityMeasure_mForIn_vector])) ++
       (← Rule.ofLemmas ``HasExponential.exponential
-        [``HasExponential.isProbabilityMeasure_exponential] [← `(tactic| positivity)]) ++
+        [``HasExponential.isProbabilityMeasure] [← `(tactic| positivity)]) ++
+      (← Rule.ofLemmas ``HasUniform.uniform
+        [``HasUniform.isProbabilityMeasure, ``HasUniform.isProbabilityMeasure_of_countable]
+        [← `(tactic| assumption), ← `(tactic| assumption)]) ++
       (← Rule.ofLemmas ``HasUniformInterval.uniformInterval
         [``HasUniformInterval.isProbabilityMeasure_uniformInterval_real,
           ``HasUniformInterval.isProbabilityMeasure_uniformInterval_of_countable]

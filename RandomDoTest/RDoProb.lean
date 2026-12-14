@@ -116,6 +116,37 @@ example : IsProbabilityMeasure (uniformInterval (m := Measure) (1 : ℤ) 7) := b
 example (n : ℕ) : IsProbabilityMeasure (uniformInterval (m := Measure) n (2 * n + 1)) := by
   rdo_prob
 
+/-- The uniform distribution on a set `s` of reals is a probability measure when `s` has a positive
+and finite volume, which hypotheses prove. -/
+example {s : Set ℝ} (h₀ : volume s ≠ 0) (h₁ : volume s ≠ ⊤) :
+    IsProbabilityMeasure (uniform (m := Measure) s) := by
+  rdo_prob
+
+example {s : Set ℝ} (h₀ : volume s ≠ 0) (h₁ : volume s ≠ ⊤) :
+    IsProbabilityMeasure (rdo
+      let x ← uniform s
+      let y ← gaussianReal x 1
+      return y : Measure ℝ) := by
+  rdo_prob
+
+/-- A condition that no hypothesis proves is handed back. -/
+example {s : Set ℝ} (h₀ : volume s ≠ 0) (h : volume s < ⊤) :
+    IsProbabilityMeasure (uniform (m := Measure) s) := by
+  rdo_prob
+  guard_target =ₛ volume s ≠ ⊤
+  exact h.ne
+
+/-- On a countable type, the condition is that `s` is finite and nonempty. -/
+example {s : Set ℤ} (hf : s.Finite) (hne : s.Nonempty) :
+    IsProbabilityMeasure (uniform s : Measure ℤ) := by
+  rdo_prob
+
+example {s : Set ℤ} (hf : s.Finite) (h : 0 ∈ s) :
+    IsProbabilityMeasure (uniform s : Measure ℤ) := by
+  rdo_prob
+  guard_target =ₛ s.Nonempty
+  exact ⟨0, h⟩
+
 /-! ## Conditions on a value drawn -/
 
 /-- The parameter of `exponential` is drawn. -/
