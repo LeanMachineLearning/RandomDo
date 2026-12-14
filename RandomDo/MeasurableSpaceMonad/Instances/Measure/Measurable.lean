@@ -22,8 +22,10 @@ finite, so the lemmas for `let x ← _` and for loops ask for the finiteness of 
 ## Main results
 * `Measurable.mBind`: Binding a measurable family of finite measures with a family that is
   measurable in the parameter and in the bound variable is measurable.
-* `Measurable.forInList`: A `for` loop over a list, whose initial state and body are measurable in
-  the parameter and whose body is finite, is measurable in the parameter.
+* `Measurable.forInList'`: A `for` loop over a list, whose initial state and body are measurable
+  in the parameter and whose body is finite, is measurable in the parameter. Its body may read the
+  membership of the element, as in `for h : x in xs`. `Measurable.forInList` is the case of a body
+  that does not.
 * `Measurable.forInLoop`: The statement of `Measurable.forInList` for a `while` or `repeat` loop.
 * `Measurable.forInList_comp`: The statement of `Measurable.forInList` for a loop over a list read
   off the parameter. The body is then asked to be measurable jointly in the parameter and in the
@@ -80,25 +82,54 @@ private lemma loop_step {δ : Type*} [MeasurableSpace δ] {η : γ × ForInStep 
   | done b => exact (hd c b).symm
   | yield b => exact (hy c b).symm
 
-/-- `forInList`, with the initial state of the loop as a second parameter. -/
-private lemma forInList_state {as : List ι}
-    (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
-    (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
-    Measurable fun p : γ × σ ↦ mForIn (m := Measure) as p.2 (f p.1) := by
+/-- `forInList'`, with the initial state of the loop as a second parameter. -/
+private lemma forInList'_state {as : List ι}
+    {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
+    (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
+    (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
+    Measurable fun p : γ × σ ↦ mForIn' (m := Measure) as p.2 (f p.1) := by
   induction as with
   | nil =>
-    simp only [List.mForIn_nil]
+    simp only [List.mForIn'_nil]
     fun_prop
   | cons a as ih =>
-    simp only [List.mForIn_cons]
+    simp only [List.mForIn'_cons]
     refine Measurable.mBind (hf a List.mem_cons_self)
       (fun p ↦ hfin a List.mem_cons_self p.1 p.2) ?_
     refine loop_step (done := fun _ b ↦ mPure b)
-      (yield := fun p b ↦ mForIn (m := Measure) as b (f p.1)) (by fun_prop) ?_
-      (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
-    exact (ih (fun a ha ↦ hf a (List.mem_cons_of_mem _ ha))
-      fun a ha ↦ hfin a (List.mem_cons_of_mem _ ha)).comp
+      (yield := fun p b ↦
+        mForIn' (m := Measure) as b fun a' h ↦ f p.1 a' (List.mem_cons_of_mem a h))
+      (by fun_prop) ?_ (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
+    exact (ih (fun a' h ↦ hf a' (List.mem_cons_of_mem a h))
+      fun a' h ↦ hfin a' (List.mem_cons_of_mem a h)).comp
       (f := fun q : (γ × σ) × σ ↦ (q.1.1, q.2)) (by fun_prop)
+
+/-- A `for` loop over a list, whose body reads the membership of the element, is measurable in the
+parameter when its initial state and body are measurable in the parameter and its body is finite. -/
+@[fun_prop]
+lemma forInList' {as : List ι} {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
+    (hb : Measurable b) (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
+    (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
+    Measurable fun c ↦ mForIn' (m := Measure) as (b c) (f c) :=
+  (forInList'_state hf hfin).comp (f := fun c ↦ (c, b c)) (measurable_id.prodMk hb)
+
+@[fun_prop]
+lemma forInArray' {as : Array ι} {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
+    (hb : Measurable b) (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
+    (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
+    Measurable fun c ↦ mForIn' (m := Measure) as (b c) (f c) := by
+  have := forInList' (as := as.toList) (f := fun c a h ↦ f c a (Array.mem_toList_iff.mp h)) hb
+    (fun a _ ↦ hf a _) fun a _ ↦ hfin a _
+  simpa only [Array.mForIn'_toList] using this
+
+@[fun_prop]
+lemma forInVector' {n : ℕ} {as : Vector ι n}
+    {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
+    (hb : Measurable b) (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
+    (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
+    Measurable fun c ↦ mForIn' (m := Measure) as (b c) (f c) :=
+  forInArray' (as := as.toArray) (f := fun c a h ↦ f c a ((Vector.mem_toArray_iff a as).mp h)) hb
+    (fun a _ ↦ hf a _) fun a _ ↦ hfin a _
 
 /-- A `for` loop over a list, whose initial state and body are measurable in the parameter and
 whose body is finite, is measurable in the parameter. -/
@@ -107,25 +138,21 @@ lemma forInList {as : List ι} (hb : Measurable b)
     (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
     (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) :=
-  (forInList_state hf hfin).comp (f := fun c ↦ (c, b c)) (measurable_id.prodMk hb)
+  forInList' (f := fun c a _ ↦ f c a) hb hf hfin
 
 @[fun_prop]
 lemma forInArray {as : Array ι} (hb : Measurable b)
     (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
     (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) := by
-  simp_rw [← Array.mForIn_toList]
-  exact hb.forInList (fun a ha ↦ hf a (Array.mem_toList_iff.mp ha))
-    fun a ha ↦ hfin a (Array.mem_toList_iff.mp ha)
+    Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) :=
+  forInArray' (f := fun c a _ ↦ f c a) hb hf hfin
 
 @[fun_prop]
 lemma forInVector {n : ℕ} {as : Vector ι n} (hb : Measurable b)
     (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
     (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) := by
-  simp_rw [← Vector.mForIn_toArray]
-  exact hb.forInArray (fun a h ↦ hf a ((Vector.mem_toArray_iff a as).mp h))
-    fun a h ↦ hfin a ((Vector.mem_toArray_iff a as).mp h)
+    Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) :=
+  forInVector' (f := fun c a _ ↦ f c a) hb hf hfin
 
 /-- `Measure.loopExit` is measurable jointly in the parameter of the body and in the initial state
 of the loop. -/
