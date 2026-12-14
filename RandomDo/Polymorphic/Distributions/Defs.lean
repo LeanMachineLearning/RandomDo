@@ -91,10 +91,15 @@ class HasDistributions (m : (α : Type) → [MeasurableSpace α] → Type v) (R 
 namespace Distributions
 
 export HasGaussian (gaussian)
+
 export HasExponential (exponential)
+
 export HasUniform (uniform)
+
 export HasUniformInterval (uniformInterval)
+
 export HasBernoulli (bernoulli)
+
 export HasBinomial (binomial)
 
 end Distributions
