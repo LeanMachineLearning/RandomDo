@@ -147,7 +147,8 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
   let self ← `(tactic| rdo_measurable $cfg [$ids,*])
   let finite ← `(tactic| (intros; first
     | exact measure_ne_top _ _
-    | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob $cfg)))
+    | solve_by_elim only [*]
+    | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob $cfg; done)))
   let setOf ← `(tactic| (apply Measurable.setOf; fun_prop))
   /- A `match` on a value that varies is split once this value is fixed. The rules first fix the
   second or the first component of the pair the program reads, when it has a countable type: the
@@ -172,6 +173,8 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
         goals := [self] }] ++
       (← Rule.ofLemmas ``MeasurableSpaceBind.mBind [``Measurable.mBind] [self, finite, self]) ++
       (← Rule.ofLemmas ``ite [``Measurable.ite]
+        [← `(tactic| first | $setOf:tactic | measurability), self, self]) ++
+      (← Rule.ofLemmas ``dite [``Measurable.dite_setOf]
         [← `(tactic| first | $setOf:tactic | measurability), self, self]) ++
       (← Rule.ofLemmas ``Break.runK [``Measurable.breakRunK] [self, self, self]) ++
       splitMatch.map ({ appliesTo := isMatcher, step := ·, rest := self }) ++
@@ -211,7 +214,7 @@ def withProgram {α : Type} (attr : String) (declName : Name) (k : Array Expr �
 fails or leaves goals, which are reported. The tactic runs on the goal itself, rather than in a
 `by` block whose proof a module would move to an auxiliary lemma, out of the sight of
 `Expr.hasSyntheticSorry`. -/
-def proveWith (goal : Expr) (tac : TSyntax `tactic) : MetaM Expr := do
+def proveWith (goal : Expr) (tac : TSyntax `tactic) : MetaM Expr := withoutExporting do
   let g ← mkFreshExprSyntheticOpaqueMVar goal
   let left ← Term.TermElabM.run' <| Term.withoutErrToSorry <| Tactic.run g.mvarId! (evalTactic tac)
   unless left.isEmpty do

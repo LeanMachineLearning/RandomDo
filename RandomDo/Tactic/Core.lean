@@ -227,7 +227,7 @@ then gets stuck on a construct of its body, the goal about the definition is han
 than the goal about the construct. -/
 def Spec.walk (spec : Spec) (fuel : Nat) (g : MVarId) : TacticM (List MVarId) := g.withContext do
   if (← spec.programOf? g).isNone then return [g]
-  if ← g.assumptionCore then return []
+  if ← withReducible g.assumptionCore then return []
   let s ← saveState
   let some g' ← dsimpOnly g | return []
   if let some gs ← spec.applyRules? g' then return gs
@@ -284,7 +284,7 @@ def eventuallyOfGoalsLeft (gDecl : MetavarDecl) (l x proof : Expr) (left : Array
       let goal ← mkFreshExprMVarAt gDecl.lctx gDecl.localInstances
         (← mkAppM ``Filter.Eventually #[← mkLambdaFVars #[x] r.stmt, l]) .syntheticOpaque
       aboutX := aboutX.push (h, goal)
-      unless ← goal.mvarId!.assumptionCore do handed := handed.push goal.mvarId!
+      unless ← withReducible goal.mvarId!.assumptionCore do handed := handed.push goal.mvarId!
     else
       let goal ← mkFreshExprMVarAt gDecl.lctx gDecl.localInstances r.stmt .syntheticOpaque
       others := others.push h
@@ -305,7 +305,7 @@ def openEventually? (prove : MVarId → TacticM (List MVarId)) (g : MVarId) :
     TacticM (Option (List MVarId)) := g.withContext do
   let raw := (← g.getType).cleanupAnnotations
   let_expr Filter.Eventually α p l := (← instantiateMVars raw).cleanupAnnotations | return none
-  if ← g.assumptionCore then return some []
+  if ← withReducible g.assumptionCore then return some []
   -- Name the variable after the value drawn, rather than after the variable of the bind lemma.
   let name ← eventuallyVarName <|
     if raw.isAppOfArity ``Filter.Eventually 3 then raw.appFn!.appArg! else p
