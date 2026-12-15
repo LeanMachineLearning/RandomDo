@@ -173,6 +173,8 @@ end MeasureTheory.WP
 
 section Loop
 
+scoped[MeasureTheory.WP] attribute [vcgen_simp] Option.elim_none Option.elim_some
+
 namespace Std.WP.WhileInvariant
 
 variable {α : Type*}
@@ -295,8 +297,6 @@ theorem Spec.mBind_earlyReturn (x : m (Option α × β)) (fallback : m α)
   rintro ⟨_ | r, _⟩
   · exact Triple.intro (bot_le _)
   · exact Triple.mPure r PartialOrder.rel_refl hpost
-
-attribute [scoped vcgen_simp] Option.elim_none Option.elim_some
 
 variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
 
