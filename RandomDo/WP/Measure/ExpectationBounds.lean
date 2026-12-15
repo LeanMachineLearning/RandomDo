@@ -110,7 +110,9 @@ noncomputable instance : Lean.Order.CompleteLattice ExpectationBounds where
 
 open scoped Lean.Order
 
-@[simp, grind norm, vcgen_simp] theorem le_and_ge_iff (x y : ℝ≥0∞) :
+attribute [vcgen_simp] le_top zero_le
+
+@[grind norm, vcgen_simp] theorem le_and_ge_iff (x y : ℝ≥0∞) :
     x ≤ y ∧ y ≤ x ↔ x = y := le_antisymm_iff.symm
 
 @[simp] theorem le_iff (p q : ExpectationBounds) :
@@ -119,14 +121,14 @@ open scoped Lean.Order
 @[simp, grind norm, vcgen_simp] theorem rel_iff (p q : ExpectationBounds) :
     p ⊑ q ↔ p.lb ≤ q.lb ∧ q.ub ≤ p.ub := Iff.rfl
 
-@[grind norm, vcgen_simp] theorem atLeast_rel (l : ℝ≥0∞) (q : ExpectationBounds) :
+@[grind norm] theorem atLeast_rel (l : ℝ≥0∞) (q : ExpectationBounds) :
     atLeast l ⊑ q ↔ l ≤ q.lb := by simp
 
-@[grind norm, vcgen_simp] theorem atMost_rel (u : ℝ≥0∞) (q : ExpectationBounds) :
+@[grind norm] theorem atMost_rel (u : ℝ≥0∞) (q : ExpectationBounds) :
     atMost u ⊑ q ↔ q.ub ≤ u := by simp
 
-@[grind norm, vcgen_simp] theorem exactly_rel_exactly (x y : ℝ≥0∞) :
-    exactly x ⊑ exactly y ↔ x = y := by simp
+@[grind norm] theorem exactly_rel_exactly (x y : ℝ≥0∞) :
+    exactly x ⊑ exactly y ↔ x = y := by simp [le_and_ge_iff]
 
 @[simp] theorem sup_eq_sSup (s : ExpectationBounds → Prop) :
     Lean.Order.CompleteLattice.sup s = sSup {x | s x} :=

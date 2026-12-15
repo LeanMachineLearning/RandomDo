@@ -68,7 +68,13 @@ theorem triple_iff (μ : Measure α) (p : ExpectationBounds)
     ⦃ p ⦄ μ ⦃ Q; E ⦄ ↔ p.lb ≤ ∫⁻ x, (Q x).lb ∂μ ∧ ∫⁻ x, (Q x).ub ∂μ ≤ p.ub := by
   simp [Triple.iff]
 
--- Use the integral definition only after trying structural rules and program-specific specs.
+/--
+The default specification for a measure, expressing both expectation bounds as integrals.
+
+When this rule applies, `vcgen` leaves the program `f` under the integrals without unfolding it.
+Use `vcgen [f]` to unfold `f` or `vcgen [f_spec]` to supply a specification for `f`. By default,
+`vcgen` tries specifications tagged with `@[spec]` before this rule.
+-/
 @[spec 0] theorem spec (μ : Measure α) (Q : α → ExpectationBounds) (E : EStack⟨⟩) :
     ⦃ between (∫⁻ x, (Q x).lb ∂μ) (∫⁻ x, (Q x).ub ∂μ) ⦄ μ ⦃ Q; E ⦄ := by
   simp [triple_iff]
@@ -86,7 +92,7 @@ theorem triple_iff (μ : Measure α) (p : ExpectationBounds)
 @[simp] theorem triple_exactly_iff (μ : Measure α) (c : ℝ≥0∞)
     (Q : α → ℝ≥0∞) (E : EStack⟨⟩) :
     ⦃ exactly c ⦄ μ ⦃ fun x ↦ exactly (Q x); E ⦄ ↔ c = ∫⁻ x, Q x ∂μ := by
-  simp [triple_iff]
+  simp [triple_iff, le_and_ge_iff]
 
 @[simp] theorem wp_dirac (a : α) {Q : α → ExpectationBounds}
     (hQ : Measurable Q) (E : EStack⟨⟩) : wp (dirac a) Q E = Q a := by
