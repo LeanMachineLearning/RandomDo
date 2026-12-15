@@ -121,13 +121,13 @@ attribute [vcgen_simp] le_top zero_le
 @[simp, grind norm, vcgen_simp] theorem rel_iff (p q : ExpectationBounds) :
     p ⊑ q ↔ p.lb ≤ q.lb ∧ q.ub ≤ p.ub := Iff.rfl
 
-@[grind norm] theorem atLeast_rel (l : ℝ≥0∞) (q : ExpectationBounds) :
+theorem atLeast_rel (l : ℝ≥0∞) (q : ExpectationBounds) :
     atLeast l ⊑ q ↔ l ≤ q.lb := by simp
 
-@[grind norm] theorem atMost_rel (u : ℝ≥0∞) (q : ExpectationBounds) :
+theorem atMost_rel (u : ℝ≥0∞) (q : ExpectationBounds) :
     atMost u ⊑ q ↔ q.ub ≤ u := by simp
 
-@[grind norm] theorem exactly_rel_exactly (x y : ℝ≥0∞) :
+theorem exactly_rel_exactly (x y : ℝ≥0∞) :
     exactly x ⊑ exactly y ↔ x = y := by simp [le_and_ge_iff]
 
 @[simp] theorem sup_eq_sSup (s : ExpectationBounds → Prop) :
