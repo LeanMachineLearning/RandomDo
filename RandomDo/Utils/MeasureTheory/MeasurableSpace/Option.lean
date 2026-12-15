@@ -46,6 +46,11 @@ theorem measurable_fun_option {β : Type*} [MeasurableSpace β] {f : Option α �
   measurable_option_iff.2 hf
 
 @[fun_prop]
+lemma measurable_option_elim {β : Type*} [MeasurableSpace β] (b : β) {f : α → β}
+    (hf : Measurable f) : Measurable fun o ↦ Option.elim o b f :=
+  measurable_fun_option hf
+
+@[fun_prop]
 lemma measurable_some : Measurable (some : α → Option α) := fun _ hs ↦ hs
 
 lemma measurableEmbedding_some : MeasurableEmbedding (some : α → Option α) where

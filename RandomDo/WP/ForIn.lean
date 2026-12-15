@@ -18,11 +18,11 @@ annotations used by `vcgen`. Where possible, it follows core Lean's loop verific
 
 @[expose] public section
 
-namespace MeasureTheory.WP
-
 open Std.WP Lean.Order
 
 universe u u₁ u₂ v w
+
+namespace MeasureTheory.WP
 
 section List
 
@@ -169,7 +169,42 @@ variable {EPred : Type (max u₁ u₂)}
 
 end MForInPure
 
+end MeasureTheory.WP
+
 section Loop
+
+scoped[MeasureTheory.WP] attribute [vcgen_simp] Option.elim_none Option.elim_some
+
+namespace Std.WP.WhileInvariant
+
+variable {α : Type*}
+
+/-- The exit assertion of a loop with no `break`. -/
+@[simp, vcgen_simp]
+noncomputable def returned {Pred : Type*} [Assertion Pred]
+    (r : Option α) (post : α → Pred) : Pred :=
+  r.elim bot post
+
+@[grind norm]
+theorem returned_iff (r : Option α) (post : α → Prop) :
+    returned r post ↔ r ≠ none ∧ ∀ a, r = some a → post a := by
+  cases r <;> simp [bot_prop_eq]
+
+@[fun_prop]
+theorem measurable_returned {Pred : Type*} [MeasurableSpace α] [MeasurableSpace Pred]
+    [Assertion Pred] {post : α → Pred} (hpost : Measurable post) :
+    Measurable (fun r ↦ returned r post) :=
+  measurable_option_elim _ hpost
+
+/-- An invariant for a `repeat` loop whose only exit is an early `return`. -/
+noncomputable abbrev withEarlyReturn {σ Pred : Type*} [Assertion Pred]
+    (onContinue : σ → Pred) (onReturn : α → Pred) : WhileInvariant (Option α × σ) Pred :=
+  fun stopped (r, s) ↦
+    if stopped then returned r onReturn else onContinue s
+
+end Std.WP.WhileInvariant
+
+namespace MeasureTheory.WP
 
 universe uₚ uₑ uγ'
 
@@ -250,6 +285,17 @@ theorem Spec.repeatM_of_eq
       rw [meet_comm (P := measure.EvalsTo a' ma'), meet_assoc]
       exact CompleteLattice.ofProp_meet_le fun hlt ↦ ih ma' hlt
     · exact Triple.mPure b PartialOrder.rel_refl hinv
+
+/-- Use `vcgen [Spec.mBind_earlyReturn]` with `WhileInvariant.withEarlyReturn` to avoid generating
+a verification condition for the `unreachable!` after a `repeat` loop. -/
+theorem Spec.mBind_earlyReturn (x : m (Option α × β)) (fallback : m α)
+    (post : α → Pred) (epost : EPred) (hpost : Measurable post) :
+    Triple (x >>=ₘ fun s ↦ Break.runK s.1 (fun _ ↦ fallback) MeasureTheory.mPure)
+      (wp x (fun s ↦ WhileInvariant.returned s.1 post) epost) post epost := by
+  refine Triple.mBind _ _ _ (Triple.intro PartialOrder.rel_refl) ?_ (by fun_prop) hpost
+  rintro ⟨_ | r, _⟩
+  · exact Triple.intro (bot_le _)
+  · exact Triple.mPure r PartialOrder.rel_refl hpost
 
 variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
 
@@ -357,6 +403,6 @@ theorem Spec.mForInLoop_variant {Fun : Type} {γ : Type uγ'}
   unfold mForInLoopWithVariant
   exact Spec.mForIn_loop (Variant.ofMeasure measure) inv einv hf hloop hinv step
 
-end Loop
-
 end MeasureTheory.WP
+
+end Loop
