@@ -183,8 +183,6 @@ noncomputable def returned {Pred : Type*} [Assertion Pred]
     (r : Option α) (post : α → Pred) : Pred :=
   r.elim bot post
 
--- Expose `r ≠ none` before `vcgen` looks for a specification for the unreachable branch.
--- Rewriting `Option.elim` itself would prevent other `grind` rules from matching it.
 @[grind norm]
 theorem returned_iff (r : Option α) (post : α → Prop) :
     returned r post ↔ r ≠ none ∧ ∀ a, r = some a → post a := by
