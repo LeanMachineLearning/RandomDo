@@ -16,15 +16,15 @@ has axioms, so that both `ℝ` and `Float` are instances.
 
 ## Main definitions
 
-* `ScalarArith`: a measurable space with `+`, `-`, `*`, `/`, negation and numerals.
+* `ScalarArith`: a type with `+`, `-`, `*`, `/`, negation and numerals.
 * `HasExp`, `HasLog`, `HasSqrt`: a type with an exponential, a logarithm or a square root function.
-* `Scalar`: `ScalarArith` with the functions `exp`, `log` and `sqrt`.
+* `Scalar`: `ScalarArith` with a measurable space structure and `exp`, `log` and `sqrt`.
 -/
 
 @[expose] public section
 
-/-- `ScalarArith R` equips `R` with a measurable space structure, `+`, `-`, `*`, `/`, negation and
-numerals, without any of their axioms. -/
+/-- `ScalarArith R` equips `R` with `+`, `-`, `*`, `/`, negation and numerals, without any of
+their axioms. -/
 class ScalarArith (R : Type*) extends Add R, Sub R, Mul R, Div R, Neg R, Zero R,
     One R, NatCast R, OfScientific R
 
@@ -43,7 +43,8 @@ class HasSqrt (R : Type*) where
   /-- The square root function. -/
   sqrt : R → R
 
-/-- `Scalar R` is `ScalarArith R` with the functions `exp`, `log` and `sqrt`. -/
+/-- `Scalar R` is `ScalarArith R` with a measurable space structure and the functions `exp`,
+`log` and `sqrt`. -/
 class Scalar (R : Type*) extends MeasurableSpace R, ScalarArith R, HasExp R, HasLog R, HasSqrt R
 
 namespace Scalar
