@@ -287,8 +287,7 @@ theorem Spec.repeatM_of_eq
     · exact Triple.mPure b PartialOrder.rel_refl hinv
 
 /-- Use `vcgen [Spec.mBind_earlyReturn]` with `WhileInvariant.withEarlyReturn` to avoid generating
-a verification condition for the `unreachable!` after a `repeat` loop. This rule is opt-in because
-a loop with a `break` can elaborate to the same bind. -/
+a verification condition for the `unreachable!` after a `repeat` loop. -/
 theorem Spec.mBind_earlyReturn (x : m (Option α × β)) (fallback : m α)
     (post : α → Pred) (epost : EPred) (hpost : Measurable post) :
     Triple (x >>=ₘ fun s ↦ Break.runK s.1 (fun _ ↦ fallback) MeasureTheory.mPure)
