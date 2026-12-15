@@ -150,6 +150,15 @@ theorem meet_eq_inf (p q : ExpectationBounds) :
 @[simp, grind norm, vcgen_simp] theorem ub_meet (p q : ExpectationBounds) :
     (Lean.Order.meet p q).ub = max p.ub q.ub := by rw [meet_eq_inf]; rfl
 
+@[fun_prop] theorem measurable_meet {α : Type*} [MeasurableSpace α]
+    {p q : α → ExpectationBounds} (hp : Measurable p) (hq : Measurable q) :
+    Measurable (fun a ↦ Lean.Order.meet (p a) (q a)) := by
+  have h : (fun a ↦ Lean.Order.meet (p a) (q a)) =
+      fun a ↦ between (min (p a).lb (q a).lb) (max (p a).ub (q a).ub) := by
+    ext <;> simp
+  rw [h]
+  fun_prop
+
 @[simp, grind norm, vcgen_simp] theorem top_eq :
     Lean.Order.top = between ∞ 0 := by
   exact top_unique (Lean.Order.le_top (between ∞ 0))

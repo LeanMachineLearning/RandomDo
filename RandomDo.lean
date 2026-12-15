@@ -33,6 +33,7 @@ public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Option
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.StdGen
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Vector
 public import RandomDo.Utils.MeasureTheory.Measure.GiryMonad
+public import RandomDo.Utils.MeasureTheory.Measure.Prod
 public import RandomDo.Utils.Probability.ConditionalProbability
 public import RandomDo.Utils.Probability.Distributions.Bernoulli
 public import RandomDo.Utils.Probability.Distributions.Binomial
@@ -40,6 +41,7 @@ public import RandomDo.Utils.Probability.Distributions.Exponential
 public import RandomDo.Utils.Probability.Distributions.Gamma
 public import RandomDo.Utils.Probability.Kernel.MeasurableLIntegral
 public import RandomDo.Utils.Probability.Kernel.WithDensity
+public import RandomDo.Utils.Probability.UniformOn
 public import RandomDo.WP.ForIn
 public import RandomDo.WP.MeasurableSpaceMonad
 public import RandomDo.WP.Measure.ExpectationBounds
