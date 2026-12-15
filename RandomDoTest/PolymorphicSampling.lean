@@ -32,7 +32,7 @@ open Lean.Elab.Command MeasureTheory ProbabilityTheory Distributions
 universe v
 
 variable {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
-  {R : Type} [MeasurableSpace R] [ScalarArith R]
+  {R : Type} [ScalarArith R]
 
 def logPolymorphic {α : Type} [MeasurableSpace α] [Lean.ToMessageData α] (prog : VariatesIO α) :
     CommandElabM Unit := do
