@@ -112,6 +112,11 @@ open scoped Lean.Order
 
 attribute [vcgen_simp] le_top zero_le
 
+-- If a case split reveals the value of a bound, `grind` can then compute its projections
+-- and discharge the trivial inequalities, even after `vcgen_simp` has run.
+attribute [scoped grind] between atLeast atMost exactly
+attribute [scoped grind .] le_top zero_le
+
 @[grind norm, vcgen_simp] theorem le_and_ge_iff (x y : ℝ≥0∞) :
     x ≤ y ∧ y ≤ x ↔ x = y := le_antisymm_iff.symm
 

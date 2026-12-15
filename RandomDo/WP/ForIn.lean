@@ -175,15 +175,6 @@ universe uₚ uₑ uγ'
 
 open Std.Internal Assertion
 
-/-- An invariant for a `repeat` loop whose only exit is an early `return`. While the loop runs,
-`onContinue` is the assertion on the mutable variables. After `return a`, the assertion is
-`onReturn a`. An exit without a return value has the bottom assertion. -/
-noncomputable abbrev _root_.Std.WP.WhileInvariant.withEarlyReturn {α σ Pred : Type*}
-    [Assertion Pred] (onContinue : σ → Pred) (onReturn : α → Pred) :
-    WhileInvariant (Option α × σ) Pred :=
-  fun stopped (r, s) ↦
-    if stopped then Break.runK r (fun _ ↦ bot) onReturn else onContinue s
-
 set_option linter.unusedVariables false in
 /-- A `repeat` loop annotated with the loop invariant that `vcgen` reads from the `inv` argument.
 It is definitionally `mForIn l init f`, so the annotation is erased at runtime. The invariant takes
@@ -233,21 +224,6 @@ variable {α β : Type u} {m : (γ : Type u) → [MeasurableSpace γ] → Type v
   [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred]
   [WPMeasurableSpaceMonad m Pred EPred]
 
-/-- Verify the code following a `repeat` loop whose only exit is an early `return`.
-`WhileInvariant.withEarlyReturn` assigns the bottom assertion to an exit without a return
-value, so the rule holds for any `fallback`, including the `unreachable!` inserted by `rdo`.
-
-Use `vcgen [Spec.mBind_earlyReturn]` explicitly. A loop with a real `break` followed by a
-fixed action can elaborate to the same expression. -/
-theorem Spec.mBind_earlyReturn (x : m (Option α × β)) (fallback : m α)
-    (post : α → Pred) (epost : EPred) (hpost : Measurable post) :
-    Triple (x >>=ₘ fun s ↦ Break.runK s.1 (fun _ ↦ fallback) (fun r ↦ MeasureTheory.mPure r))
-      (wp x (fun s ↦ Break.runK s.1 (fun _ ↦ bot) post) epost) post epost := by
-  refine Triple.mBind _ _ _ (Triple.intro PartialOrder.rel_refl) ?_ (by fun_prop) hpost
-  rintro ⟨_ | r, _⟩
-  · exact Triple.intro (bot_le _)
-  · exact Triple.mPure r PartialOrder.rel_refl hpost
-
 theorem Spec.repeatM_of_eq
     {init : α} {f : α → m (α ⊕ β)} {run : α → m β}
     [∀ P : Pred, PreservesSup (meet P)]
@@ -274,6 +250,26 @@ theorem Spec.repeatM_of_eq
       rw [meet_comm (P := measure.EvalsTo a' ma'), meet_assoc]
       exact CompleteLattice.ofProp_meet_le fun hlt ↦ ih ma' hlt
     · exact Triple.mPure b PartialOrder.rel_refl hinv
+
+/-- An invariant for a `repeat` loop whose only exit is an early `return`. While the loop runs,
+`onContinue` is the assertion on the mutable variables. After `return a`, the assertion is
+`onReturn a`. An exit without a return value has the bottom assertion.
+
+Use `vcgen ... with (try finish)` to discharge the impossible exit. The rules for `Option.elim`
+are available when `MeasureTheory.WP` is open. -/
+noncomputable abbrev _root_.Std.WP.WhileInvariant.withEarlyReturn {α σ Pred : Type*}
+    [Assertion Pred] (onContinue : σ → Pred) (onReturn : α → Pred) :
+    WhileInvariant (Option α × σ) Pred :=
+  fun stopped (r, s) ↦
+    if stopped then r.elim bot onReturn else onContinue s
+
+attribute [scoped vcgen_simp] Option.elim_none Option.elim_some
+
+-- Let `grind` rule out the `none` branch as soon as `vcgen` introduces the exit assertion.
+@[scoped grind norm]
+theorem _root_.Option.elim_false_iff {α : Type*} (r : Option α) (p : α → Prop) :
+    r.elim False p ↔ r ≠ none ∧ ∀ a, r = some a → p a := by
+  cases r <;> simp
 
 variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
 
