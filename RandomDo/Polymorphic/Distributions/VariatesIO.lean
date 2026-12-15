@@ -42,8 +42,7 @@ def VariatesIO.runWith {α : Type} [MeasurableSpace α] (prog : VariatesIO α) (
   PseudoRandT.runWithSeed (fun s ↦ PCG64.seed s) seed prog
 
 instance : HasGaussian VariatesIO Float Float Float where
-  -- Variates rejects a negative sign bit, but both signed zeros denote variance zero.
-  gaussian μ v := normalOfVariance μ (if v == 0 then 0 else v)
+  gaussian μ v := normalOfVariance μ v
 
 /-- `Variates.exponential` takes the mean `1 / r`. The rate `r` must be positive: at `r = 0`, the
 mean would be infinite, and `expMeasure 0` is the zero measure. -/
@@ -59,10 +58,7 @@ instance : HasUniformInterval VariatesIO Int where
   uniformInterval a b := uniformBoundedInt a b
 
 instance : HasUniformInterval VariatesIO Float where
-  uniformInterval a b := do
-    -- Variates accepts equal endpoints, whereas the interval [a, a) is empty.
-    unless a < b do throw <| IO.userError s!"expected a < b, got {a} and {b}"
-    Variates.uniform a b
+  uniformInterval a b := Variates.uniform a b
 
 instance : HasBernoulli VariatesIO Float where
   bernoulli p := return (← Variates.bernoulli p) == 1
