@@ -251,25 +251,38 @@ theorem Spec.repeatM_of_eq
       exact CompleteLattice.ofProp_meet_le fun hlt ↦ ih ma' hlt
     · exact Triple.mPure b PartialOrder.rel_refl hinv
 
+/-- The exit assertion of a loop with no `break`. A `return a` must satisfy `post a`,
+while an exit without a return value has the bottom assertion. -/
+@[simp, vcgen_simp]
+noncomputable def _root_.Std.WP.WhileInvariant.returned {α Pred : Type*} [Assertion Pred]
+    (r : Option α) (post : α → Pred) : Pred :=
+  r.elim bot post
+
+-- Expose `r ≠ none` before `vcgen` looks for a specification for the unreachable branch.
+-- Rewriting `Option.elim` itself would prevent other `grind` rules from matching it.
+@[grind norm]
+theorem _root_.Std.WP.WhileInvariant.returned_iff {α : Type*} (r : Option α) (post : α → Prop) :
+    WhileInvariant.returned r post ↔ r ≠ none ∧ ∀ a, r = some a → post a := by
+  cases r <;> simp [bot_prop_eq]
+
+@[fun_prop]
+theorem _root_.Std.WP.WhileInvariant.measurable_returned {α Pred : Type*}
+    [MeasurableSpace α] [MeasurableSpace Pred] [Assertion Pred] {post : α → Pred}
+    (hpost : Measurable post) : Measurable (fun r ↦ WhileInvariant.returned r post) :=
+  measurable_option_elim _ hpost
+
 /-- An invariant for a `repeat` loop whose only exit is an early `return`. While the loop runs,
 `onContinue` is the assertion on the mutable variables. After `return a`, the assertion is
 `onReturn a`. An exit without a return value has the bottom assertion.
 
-Use `vcgen ... with (try finish)` to discharge the impossible exit. The rules for `Option.elim`
-are available when `MeasureTheory.WP` is open. -/
+Use `vcgen ... with (try finish)` to discharge the impossible exit. -/
 noncomputable abbrev _root_.Std.WP.WhileInvariant.withEarlyReturn {α σ Pred : Type*}
     [Assertion Pred] (onContinue : σ → Pred) (onReturn : α → Pred) :
     WhileInvariant (Option α × σ) Pred :=
   fun stopped (r, s) ↦
-    if stopped then r.elim bot onReturn else onContinue s
+    if stopped then WhileInvariant.returned r onReturn else onContinue s
 
 attribute [scoped vcgen_simp] Option.elim_none Option.elim_some
-
--- Let `grind` rule out the `none` branch as soon as `vcgen` introduces the exit assertion.
-@[scoped grind norm]
-theorem _root_.Option.elim_false_iff {α : Type*} (r : Option α) (p : α → Prop) :
-    r.elim False p ↔ r ≠ none ∧ ∀ a, r = some a → p a := by
-  cases r <;> simp
 
 variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
 
