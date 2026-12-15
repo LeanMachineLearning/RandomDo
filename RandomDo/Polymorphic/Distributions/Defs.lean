@@ -13,8 +13,8 @@ public import Mathlib.MeasureTheory.MeasurableSpace.Instances
 Each typeclass of this file equips a measurable space monad `m` with a way to sample from a known
 distribution, that is a function which takes the parameters of the distribution and returns an
 element of `m R`, where `R` is the type of the samples. On `Measure`, these functions are the
-distributions of Mathlib, given in `RandomDo.Polymorphic.Distributions.Measure`. On `VariatesIO`,
-they are the samplers of Variates, given in `RandomDo.Polymorphic.Distributions.VariatesIO`.
+distributions of Mathlib for valid parameters and the zero measure otherwise. On `VariatesIO`,
+the corresponding samplers throw an error on invalid parameters.
 
 The functions `HasGaussian.gaussian`, `HasExponential.exponential`, `HasUniform.uniform`,
 `HasUniformInterval.uniformInterval`, `HasBernoulli.bernoulli` and `HasBinomial.binomial` are not
@@ -24,8 +24,8 @@ short names.
 
 ## Main definitions
 
-* `HasGaussian`: the Gaussian distribution of given mean and variance.
-* `HasExponential`: the exponential distribution of given rate.
+* `HasGaussian`: the Gaussian distribution of given mean and nonnegative variance.
+* `HasExponential`: the exponential distribution of given positive rate.
 * `HasUniform`: the uniform distribution on a set.
 * `HasUniformInterval`: the uniform distribution on an interval `[a, b)`.
 * `HasBernoulli`: the Bernoulli distribution of given probability.
@@ -81,12 +81,11 @@ class HasBinomial (m : (α : Type) → [MeasurableSpace α] → Type v) (P : Typ
   binomial (n : ℕ) (p : P) : m ℕ
 
 /-- A typeclass for measurable space monads that can draw from each distribution of this file but
-`HasUniform`, which a sampler cannot provide on an arbitrary set. The parameters are in `R`, except
-the variance of the Gaussian distribution, in `V`, and the number of trials of the binomial
-distribution. -/
+`HasUniform`, which a sampler cannot provide on an arbitrary set. All parameters except the
+number of binomial trials are in `R`, so a draw can be used directly as a Gaussian variance. -/
 class HasDistributions (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type)
-    (V : outParam Type) [MeasurableSpace R] extends HasGaussian m R V R, HasExponential m R R,
-    HasUniformInterval m R, HasBernoulli m R, HasBinomial m R
+    [MeasurableSpace R] extends HasGaussian m R R R, HasExponential m R R, HasUniformInterval m R,
+    HasBernoulli m R, HasBinomial m R
 
 namespace Distributions
 

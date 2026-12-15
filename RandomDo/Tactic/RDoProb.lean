@@ -19,8 +19,8 @@ public import RandomDo.Polymorphic.Distributions.Measure
 It runs the engine of `RandomDo.Tactic.Core` with the lemmas of
 `RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass`, proves as `rdo_measurable` does that what
 follows a draw is measurable, closes the draws by instance search, and hands back the goals it
-cannot prove. A draw from `exponential` or `uniformInterval` is a probability measure under a
-condition on its parameters, which `rdo_prob` proves by `positivity` or `norm_num`, or hands back.
+cannot prove. For draws that require a valid probability, variance, rate or interval,
+`rdo_prob` proves the condition on the parameters or hands it back.
 What follows a draw `x ← μ` only needs to be a probability measure for almost every `x`, so a
 condition on `x` is handed back as a goal `∀ᵐ x ∂μ, P x`.
 
@@ -64,6 +64,7 @@ syntax (name := rdoProb) "rdo_prob" optConfig : tactic
 
 /-- The spec of `rdo_prob`, whose calls to the `rdo` tactics take the options `cfg`. -/
 def probSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
+  let probability ← `(tactic| first | assumption | (norm_num; done))
   return {
     name := "rdo_prob"
     program? := fun e ↦ do
@@ -80,6 +81,12 @@ def probSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
       (forIn' := [``Measure.isProbabilityMeasure_mForIn'_list,
         ``Measure.isProbabilityMeasure_mForIn'_array,
         ``Measure.isProbabilityMeasure_mForIn'_vector])) ++
+      (← Rule.ofLemmas ``HasBernoulli.bernoulli
+        [``HasBernoulli.isProbabilityMeasure] [probability]) ++
+      (← Rule.ofLemmas ``HasBinomial.binomial
+        [``HasBinomial.isProbabilityMeasure] [probability]) ++
+      (← Rule.ofLemmas ``HasGaussian.gaussian
+        [``HasGaussian.isProbabilityMeasure] [← `(tactic| positivity)]) ++
       (← Rule.ofLemmas ``HasExponential.exponential
         [``HasExponential.isProbabilityMeasure] [← `(tactic| positivity)]) ++
       (← Rule.ofLemmas ``HasUniform.uniform

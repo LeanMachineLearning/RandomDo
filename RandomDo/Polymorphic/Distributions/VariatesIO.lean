@@ -18,7 +18,11 @@ This file defines the sampling monad `VariatesIO` and gives it the distributions
 samples. `VariatesIO` is the pseudorandom monad `PseudoRandT` whose state is a PCG-64 generator and
 whose base monad is `IO`, so that a computation can throw on invalid parameters. The generator
 produces uniform random bits, and the samplers of `Variates.Distributions` turn them into samples,
-with the algorithms of numpy's `Generator`.
+with the algorithms of NumPy's `Generator`.
+
+The samplers reject invalid probabilities, negative variances, nonpositive rates and empty
+intervals. For uniform draws, the integers in the interval must fit in `Int64` and the width of a
+real interval must be finite in `Float`. These limits do not restrict the corresponding measures.
 
 ## Main definitions
 
@@ -42,7 +46,8 @@ def VariatesIO.runWith {α : Type} [MeasurableSpace α] (prog : VariatesIO α) (
   PseudoRandT.runWithSeed (fun s ↦ PCG64.seed s) seed prog
 
 instance : HasGaussian VariatesIO Float Float Float where
-  gaussian μ v := normalOfVariance μ v
+  -- Variates rejects a negative sign bit, but both signed zeros denote variance zero.
+  gaussian μ v := normalOfVariance μ (if v == 0 then 0 else v)
 
 /-- `Variates.exponential` takes the mean `1 / r`. The rate `r` must be positive: at `r = 0`, the
 mean would be infinite, and `expMeasure 0` is the zero measure. -/
@@ -58,7 +63,10 @@ instance : HasUniformInterval VariatesIO Int where
   uniformInterval a b := uniformBoundedInt a b
 
 instance : HasUniformInterval VariatesIO Float where
-  uniformInterval a b := Variates.uniform a b
+  uniformInterval a b := do
+    -- Variates accepts equal endpoints, whereas the interval [a, a) is empty.
+    unless a < b do throw <| IO.userError s!"expected a < b, got {a} and {b}"
+    Variates.uniform a b
 
 instance : HasBernoulli VariatesIO Float where
   bernoulli p := return (← Variates.bernoulli p) == 1
@@ -66,4 +74,4 @@ instance : HasBernoulli VariatesIO Float where
 instance : HasBinomial VariatesIO Float where
   binomial n p := Variates.binomial n p
 
-instance : HasDistributions VariatesIO Float Float where
+instance : HasDistributions VariatesIO Float where

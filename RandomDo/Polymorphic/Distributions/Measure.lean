@@ -16,19 +16,17 @@ public import RandomDo.Utils.Probability.Distributions.Exponential
 /-!
 # Distributions on `Measure`
 
-This file gives the distributions of `RandomDo.Polymorphic.Distributions.Defs` on `Measure`, so that
-a polymorphic program read at `m := Measure` denotes the measure of its outputs. They are the
-distributions of Mathlib:
+For valid parameters the distributions in `RandomDo.Polymorphic.Distributions.Defs` agree with
+their counterparts in Mathlib. An invalid draw returns the zero measure. In a program this
+removes the mass of precisely the executions that reach the invalid draw.
 
-* `bernoulli` is `ProbabilityTheory.bernoulliMeasure`, and `binomial` is
-  `ProbabilityTheory.binomial`, with the probability clamped to `[0, 1]`.
-* `gaussian` is `ProbabilityTheory.gaussianReal`.
-* `exponential` is `ProbabilityTheory.expMeasure`.
-* `uniform` is `MeasureTheory.volume` conditioned on the set, or `ProbabilityTheory.uniformOn` on a
-  countable type, and `uniformInterval` is `uniform` on `[a, b)`.
-
-Each distribution is a probability measure or zero. The exponential distribution is a probability
-measure for a positive rate, and the uniform distribution on a real interval `[a, b)` for `a < b`.
+* `bernoulli` and `binomial` require a probability in `[0, 1]`.
+* `gaussian` takes a real mean and a real variance. A variance of zero gives a point mass
+  at the mean. A negative variance gives the zero measure.
+* `exponential` requires a positive rate.
+* `uniform` conditions volume on the given set, or counting measure on a countable type.
+  The set must have positive finite measure. `uniformInterval a b` uses `[a, b)`, which
+  is empty when `b ≤ a`.
 
 The `@[fun_prop]` lemmas prove measurability in the parameters, including the endpoints of
 `uniformInterval`. We do not consider measurability in the set argument of `uniform`.
@@ -42,64 +40,130 @@ open scoped NNReal
 
 variable {γ : Type*} [MeasurableSpace γ]
 
--- For Bernoulli and binomial draws with `p : unitInterval`, simplify the projection of `↑p`
--- back to `p` in verification conditions.
-attribute [vcgen_simp] Set.projIcc_val
-
 section Bernoulli
 
-/-- A probability outside `[0, 1]` is clamped to it. -/
 noncomputable instance : HasBernoulli Measure ℝ where
-  bernoulli p := bernoulliMeasure true false <| Set.projIcc 0 1 zero_le_one p
+  bernoulli p := if hp : p ∈ unitInterval then bernoulliMeasure true false ⟨p, hp⟩ else 0
 
-instance (p : ℝ) : IsProbabilityMeasure (HasBernoulli.bernoulli p : Measure Bool) :=
-  inferInstanceAs <| IsProbabilityMeasure (bernoulliMeasure true false _)
+lemma HasBernoulli.bernoulli_apply_univ (p : ℝ) :
+    (HasBernoulli.bernoulli p : Measure Bool) Set.univ = if p ∈ unitInterval then 1 else 0 := by
+  by_cases hp : p ∈ unitInterval <;> simp [HasBernoulli.bernoulli, hp]
+
+instance (p : ℝ) : IsZeroOrProbabilityMeasure (HasBernoulli.bernoulli p : Measure Bool) := by
+  simp only [HasBernoulli.bernoulli]
+  split <;> infer_instance
+
+-- Simplify before `simp` rewrites `Set.univ : Set Bool` to `{false, true}`.
+@[simp↓, vcgen_simp] lemma HasBernoulli.bernoulli_apply_univ_eq_one (p : ℝ) :
+    (HasBernoulli.bernoulli p : Measure Bool) Set.univ = 1 ↔ p ∈ unitInterval := by
+  simp [↓bernoulli_apply_univ]
+
+lemma HasBernoulli.isProbabilityMeasure {p : ℝ} (hp : p ∈ unitInterval) :
+    IsProbabilityMeasure (HasBernoulli.bernoulli p : Measure Bool) :=
+  ⟨(bernoulli_apply_univ_eq_one _).2 hp⟩
 
 @[fun_prop]
 lemma Measurable.bernoulli {p : γ → ℝ} (hp : Measurable p) :
     Measurable fun c ↦ (HasBernoulli.bernoulli (p c) : Measure Bool) :=
-  .bernoulliMeasure measurable_const measurable_const (by fun_prop)
+  (Measurable.dite (s := unitInterval) (f := ProbabilityTheory.bernoulliMeasure true false)
+    (g := fun _ ↦ 0) (by fun_prop) measurable_const measurableSet_Icc).comp hp
 
-@[simp, spec] lemma HasBernoulli.bernoulli_measure (p : ℝ) :
-    HasBernoulli.bernoulli p = bernoulliMeasure true false (Set.projIcc 0 1 zero_le_one p) := rfl
+@[simp] lemma HasBernoulli.bernoulli_of_notMem {p : ℝ} (hp : p ∉ unitInterval) :
+    (HasBernoulli.bernoulli p : Measure Bool) = 0 :=
+  dite_eq_right hp
+
+@[simp] lemma HasBernoulli.bernoulli_of_mem {p : ℝ} (hp : p ∈ unitInterval) :
+    HasBernoulli.bernoulli p = bernoulliMeasure true false ⟨p, hp⟩ :=
+  dite_eq_left hp
+
+@[spec] lemma HasBernoulli.bernoulli_measure (p : unitInterval) :
+    HasBernoulli.bernoulli (p : ℝ) = bernoulliMeasure true false p :=
+  bernoulli_of_mem p.property
 
 end Bernoulli
 
 section Binomial
 
-/-- A probability outside `[0, 1]` is clamped to it. -/
 noncomputable instance : HasBinomial Measure ℝ where
-  binomial n p := ProbabilityTheory.binomial n <| Set.projIcc 0 1 zero_le_one p
+  binomial n p := if hp : p ∈ unitInterval then ProbabilityTheory.binomial n ⟨p, hp⟩ else 0
 
-instance (n : ℕ) (p : ℝ) : IsProbabilityMeasure (HasBinomial.binomial n p : Measure ℕ) :=
-  inferInstanceAs <| IsProbabilityMeasure (ProbabilityTheory.binomial _ _)
+lemma HasBinomial.binomial_apply_univ (n : ℕ) (p : ℝ) :
+    (HasBinomial.binomial n p : Measure ℕ) Set.univ = if p ∈ unitInterval then 1 else 0 := by
+  by_cases hp : p ∈ unitInterval <;> simp [HasBinomial.binomial, hp]
+
+instance (n : ℕ) (p : ℝ) : IsZeroOrProbabilityMeasure (HasBinomial.binomial n p : Measure ℕ) := by
+  simp only [HasBinomial.binomial]
+  split <;> infer_instance
+
+@[simp, vcgen_simp] lemma HasBinomial.binomial_apply_univ_eq_one (n : ℕ) (p : ℝ) :
+    (HasBinomial.binomial n p : Measure ℕ) Set.univ = 1 ↔ p ∈ unitInterval := by
+  simp [binomial_apply_univ]
+
+lemma HasBinomial.isProbabilityMeasure {n : ℕ} {p : ℝ} (hp : p ∈ unitInterval) :
+    IsProbabilityMeasure (HasBinomial.binomial n p : Measure ℕ) :=
+  ⟨(binomial_apply_univ_eq_one _ _).2 hp⟩
 
 @[fun_prop]
 lemma Measurable.binomial {n : γ → ℕ} {p : γ → ℝ} (hn : Measurable n) (hp : Measurable p) :
-    Measurable fun c ↦ (HasBinomial.binomial (n c) (p c) : Measure ℕ) :=
-  measurable_binomial.comp (f := fun c ↦ (n c, Set.projIcc 0 1 zero_le_one (p c)))
-    (hn.prodMk (by fun_prop))
+    Measurable fun c ↦ (HasBinomial.binomial (n c) (p c) : Measure ℕ) := by
+  suffices Measurable fun t : ℕ × ℝ ↦ (HasBinomial.binomial t.1 t.2 : Measure ℕ) from
+    this.comp (hn.prodMk hp)
+  refine measurable_from_prod_countable_right fun k ↦ ?_
+  exact Measurable.dite (s := unitInterval) (f := ProbabilityTheory.binomial k)
+    (g := fun _ ↦ 0) (by fun_prop) measurable_const measurableSet_Icc
 
-@[simp, spec] lemma HasBinomial.binomial_measure (n : ℕ) (p : ℝ) :
-    HasBinomial.binomial n p = ProbabilityTheory.binomial n (Set.projIcc 0 1 zero_le_one p) := rfl
+@[simp] lemma HasBinomial.binomial_of_notMem (n : ℕ) {p : ℝ} (hp : p ∉ unitInterval) :
+    (HasBinomial.binomial n p : Measure ℕ) = 0 :=
+  dite_eq_right hp
+
+@[simp] lemma HasBinomial.binomial_of_mem (n : ℕ) {p : ℝ} (hp : p ∈ unitInterval) :
+    HasBinomial.binomial n p = ProbabilityTheory.binomial n ⟨p, hp⟩ :=
+  dite_eq_left hp
+
+@[spec] lemma HasBinomial.binomial_measure (n : ℕ) (p : unitInterval) :
+    HasBinomial.binomial n (p : ℝ) = ProbabilityTheory.binomial n p :=
+  binomial_of_mem n p.property
 
 end Binomial
 
 section Gaussian
 
-noncomputable instance : HasGaussian Measure ℝ ℝ≥0 ℝ where
-  gaussian μ v := gaussianReal μ v
+noncomputable instance : HasGaussian Measure ℝ ℝ ℝ where
+  gaussian μ v := if 0 ≤ v then gaussianReal μ v.toNNReal else 0
 
-instance (μ : ℝ) (v : ℝ≥0) : IsProbabilityMeasure (HasGaussian.gaussian μ v : Measure ℝ) :=
-  inferInstanceAs <| IsProbabilityMeasure (gaussianReal μ v)
+lemma HasGaussian.gaussian_apply_univ (μ v : ℝ) :
+    (HasGaussian.gaussian μ v : Measure ℝ) Set.univ = if 0 ≤ v then 1 else 0 := by
+  by_cases hv : 0 ≤ v <;> simp [HasGaussian.gaussian, hv]
+
+instance (μ v : ℝ) : IsZeroOrProbabilityMeasure (HasGaussian.gaussian μ v : Measure ℝ) := by
+  simp only [HasGaussian.gaussian]
+  split <;> infer_instance
+
+@[simp, vcgen_simp] lemma HasGaussian.gaussian_apply_univ_eq_one (μ v : ℝ) :
+    (HasGaussian.gaussian μ v : Measure ℝ) Set.univ = 1 ↔ 0 ≤ v := by
+  simp [gaussian_apply_univ]
+
+lemma HasGaussian.isProbabilityMeasure {μ v : ℝ} (hv : 0 ≤ v) :
+    IsProbabilityMeasure (HasGaussian.gaussian μ v : Measure ℝ) :=
+  ⟨(gaussian_apply_univ_eq_one _ _).2 hv⟩
 
 @[fun_prop]
-lemma Measurable.gaussian {μ : γ → ℝ} {v : γ → ℝ≥0} (hμ : Measurable μ) (hv : Measurable v) :
+lemma Measurable.gaussian {μ v : γ → ℝ} (hμ : Measurable μ) (hv : Measurable v) :
     Measurable fun c ↦ (HasGaussian.gaussian (μ c) (v c) : Measure ℝ) :=
-  measurable_gaussianReal.comp (hμ.prodMk hv)
+  Measurable.ite (measurableSet_le measurable_const hv)
+    (measurable_gaussianReal.comp (hμ.prodMk hv.real_toNNReal)) measurable_const
 
-@[simp, spec] lemma HasGaussian.gaussian_measure (μ : ℝ) (v : ℝ≥0) :
-    HasGaussian.gaussian μ v = gaussianReal μ v := rfl
+@[simp] lemma HasGaussian.gaussian_of_neg (μ : ℝ) {v : ℝ} (hv : v < 0) :
+    (HasGaussian.gaussian μ v : Measure ℝ) = 0 :=
+  ite_eq_right hv.not_ge
+
+@[simp] lemma HasGaussian.gaussian_of_nonneg (μ : ℝ) {v : ℝ} (hv : 0 ≤ v) :
+    HasGaussian.gaussian μ v = gaussianReal μ v.toNNReal :=
+  ite_eq_left hv
+
+@[spec] lemma HasGaussian.gaussian_measure (μ : ℝ) (v : ℝ≥0) :
+    HasGaussian.gaussian μ (v : ℝ) = gaussianReal μ v := by
+  simp
 
 end Gaussian
 
@@ -208,4 +272,4 @@ lemma Measurable.uniformInterval_of_countable [MeasurableSpace α] [Countable α
 
 end UniformInterval
 
-noncomputable instance : HasDistributions Measure ℝ ℝ≥0 where
+noncomputable instance : HasDistributions Measure ℝ where

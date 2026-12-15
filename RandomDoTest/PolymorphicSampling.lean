@@ -25,16 +25,14 @@ namespace Test.Polymorphic
 -- Without `open Distributions`, `gaussian` is not the function of `HasGaussian`.
 /-- error: Unknown identifier `gaussian` -/
 #guard_msgs in
-noncomputable example : MeasureTheory.Measure ℝ := gaussian (0 : ℝ) (1 : NNReal)
+noncomputable example : MeasureTheory.Measure ℝ := gaussian (0 : ℝ) (1 : ℝ)
 
 open Lean.Elab.Command MeasureTheory ProbabilityTheory Distributions
-
-open scoped Scalar
 
 universe v
 
 variable {m : (α : Type) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
-  {R V : Type} [ScalarArith R] [ScalarArith V]
+  {R : Type} [ScalarArith R]
 
 def logPolymorphic {α : Type} [MeasurableSpace α] [Lean.ToMessageData α] (prog : VariatesIO α) :
     CommandElabM Unit := do
@@ -43,54 +41,58 @@ def logPolymorphic {α : Type} [MeasurableSpace α] [Lean.ToMessageData α] (pro
   Lean.logInfo m!"x = {x}"
   Lean.logInfo m!"y (seed 42) = {y}"
 
-def sumTwo [HasGaussian m R V R] : m R := rdo
-  let x ← gaussian (m := m) (0 : R) (1 : V)
-  let y ← gaussian (m := m) (0 : R) (1 : V)
+def sumTwo [HasGaussian m R R R] : m R := rdo
+  let x ← gaussian (0 : R) (1 : R)
+  let y ← gaussian (0 : R) (1 : R)
   return x + y
 
-example : sumTwo (m := Measure) (R := ℝ) (V := NNReal) = (rdo
+example : sumTwo (m := Measure) (R := ℝ) = (rdo
       let x ← gaussianReal 0 1
       let y ← gaussianReal 0 1
-      return x + y : Measure ℝ) :=
-  rfl
+      return x + y : Measure ℝ) := by
+  simp [sumTwo]
 
-run_cmd logPolymorphic (sumTwo (m := VariatesIO) (R := Float) (V := Float))
+run_cmd logPolymorphic (sumTwo (m := VariatesIO) (R := Float))
 
-def unfoldSumTwo [HasGaussian m R V R] : m R := rdo
-  let y ← sumTwo (m := m) (V := V)
-  let x ← gaussian (m := m) (0 : R) (1 : V)
+def unfoldSumTwo [HasGaussian m R R R] : m R := rdo
+  let y ← sumTwo
+  let x ← gaussian (0 : R) (1 : R)
   return x + y
 
-example : IsProbabilityMeasure (unfoldSumTwo (m := Measure) (R := ℝ) (V := NNReal)) := by
+example : IsProbabilityMeasure (unfoldSumTwo (m := Measure) (R := ℝ)) := by
   rdo_prob
 
-run_cmd logPolymorphic (unfoldSumTwo (m := VariatesIO) (R := Float) (V := Float))
+run_cmd logPolymorphic (unfoldSumTwo (m := VariatesIO) (R := Float))
 
-def centred [HasGaussian m R V R] (c : R) : m R := rdo
-  let x ← gaussian (m := m) c (1 : V)
+def centred [HasGaussian m R R R] (c : R) : m R := rdo
+  let x ← gaussian c (1 : R)
   return x
 
-example : centred (m := Measure) (R := ℝ) (V := NNReal) = Test.RDoMeasurable.centred := rfl
+example : centred (m := Measure) (R := ℝ) = Test.RDoMeasurable.centred := by
+  funext c
+  simp [centred, Test.RDoMeasurable.centred]
 
-example : Measurable (centred (m := Measure) (R := ℝ) (V := NNReal)) := by rdo_measurable
+example : Measurable (centred (m := Measure) (R := ℝ)) := by rdo_measurable
 
-run_cmd logPolymorphic (centred (m := VariatesIO) (R := Float) (V := Float) 20)
+run_cmd logPolymorphic (centred (m := VariatesIO) (R := Float) 20)
 
-def branchOn [LT R] [DecidableLT R] [HasGaussian m R V R] (c : R) : m R := rdo
+def branchOn [LT R] [DecidableLT R] [HasGaussian m R R R] (c : R) : m R := rdo
   if 0 < c then
-    let x ← gaussian (m := m) c (1 : V)
+    let x ← gaussian c (1 : R)
     return x
   else
-    let x ← gaussian (m := m) (0 : R) (1 : V)
+    let x ← gaussian (0 : R) (1 : R)
     return x
 
-example : branchOn (m := Measure) (R := ℝ) (V := NNReal) = Test.RDoMeasurable.branchOn := rfl
+example : branchOn (m := Measure) (R := ℝ) = Test.RDoMeasurable.branchOn := by
+  funext c
+  simp [branchOn, Test.RDoMeasurable.branchOn]
 
-example : Measurable (branchOn (m := Measure) (R := ℝ) (V := NNReal)) := by rdo_measurable
+example : Measurable (branchOn (m := Measure) (R := ℝ)) := by rdo_measurable
 
-run_cmd logPolymorphic (branchOn (m := VariatesIO) (R := Float) (V := Float) 20)
+run_cmd logPolymorphic (branchOn (m := VariatesIO) (R := Float) 20)
 
-run_cmd logPolymorphic (branchOn (m := VariatesIO) (R := Float) (V := Float) (-1))
+run_cmd logPolymorphic (branchOn (m := VariatesIO) (R := Float) (-1))
 
 def coin [HasBernoulli m R] (p : R) : m Bool := rdo
   let b ← bernoulli (m := m) p
@@ -123,16 +125,16 @@ example : IsProbabilityMeasure (twoCoins (m := Measure) (1 / 2 : ℝ)) := by rdo
 
 run_cmd logPolymorphic (twoCoins (m := VariatesIO) (0.5 : Float))
 
-def ex1 [HasGaussian m R V R] : m R := rdo
+def ex1 [HasGaussian m R R R] : m R := rdo
   let mut x : R := 0
   for _ in List.range 1000 rdo
-    let y ← gaussian (m := m) (0 : R) (1 : V)
+    let y ← gaussian (0 : R) (1 : R)
     x := x + y
   return x
 
-example : IsProbabilityMeasure (ex1 (m := Measure) (R := ℝ) (V := NNReal)) := by rdo_prob
+example : IsProbabilityMeasure (ex1 (m := Measure) (R := ℝ)) := by rdo_prob
 
-run_cmd logPolymorphic (ex1 (m := VariatesIO) (R := Float) (V := Float))
+run_cmd logPolymorphic (ex1 (m := VariatesIO) (R := Float))
 
 -- The other distributions. On `Measure`, each one is a probability measure for valid parameters.
 
@@ -183,8 +185,7 @@ def successes [HasBinomial m R] (p : R) : m ℕ := rdo
   let k ← binomial (m := m) 10 p
   return k
 
-example : IsProbabilityMeasure (binomial (m := Measure) 10 (1 / 2 : ℝ)) :=
-  isProbabilityMeasure_binomial
+example : IsProbabilityMeasure (binomial (m := Measure) 10 (1 / 2 : ℝ)) := by rdo_prob
 
 example : Measurable (successes (m := Measure) (R := ℝ)) := by rdo_measurable
 
@@ -192,12 +193,12 @@ run_cmd logPolymorphic (successes (m := VariatesIO) (0.5 : Float))
 
 -- A program drawing from several distributions asks for them at once with `HasDistributions`.
 
-def mixture [HasDistributions m R V] (p : R) : m R := rdo
+def mixture [HasDistributions m R] (p : R) : m R := rdo
   let b ← bernoulli (m := m) p
   let u ← uniformInterval (m := m) (1 : R) 2
   let k ← binomial (m := m) 3 p
   if b then
-    let x ← gaussian (m := m) u (1 : V)
+    let x ← gaussian u (1 : R)
     return x + k
   else
     let x ← exponential (m := m) u
