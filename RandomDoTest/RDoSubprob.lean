@@ -233,6 +233,45 @@ noncomputable def sumAsserted (xs : List ℕ) : Measure ℕ := rdo
 
 example (xs : List ℕ) : sumAsserted xs Set.univ ≤ 1 := by rdo_subprob
 
+set_option experimental.intrinsic true in
+/-- A `while` loop with an invariant only, and a draw in its body. -/
+noncomputable def walkToAnnotated (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  while s < c invariant _ => atLeast 1 rdo
+    let x ← gaussianReal 1 1
+    s := s + x
+  return s
+
+example (c : ℝ) : walkToAnnotated c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+set_option experimental.intrinsic true in
+/-- A `while` loop with a decreasing measure only. -/
+noncomputable def countdownVariant (n : ℕ) : Measure ℕ := rdo
+  let mut remaining := n
+  while remaining > 0
+    decreasing remaining
+  rdo
+    remaining := remaining - 1
+  return remaining
+
+example (n : ℕ) : countdownVariant n Set.univ ≤ 1 := by rdo_subprob
+
+set_option experimental.intrinsic true in
+/-- A `for h : x in xs` loop with an invariant, and a draw in its body. -/
+noncomputable def walkMemAnnotated (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  for h : i in List.range 3 invariant _ _ => atLeast 1 rdo
+    let k : Fin 3 := ⟨i, List.mem_range.mp h⟩
+    let x ← gaussianReal (k + c : ℝ) 1
+    s := s + x
+  return s
+
+example (c : ℝ) : walkMemAnnotated c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
 /-! ## Looking through definitions, and the `fuel` argument -/
 
 noncomputable def layerOne (c : ℝ) : Measure ℝ := twoStep c
