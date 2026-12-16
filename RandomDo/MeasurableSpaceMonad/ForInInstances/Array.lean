@@ -114,3 +114,36 @@ namespace Array
     mForIn xs.toList b f = mForIn xs b f := mForIn'_toList
 
 end Array
+
+variable {n : ℕ}
+
+namespace Std.Internal
+
+@[simp, grind =] theorem ForIn.toList_vector (xs : Vector α n) :
+    ForIn.toList xs = xs.toList :=
+  ForIn.toList_array xs.toArray
+
+instance : LawfulMemForInId (Vector α n) α where
+  mem_toList_iff {_a _xs} := by rw [ForIn.toList_vector, Vector.mem_toList_iff]
+
+end Std.Internal
+
+namespace MeasureTheory.Internal
+
+open Std.Internal
+
+instance : PureMeasurableSpaceForIn' m (Array α) α where
+  mForIn'_eq xs init f := by cases xs; simp
+
+instance : PureMeasurableSpaceForIn m (Array α) α where
+  mForIn_eq xs init f := by rw [ForIn.toList_array, Array.mForIn_toList]
+
+instance : PureMeasurableSpaceForIn' m (Vector α n) α where
+  mForIn'_eq xs init f :=
+    PureMeasurableSpaceForIn'.mForIn'_eq xs.toArray init
+      (fun a ha ↦ f a ((Vector.mem_toArray_iff a xs).mp ha))
+
+instance : PureMeasurableSpaceForIn m (Vector α n) α where
+  mForIn_eq xs init f := PureMeasurableSpaceForIn.mForIn_eq xs.toArray init f
+
+end MeasureTheory.Internal
