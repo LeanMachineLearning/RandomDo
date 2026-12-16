@@ -103,13 +103,13 @@ example : IsProbabilityMeasure (coin (m := Measure) (1 / 2 : ℝ)) := by rdo_pro
 run_cmd logPolymorphic (coin (m := VariatesIO) (0.5 : Float))
 
 /--
-error: expected 0 ≤ p ≤ 1, got 2.000000
+error: p < 0, p > 1 or p is NaN
 -/
 #guard_msgs in
 run_cmd logPolymorphic (coin (m := VariatesIO) (2 : Float))
 
 /--
-error: expected 0 ≤ p ≤ 1, got -1.000000
+error: p < 0, p > 1 or p is NaN
 -/
 #guard_msgs in
 run_cmd logPolymorphic (coin (m := VariatesIO) (-1 : Float))
@@ -148,11 +148,18 @@ example : Measurable (waitingTime (m := Measure) (R := ℝ)) := by rdo_measurabl
 
 run_cmd logPolymorphic (waitingTime (m := VariatesIO) (2 : Float))
 
+-- The mean `1 / r` is infinite at `r = 0` and negative at `r < 0`, which Variates rejects.
 /--
-error: expected 0 < r, got 0.000000
+error: scale is NaN or infinite
 -/
 #guard_msgs in
 run_cmd logPolymorphic (waitingTime (m := VariatesIO) (0 : Float))
+
+/--
+error: scale < 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (waitingTime (m := VariatesIO) (-1 : Float))
 
 def uniformUnit [HasUniformInterval m R] : m R := rdo
   let x ← uniformInterval (m := m) (0 : R) 1
@@ -189,6 +196,45 @@ example : IsProbabilityMeasure (binomial (m := Measure) 10 (1 / 2 : ℝ)) :=
 example : Measurable (successes (m := Measure) (R := ℝ)) := by rdo_measurable
 
 run_cmd logPolymorphic (successes (m := VariatesIO) (0.5 : Float))
+
+def failures [HasGeometric m R] (p : R) : m ℕ := rdo
+  let k ← geometric (m := m) p
+  return k
+
+example : IsProbabilityMeasure (failures (m := Measure) (1 / 2 : ℝ)) := by rdo_prob
+
+example : Measurable (failures (m := Measure) (R := ℝ)) := by rdo_measurable
+
+run_cmd logPolymorphic (failures (m := VariatesIO) (0.5 : Float))
+
+-- With `p = 1`, the first trial succeeds, so that there is no failure.
+/-- info: x = 0
+---
+info: y (seed 42) = 0 -/
+#guard_msgs in
+run_cmd logPolymorphic (failures (m := VariatesIO) (1 : Float))
+
+/--
+error: p <= 0, p > 1 or p contains NaNs
+-/
+#guard_msgs in
+run_cmd logPolymorphic (failures (m := VariatesIO) (0 : Float))
+
+def arrivals [HasPoisson m R] (r : R) : m ℕ := rdo
+  let k ← poisson (m := m) r
+  return k
+
+example : IsProbabilityMeasure (arrivals (m := Measure) (3 : ℝ)) := by rdo_prob
+
+example : Measurable (arrivals (m := Measure) (R := ℝ)) := by rdo_measurable
+
+run_cmd logPolymorphic (arrivals (m := VariatesIO) (3 : Float))
+
+/--
+error: lam < 0 or lam is NaN
+-/
+#guard_msgs in
+run_cmd logPolymorphic (arrivals (m := VariatesIO) (-1 : Float))
 
 -- A program drawing from several distributions asks for them at once with `HasDistributions`.
 

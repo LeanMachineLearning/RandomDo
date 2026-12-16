@@ -11,12 +11,14 @@ public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.Lift
 public import RandomDo.MeasurableSpaceMonad.List
+public import RandomDo.Polymorphic.Arith
 public import RandomDo.Polymorphic.Distributions.Defs
 public import RandomDo.Polymorphic.Distributions.Measure
 public import RandomDo.Polymorphic.Distributions.VariatesIO
 public import RandomDo.Polymorphic.Scalar.Defs
 public import RandomDo.Polymorphic.Scalar.Float
 public import RandomDo.Polymorphic.Scalar.Real
+public import RandomDo.Polymorphic.UFunc
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
 public import RandomDo.Tactic.Core
@@ -38,6 +40,8 @@ public import RandomDo.Utils.Probability.Distributions.Bernoulli
 public import RandomDo.Utils.Probability.Distributions.Binomial
 public import RandomDo.Utils.Probability.Distributions.Exponential
 public import RandomDo.Utils.Probability.Distributions.Gamma
+public import RandomDo.Utils.Probability.Distributions.Geometric
+public import RandomDo.Utils.Probability.Distributions.Poisson
 public import RandomDo.Utils.Probability.Kernel.MeasurableLIntegral
 public import RandomDo.Utils.Probability.Kernel.WithDensity
 public import RandomDo.WP.ForIn

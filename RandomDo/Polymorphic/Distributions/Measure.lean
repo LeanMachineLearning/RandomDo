@@ -12,6 +12,8 @@ public import RandomDo.Utils.Probability.ConditionalProbability
 public import RandomDo.Utils.Probability.Distributions.Bernoulli
 public import RandomDo.Utils.Probability.Distributions.Binomial
 public import RandomDo.Utils.Probability.Distributions.Exponential
+public import RandomDo.Utils.Probability.Distributions.Geometric
+public import RandomDo.Utils.Probability.Distributions.Poisson
 
 /-!
 # Distributions on `Measure`
@@ -20,8 +22,10 @@ This file gives the distributions of `RandomDo.Polymorphic.Distributions.Defs` o
 a polymorphic program read at `m := Measure` denotes the measure of its outputs. They are the
 distributions of Mathlib:
 
-* `bernoulli` is `ProbabilityTheory.bernoulliMeasure`, and `binomial` is
-  `ProbabilityTheory.binomial`, with the probability clamped to `[0, 1]`.
+* `bernoulli` is `ProbabilityTheory.bernoulliMeasure`, `binomial` is `ProbabilityTheory.binomial`
+  and `geometric` is `ProbabilityTheory.geometricMeasure`, with the probability clamped to
+  `[0, 1]`.
+* `poisson` is `ProbabilityTheory.poissonMeasure`, with a negative rate clamped to `0`.
 * `gaussian` is `ProbabilityTheory.gaussianReal`.
 * `exponential` is `ProbabilityTheory.expMeasure`.
 * `uniform` is `MeasureTheory.volume` conditioned on the set, or `ProbabilityTheory.uniformOn` on a
@@ -84,6 +88,44 @@ lemma Measurable.binomial {n : γ → ℕ} {p : γ → ℝ} (hn : Measurable n) 
     HasBinomial.binomial n p = ProbabilityTheory.binomial n (Set.projIcc 0 1 zero_le_one p) := rfl
 
 end Binomial
+
+section Geometric
+
+/-- A probability outside `[0, 1]` is clamped to it. -/
+noncomputable instance : HasGeometric Measure ℝ where
+  geometric p := geometricMeasure <| Set.projIcc 0 1 zero_le_one p
+
+instance (p : ℝ) : IsProbabilityMeasure (HasGeometric.geometric p : Measure ℕ) :=
+  inferInstanceAs <| IsProbabilityMeasure (geometricMeasure _)
+
+@[fun_prop]
+lemma Measurable.geometric {p : γ → ℝ} (hp : Measurable p) :
+    Measurable fun c ↦ (HasGeometric.geometric (p c) : Measure ℕ) :=
+  measurable_geometricMeasure.comp (by fun_prop)
+
+@[simp, spec] lemma HasGeometric.geometric_measure (p : ℝ) :
+    HasGeometric.geometric p = geometricMeasure (Set.projIcc 0 1 zero_le_one p) := rfl
+
+end Geometric
+
+section Poisson
+
+/-- A negative rate is clamped to `0`. -/
+noncomputable instance : HasPoisson Measure ℝ where
+  poisson r := poissonMeasure r.toNNReal
+
+instance (r : ℝ) : IsProbabilityMeasure (HasPoisson.poisson r : Measure ℕ) :=
+  inferInstanceAs <| IsProbabilityMeasure (poissonMeasure _)
+
+@[fun_prop]
+lemma Measurable.poisson {r : γ → ℝ} (hr : Measurable r) :
+    Measurable fun c ↦ (HasPoisson.poisson (r c) : Measure ℕ) :=
+  measurable_poissonMeasure.comp hr.real_toNNReal
+
+@[simp, spec] lemma HasPoisson.poisson_measure (r : ℝ) :
+    HasPoisson.poisson r = poissonMeasure r.toNNReal := rfl
+
+end Poisson
 
 section Gaussian
 
