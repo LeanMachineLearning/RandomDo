@@ -21,4 +21,4 @@ imitating NumPy's `Generator.binomial`. It throws unless `0 ≤ p ≤ 1`.
 open Variates
 
 instance : HasBinomial VariatesIO Float where
-  binomial n p := (Variates.binomial n p).sample
+  binomial n p := (binomial n p).sample

@@ -30,4 +30,4 @@ instance : HasUniformInterval VariatesIO Int where
   uniformInterval a b := (uniformBoundedInt a b).sample
 
 instance : HasUniformInterval VariatesIO Float where
-  uniformInterval a b := (Variates.uniform a b).sample
+  uniformInterval a b := (uniform a b).sample

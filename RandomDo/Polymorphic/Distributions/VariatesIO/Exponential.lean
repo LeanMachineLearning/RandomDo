@@ -22,4 +22,4 @@ open Variates
 
 /-- `Variates.exponential` takes the mean `1 / r`. Its check rejects a rate that is not positive. -/
 instance : HasExponential VariatesIO Float Float where
-  exponential r := (Variates.exponential (1 / r)).sample
+  exponential r := (exponential (1 / r)).sample

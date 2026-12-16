@@ -23,4 +23,4 @@ open Variates
 /-- `Variates.geometric` counts the trials up to the first success, as numpy, and `HasGeometric`
 the failures before it, as Mathlib's `geometricMeasure`: the sample is one less. -/
 instance : HasGeometric VariatesIO Float where
-  geometric p := return (← Variates.geometric p) - 1
+  geometric p := return (← geometric p) - 1
