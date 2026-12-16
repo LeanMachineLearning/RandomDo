@@ -10,7 +10,7 @@ module
 # Typeclasses for polymorphic special functions
 
 `HasExp`, `HasLog` and `HasSqrt` give the functions `exp`, `log` and `sqrt` of polymorphic `rdo`
-programs, on scalars and on vectors. Like `Arith`, they have no axioms.
+This file defines typeclasses `HasExp`, `HasLog` and `HasSqrt` for defining polymorphic `exp`, `log` and `sqrt` on a type. It has no axioms so that (for example) `ℝ` and `Float` are both instances. 
 -/
 
 @[expose] public section
