@@ -10,7 +10,7 @@ public meta import Mathlib.Tactic.Positivity
 public meta import RandomDo.Tactic.RDoMeasurable
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
-public import RandomDo.Polymorphic.Distributions.Measure
+public import RandomDo.Polymorphic.Distributions.Measure.Distributions
 
 /-!
 # The `rdo_prob` tactic
@@ -85,6 +85,10 @@ def probSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
         [``HasBernoulli.isProbabilityMeasure] [probability]) ++
       (← Rule.ofLemmas ``HasBinomial.binomial
         [``HasBinomial.isProbabilityMeasure] [probability]) ++
+      (← Rule.ofLemmas ``HasGeometric.geometric
+        [``HasGeometric.isProbabilityMeasure] [probability]) ++
+      (← Rule.ofLemmas ``HasPoisson.poisson
+        [``HasPoisson.isProbabilityMeasure] [← `(tactic| positivity)]) ++
       (← Rule.ofLemmas ``HasGaussian.gaussian
         [``HasGaussian.isProbabilityMeasure] [← `(tactic| positivity)]) ++
       (← Rule.ofLemmas ``HasExponential.exponential

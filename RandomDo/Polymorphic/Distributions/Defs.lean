@@ -16,6 +16,12 @@ element of `m α`, where `α` is the type of the samples. On `Measure`, these fu
 distributions of Mathlib for valid parameters and the zero measure otherwise. On `VariatesIO`,
 these functions are pseudorandom samplers for valid parameters and throw an error otherwise.
 
+The functions `HasGaussian.gaussian`, `HasExponential.exponential`, `HasUniform.uniform`,
+`HasUniformInterval.uniformInterval`, `HasBernoulli.bernoulli`, `HasBinomial.binomial`,
+`HasGeometric.geometric` and `HasPoisson.poisson` are not exported to the root namespace, so that
+they do not clash with the distributions of Mathlib or the samplers of Variates. Instead, they are
+exported in the namespace `Distributions` of this file.
+
 ## Main definitions
 
 * `HasGaussian`: the Gaussian distribution of given mean and nonnegative variance.
@@ -24,6 +30,11 @@ these functions are pseudorandom samplers for valid parameters and throw an erro
 * `HasUniformInterval`: the uniform distribution on an interval `[a, b)`.
 * `HasBernoulli`: the Bernoulli distribution of given probability.
 * `HasBinomial`: the binomial distribution of given number of trials and probability.
+* `HasGeometric`: the geometric distribution of given positive probability, of the number of
+  failures before the first success.
+* `HasPoisson`: the Poisson distribution of given nonnegative rate.
+* `HasDistributions`: all these distributions on a type of scalars, except `HasUniform`, so that a
+  program asks for them at once.
 
 ## Implementation details
 
@@ -55,6 +66,13 @@ If the output of `uniformInterval 0 1` were in a type modelling `ℝ` or `[0,1]`
 parameter of `gaussian` expected a type modelling `ℝ≥0`, then using the output `v` of
 `uniformInterval` as the variance of `gaussian` would require a polymorphic type conversion
 (possibly requiring a proof of validity) which is hard to accommodate.
+
+`HasBernoulli`, `HasBinomial`, `HasGeometric`, `HasPoisson` and `HasDistributions` take a monad on
+`Type` rather than on `Type u`, as their samples are in `Bool` or `ℕ`.
+
+There is no instance from the seven parent classes to `HasDistributions`: with the projections to
+the parent classes, it would make instance search loop. Each monad declares its instance with an
+empty `where`.
 -/
 
 @[expose] public section
@@ -118,12 +136,31 @@ class HasUniformInterval (R : Type u) [MeasurableSpace R] where
   /-- Draw a sample uniformly in `[a, b)`. -/
   uniformInterval (a b : R) : m R
 
+/-- A typeclass for measurable space monads that can draw from a geometric distribution.
+
+`R` should be an appropriate "model" of the reals (`ℝ`, `Float`, etc.). The distribution
+should only be valid for `0 < p ≤ 1`.
+-/
+class HasGeometric (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type*) where
+  /-- Draw the number of failures before the first success in independent trials of success
+  probability `p ∈ (0, 1]`. -/
+  geometric (p : R) : m ℕ
+
+/-- A typeclass for measurable space monads that can draw from a Poisson distribution.
+
+`R` should be an appropriate "model" of the reals (`ℝ`, `Float`, etc.). The distribution
+should only be valid for `r ∈ [0, ∞)`. For `r = 0`, it corresponds to `dirac 0`.
+-/
+class HasPoisson (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type*) where
+  /-- Draw a sample from a Poisson distribution of rate `r`. -/
+  poisson (r : R) : m ℕ
+
 /-- A typeclass for measurable space monads that can draw from each distribution of this file but
 `HasUniform`, which a sampler cannot provide on an arbitrary set. All parameters except the
 number of binomial trials are in `R`, so a draw can be used directly as a Gaussian variance. -/
 class HasDistributions (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type)
     [MeasurableSpace R] extends HasGaussian m R R R, HasExponential m R R, HasUniformInterval m R,
-    HasBernoulli m R, HasBinomial m R
+    HasBernoulli m R, HasBinomial m R, HasGeometric m R, HasPoisson m R
 
 namespace Distributions
 
@@ -138,5 +175,9 @@ export HasExponential (exponential)
 export HasUniform (uniform)
 
 export HasUniformInterval (uniformInterval)
+
+export HasGeometric (geometric)
+
+export HasPoisson (poisson)
 
 end Distributions
