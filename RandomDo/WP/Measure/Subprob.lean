@@ -42,8 +42,8 @@ specification takes apart. Its hypothesis is `SubprobLeaf μ` rather than `μ Se
 `rdo`, which would apply this specification again to the same program.
 
 The `for` loops are covered for the containers with an instance of
-`MeasureTheory.Internal.PureMeasurableSpaceForIn`, as for the specifications of `vcgen`: lists, but
-not arrays and vectors.
+`MeasureTheory.Internal.PureMeasurableSpaceForIn`, as for the specifications of `vcgen`: lists,
+arrays and vectors.
 
 The invariants, the termination measures and the assertions written in a program bear on the
 property that the program is verified for, not on its mass. Their specifications here ignore them:

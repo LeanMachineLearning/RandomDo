@@ -37,9 +37,10 @@ The tactic is a macro, with three auxiliary tactics. On a goal `μ Set.univ ≤ 
 unfolds the definitions heading `μ` (`rdo_subprob_unfold`), trying again after each of them, until
 a construct of `rdo` heads `μ`, and then runs `rdo_subprob`. It never runs `vcgen` on a program
 already headed by a construct of `rdo`: the specification of the draws applies to such a program
-only when no other specification takes it apart, as a loop over an array, and would apply again to
-the same program. Each call of `rdo_subprob` thus runs on a smaller program, or on a program with a
-definition unfolded, and the tactic terminates.
+only when no other specification takes it apart, as a loop over a container without an instance of
+`MeasureTheory.Internal.PureMeasurableSpaceForIn`, and would apply again to the same program. Each
+call of `rdo_subprob` thus runs on a smaller program, or on a program with a definition unfolded,
+and the tactic terminates.
 
 The specifications of `RandomDo.WP.Measure.Subprob` are registered with `vcgen` in the scope
 `RDo.Subprob`, which `rdo_subprob` opens around `vcgen`. Global, they would replace
@@ -75,8 +76,8 @@ is, a goal `prog Set.univ ≤ 1`, without asking its loops to terminate. It clos
 `prob_le_one` or with a hypothesis, unfolds the programs defined elsewhere, and hands back the goals
 it cannot prove, as the measurability of what follows each draw.
 
-It proves the `for` loops over lists and the `while` and `repeat` loops, but not the `for` loops
-over arrays and vectors, whose mass it hands back.
+It proves the `for` loops over lists, arrays and vectors, and the `while` and `repeat` loops,
+annotated or not.
 
 * `rdo_subprob (fuel := n)` looks through up to `n` definitions heading each program, `8` by
   default. -/
