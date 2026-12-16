@@ -2,6 +2,21 @@
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: David Ledvinka
+
+This file contains code copied from Lean 4 (https://github.com/leanprover/lean4, v4.37.0-rc1) and
+modified to work with measurable space monads. The original code is in the following files of the
+`src` directory of Lean 4, with the notices below:
+* `Lean/Elab/Do/Basic.lean`
+* `Lean/Elab/BuiltinDo/Let.lean`
+* `Lean/Elab/Tactic/Do/Contract.lean`
+
+Copyright (c) 2025 Lean FRO LLC. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sebastian Graf
+
+Copyright (c) 2026 Lean FRO, LLC. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sebastian Graf
 -/
 module
 
