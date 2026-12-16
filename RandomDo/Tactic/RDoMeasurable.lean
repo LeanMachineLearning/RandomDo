@@ -101,7 +101,7 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
   let finite ← `(tactic| (intros; first
     | exact measure_ne_top _ _
     | solve_by_elim only [*]
-    | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob $cfg
+    | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob [$ids,*]
        all_goals $self:tactic
        done)))
   let setOf ← `(tactic| (apply Measurable.setOf; fun_prop))

@@ -10,8 +10,8 @@ set_option linter.style.header false
 `rdo_subprob` proves that an `rdo` program has mass at most `1` with `vcgen`, and hands back the
 measurability of what follows each draw. The tests here close these goals with `rdo_measurable`,
 or show them with `#guard_msgs`. There is one test per construct of `rdo`, and tests of the
-hypotheses used, of the definitions looked through, of the `fuel` argument, of the programs that
-`rdo_subprob` does not prove, and of the scope of its specifications.
+hypotheses used, of the definitions looked through, of the names given to the tactic, of the
+programs that `rdo_subprob` does not prove, and of the scope of its specifications.
 -/
 
 open MeasureTheory ProbabilityTheory Distributions Std.WP MeasureTheory.WP ExpectationBounds
@@ -331,7 +331,7 @@ example (c : ℝ) : walkForArrayAnnotated c Set.univ ≤ 1 := by
   rdo_subprob
   all_goals rdo_measurable
 
-/-! ## Looking through definitions, and the `fuel` argument -/
+/-! ## Looking through definitions -/
 
 noncomputable def layerOne (c : ℝ) : Measure ℝ := twoStep c
 
@@ -339,11 +339,6 @@ noncomputable def layerTwo : ℝ → Measure ℝ := layerOne
 
 example (c : ℝ) : layerTwo c Set.univ ≤ 1 := by
   rdo_subprob
-  all_goals rdo_measurable
-
-example (c : ℝ) : layerTwo c Set.univ ≤ 1 := by
-  fail_if_success rdo_subprob (fuel := 2)
-  rdo_subprob (fuel := 3)
   all_goals rdo_measurable
 
 /-- A definition inside a program. -/
@@ -376,6 +371,47 @@ example (c : ℝ) : shiftKernel c Set.univ ≤ 1 := by
 
 example (c : ℝ) : twoStepKernel c Set.univ ≤ 1 := by
   rdo_subprob
+  all_goals rdo_measurable
+
+/-! ## Names given to `rdo_subprob` -/
+
+/-- A program that `rdo_subprob` cannot look through. -/
+noncomputable irreducible_def blackBox (c : ℝ) : Measure ℝ := gaussianReal c 1
+
+theorem blackBox_le_one (c : ℝ) : blackBox c Set.univ ≤ 1 := by
+  rw [blackBox_def]
+  exact prob_le_one
+
+theorem blackBox_spec (c : ℝ) : ⦃ atMost 1 ⦄ blackBox c ⦃ fun _ ↦ atMost 1 ⦄ :=
+  (Measure.apply_univ_le_one_iff_triple _).1 (blackBox_le_one c)
+
+-- Without a name, the mass of `blackBox` is handed back.
+/--
+error: unsolved goals
+case vc1
+c : ℝ
+hm : Measurable blackBox
+a✝ : ℝ
+⊢ (blackBox a✝) Set.univ ≤ 1
+-/
+#guard_msgs in
+example (c : ℝ) (hm : Measurable blackBox) :
+    (gaussianReal c 1 >>=ₘ fun x ↦ blackBox x) Set.univ ≤ 1 := by
+  rdo_subprob
+
+/-- A theorem `prog Set.univ ≤ 1` closes the draws of `prog`. -/
+example (c : ℝ) (hm : Measurable blackBox) :
+    (gaussianReal c 1 >>=ₘ fun x ↦ blackBox x) Set.univ ≤ 1 := by
+  rdo_subprob [blackBox_le_one]
+
+/-- `vcgen` uses a specification of `prog` before its own. -/
+example (c : ℝ) (hm : Measurable blackBox) :
+    (gaussianReal c 1 >>=ₘ fun x ↦ blackBox x) Set.univ ≤ 1 := by
+  rdo_subprob [blackBox_spec]
+
+/-- `vcgen` unfolds the definitions given. -/
+example (c : ℝ) : layerTwo c Set.univ ≤ 1 := by
+  rdo_subprob [layerTwo, layerOne, twoStep]
   all_goals rdo_measurable
 
 /-! ## Programs that `rdo_subprob` does not prove -/
