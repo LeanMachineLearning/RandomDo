@@ -5,15 +5,15 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import RandomDo.Polymorphic.Scalar.Defs
+public import RandomDo.Polymorphic.Numeric.Arith
 public import RandomDo.Utils.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Float
 
 /-!
 # Floating-point scalars
 
-This file makes `Float` an instance of `Scalar`, with the functions of core, so that a polymorphic
-program on it runs.
+This file specifies the `Float` instances for `HasExp`, `HasLog`, `HasSqrt` and `Scalar`
+using the definitions from lean core.
 -/
 
 @[expose] public section

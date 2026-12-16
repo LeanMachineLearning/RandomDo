@@ -25,17 +25,20 @@ namespace ProbabilityTheory
 lemma measurable_expMeasure : Measurable expMeasure :=
   measurable_gammaMeasure 1
 
+@[simp] lemma expMeasure_of_nonpos {r : ℝ} (hr : r ≤ 0) : expMeasure r = 0 := by
+  have : gammaPDF 1 r = 0 := by
+    ext x
+    simp only [gammaPDF, gammaPDFReal, Pi.zero_apply, ENNReal.ofReal_eq_zero]
+    split_ifs
+    · simpa using mul_nonpos_of_nonpos_of_nonneg hr (Real.exp_pos _).le
+    · exact le_rfl
+  rw [expMeasure, gammaMeasure, this, withDensity_zero]
+
 instance (r : ℝ) : IsZeroOrProbabilityMeasure (expMeasure r) := by
   rcases lt_or_ge 0 r with hr | hr
   · have := isProbabilityMeasure_expMeasure hr
     infer_instance
-  · have : gammaPDF 1 r = 0 := by
-      ext x
-      simp only [gammaPDF, gammaPDFReal, Pi.zero_apply, ENNReal.ofReal_eq_zero]
-      split_ifs
-      · simpa using mul_nonpos_of_nonpos_of_nonneg hr (Real.exp_pos _).le
-      · exact le_rfl
-    rw [expMeasure, gammaMeasure, this, withDensity_zero]
+  · rw [expMeasure_of_nonpos hr]
     infer_instance
 
 end ProbabilityTheory
