@@ -24,10 +24,6 @@ it can throw errors on invalid inputs.
 * `VariatesIO`: the pseudorandom monad with the samplers of Variates.
 * `VariatesIO.runWith`: run a computation of `VariatesIO` from a seed.
 
-## Implementation notes
-
-A distribution of Variates is a value of `Variates.Distribution`, not a computation. Each instance
-samples it with `Distribution.sample`, which throws an error on invalid parameters, then draws.
 -/
 
 @[expose] public section

@@ -10,9 +10,7 @@ public import Mathlib.MeasureTheory.MeasurableSpace.Defs
 /-!
 # Arithmetic of polymorphic programs
 
-`Arith` gives the arithmetic of polymorphic `rdo` programs, shared by scalars and vectors. It has
-no axioms, so that both mathematical types, to compute the distribution of a program, and
-floating-point types, to run it, are instances.
+`Arith` gives the arithmetic of polymorphic `rdo` programs, shared by scalars and vectors.
 -/
 
 @[expose] public section
