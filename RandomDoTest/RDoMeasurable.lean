@@ -8,8 +8,8 @@ set_option linter.style.header false
 # The `rdo_measurable` tactic on `rdo` programs
 
 `rdo_measurable` proves that an `rdo` program depends measurably on its parameter. There is one
-test here per construct of `rdo`, per distribution, and per option of the tactic, and tests of
-`rdo_subprob` and of the `@[rdo_measurable]` attribute.
+test here per construct of `rdo`, per distribution, and per option of the tactic, and tests of the
+`@[rdo_measurable]` attribute. The tests of `rdo_subprob` are in `RandomDoTest.RDoSubprob`.
 -/
 
 open MeasureTheory ProbabilityTheory Distributions
@@ -522,68 +522,6 @@ noncomputable def countToShift (c : ℝ) : Measure ℝ := rdo
 
 example : Measurable countToShift := by rdo_measurable
 
-/-! ## `rdo_subprob` -/
-
-example (c : ℝ) : twoStep c Set.univ ≤ 1 := by rdo_subprob
-
-/-- No termination argument is needed for a `while` loop. -/
-example (c : ℝ) : walkTo c Set.univ ≤ 1 := by rdo_subprob
-
-example (c : ℝ) : walkFor c Set.univ ≤ 1 := by rdo_subprob
-
-example (c : ℝ) : walkForArray c Set.univ ≤ 1 := by rdo_subprob
-
-example (c : ℝ) : walkForVector c Set.univ ≤ 1 := by rdo_subprob
-
-example (c : ℝ) : walkMem c Set.univ ≤ 1 := by rdo_subprob
-
-example (c : ℝ) : walkMemArray c Set.univ ≤ 1 := by rdo_subprob
-
-example (c : ℝ) : walkMemVector c Set.univ ≤ 1 := by rdo_subprob
-
-example {κ : ℝ → Measure ℝ} (hsub : ∀ c, κ c Set.univ ≤ 1) (c : ℝ) :
-    (κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1) Set.univ ≤ 1 := by
-  rdo_subprob
-
-/-- A family of mass at most `1` almost everywhere, by a hypothesis. -/
-example {κ : ℝ → Measure ℝ} (hκ : Measurable κ)
-    (hsub : ∀ᵐ x ∂gaussianReal 0 1, κ x Set.univ ≤ 1) :
-    (gaussianReal 0 1 >>=ₘ κ) Set.univ ≤ 1 := by
-  rdo_subprob
-
--- Otherwise, the mass of the family is handed back almost everywhere.
-/--
-error: unsolved goals
-κ : ℝ → Measure ℝ
-hκ : Measurable κ
-⊢ ∀ᵐ (x : ℝ) ∂gaussianReal 0 1, (κ (x + 1)) Set.univ ≤ 1
--/
-#guard_msgs in
-example {κ : ℝ → Measure ℝ} (hκ : Measurable κ) :
-    (gaussianReal 0 1 >>=ₘ fun x ↦ κ (x + 1)) Set.univ ≤ 1 := by
-  rdo_subprob
-
-/-- A continuation that is not known to be measurable: its measurability is handed back. -/
-example (μ : Measure ℝ) [IsProbabilityMeasure μ] (g : ℝ → Measure ℝ)
-    [∀ x, IsProbabilityMeasure (g x)] (hg : ∀ s, MeasurableSet s → Measurable fun x ↦ g x s) :
-    (μ >>=ₘ g) Set.univ ≤ 1 := by
-  rdo_subprob
-  guard_target = Measurable g
-  exact Measure.measurable_of_measurable_coe g hg
-
-example (c : ℝ) : firstAboveOr c Set.univ ≤ 1 := by rdo_subprob
-
-example (n : ℕ) : pickByArg n Set.univ ≤ 1 := by rdo_subprob
-
-example (c : ℝ) : shiftByCoin c Set.univ ≤ 1 := by rdo_subprob
-
--- `rdo_subprob` fails when it makes no progress.
-/--
-error: `rdo_subprob` made no progress
--/
-#guard_msgs in
-example : (volume : Measure ℝ) Set.univ ≤ 1 := by rdo_subprob
-
 /-! ## Looking through definitions, and the `fuel` argument -/
 
 noncomputable def layerOne (c : ℝ) : Measure ℝ := twoStep c
@@ -636,10 +574,6 @@ noncomputable def twoStepKernel : Kernel ℝ ℝ where
 
 /-- The coercion of `shiftKernel` to a function is looked through. -/
 example : Measurable fun c ↦ shiftKernel c >>=ₘ fun x ↦ gaussianReal x 1 := by rdo_measurable
-
-example (c : ℝ) : shiftKernel c Set.univ ≤ 1 := by rdo_subprob
-
-example (c : ℝ) : twoStepKernel c Set.univ ≤ 1 := by rdo_subprob
 
 /-! ## The `@[rdo_measurable]` attribute -/
 

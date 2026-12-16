@@ -39,6 +39,7 @@ public import RandomDo.RDo.Loop
 public import RandomDo.Tactic.Core
 public import RandomDo.Tactic.RDoMeasurable
 public import RandomDo.Tactic.RDoProb
+public import RandomDo.Tactic.RDoSubprob
 public import RandomDo.Utils.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
@@ -62,4 +63,5 @@ public import RandomDo.Utils.Probability.Kernel.WithDensity
 public import RandomDo.WP.ForIn
 public import RandomDo.WP.MeasurableSpaceMonad
 public import RandomDo.WP.Measure.ExpectationBounds
+public import RandomDo.WP.Measure.Subprob
 public import RandomDo.WP.Measure.WP

@@ -1,0 +1,360 @@
+module
+
+public import RandomDo
+
+set_option linter.style.header false
+
+/-!
+# The `rdo_subprob` tactic on `rdo` programs
+
+`rdo_subprob` proves that an `rdo` program has mass at most `1` with `vcgen`, and hands back the
+measurability of what follows each draw. The tests here close these goals with `rdo_measurable`,
+or show them with `#guard_msgs`. There is one test per construct of `rdo`, and tests of the
+hypotheses used, of the definitions looked through, of the `fuel` argument, of the programs that
+`rdo_subprob` does not prove, and of the scope of its specifications.
+-/
+
+open MeasureTheory ProbabilityTheory Distributions Std.WP MeasureTheory.WP ExpectationBounds
+
+@[expose] public section
+
+namespace Test.RDoSubprob
+
+/-! ## Draws and `return` -/
+
+example (c : ℝ) : gaussianReal c 1 Set.univ ≤ 1 := by rdo_subprob
+
+noncomputable def shiftBy (c : ℝ) : Measure ℝ := rdo
+  return c + 1
+
+example (c : ℝ) : shiftBy c Set.univ ≤ 1 := by rdo_subprob
+
+/-- A second draw whose parameter depends on the first one. -/
+noncomputable def twoStep (c : ℝ) : Measure ℝ := rdo
+  let x ← gaussianReal c 1
+  let y ← gaussianReal (x + c) 1
+  return x + y
+
+-- The measurability of what follows each draw is handed back.
+/--
+error: unsolved goals
+case vc3
+c x : ℝ
+⊢ Measurable fun y ↦ mPure (x + y)
+
+case vc6
+c : ℝ
+⊢ Measurable fun x ↦ gaussianReal (x + c) 1 >>=ₘ fun y ↦ mPure (x + y)
+-/
+#guard_msgs in
+example (c : ℝ) : twoStep c Set.univ ≤ 1 := by rdo_subprob
+
+example (c : ℝ) : twoStep c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+/-- A draw from a program that draws. -/
+noncomputable def drawFromDraw (c : ℝ) : Measure ℝ := rdo
+  let y ← (rdo
+    let x ← gaussianReal c 1
+    let w ← gaussianReal x 1
+    return w)
+  let z ← gaussianReal (y + c) 1
+  return z
+
+example (c : ℝ) : drawFromDraw c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+/-! ## Hypotheses -/
+
+example {κ : ℝ → Measure ℝ} (hsub : ∀ c, κ c Set.univ ≤ 1) (c : ℝ) :
+    (κ c >>=ₘ fun x ↦ gaussianReal (x + c) 1) Set.univ ≤ 1 := by
+  rdo_subprob
+  rdo_measurable
+
+example {κ : ℝ → Measure ℝ} [∀ c, IsProbabilityMeasure (κ c)] (hκ : Measurable κ) :
+    (gaussianReal 0 1 >>=ₘ fun x ↦ κ (x + 1)) Set.univ ≤ 1 := by
+  rdo_subprob
+  rdo_measurable
+
+-- A hypothesis almost everywhere is not used: `vcgen` asks for the mass of the family at each
+-- value.
+/--
+error: unsolved goals
+case vc1
+κ : ℝ → Measure ℝ
+hκ : Measurable κ
+hsub : ∀ᵐ (x : ℝ) ∂gaussianReal 0 1, (κ x) Set.univ ≤ 1
+a✝ : ℝ
+⊢ (κ a✝) Set.univ ≤ 1
+-/
+#guard_msgs in
+example {κ : ℝ → Measure ℝ} (hκ : Measurable κ)
+    (hsub : ∀ᵐ x ∂gaussianReal 0 1, κ x Set.univ ≤ 1) :
+    (gaussianReal 0 1 >>=ₘ κ) Set.univ ≤ 1 := by
+  rdo_subprob
+
+/-- A continuation that is not known to be measurable: its measurability is handed back. -/
+example (μ : Measure ℝ) [IsProbabilityMeasure μ] (g : ℝ → Measure ℝ)
+    [∀ x, IsProbabilityMeasure (g x)] (hg : ∀ s, MeasurableSet s → Measurable fun x ↦ g x s) :
+    (μ >>=ₘ g) Set.univ ≤ 1 := by
+  rdo_subprob
+  guard_target = Measurable g
+  exact Measure.measurable_of_measurable_coe g hg
+
+/-! ## `if` and `match` -/
+
+noncomputable def branchOn (c : ℝ) : Measure ℝ := rdo
+  if 0 < c then
+    let x ← gaussianReal c 1
+    return x
+  else
+    let x ← gaussianReal 0 1
+    return x
+
+example (c : ℝ) : branchOn c Set.univ ≤ 1 := by rdo_subprob
+
+/-- A `match` on the argument. -/
+noncomputable def pickByArg (n : ℕ) : Measure ℝ := rdo
+  match n with
+  | 0 => gaussianReal 2 3
+  | _ => gaussianReal 0 1
+
+example (n : ℕ) : pickByArg n Set.univ ≤ 1 := by rdo_subprob
+
+/-- A `match` on a draw. -/
+noncomputable def shiftByCoin (c : ℝ) : Measure ℝ := rdo
+  let b ← bernoulli (m := Measure) (1 / 2 : ℝ)
+  match b with
+  | true => return c
+  | false => return c + 1
+
+example (c : ℝ) : shiftByCoin c Set.univ ≤ 1 := by rdo_subprob
+
+/-! ## Loops -/
+
+/-- No termination argument is needed for a `while` loop. -/
+noncomputable def walkTo (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  while s < c rdo
+    let x ← gaussianReal 1 1
+    s := s + x
+  return s
+
+example (c : ℝ) : walkTo c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+/-- A `repeat` loop left by `break`. -/
+noncomputable def countPast (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  repeat rdo
+    if c < s then
+      break
+    s := s + 1
+  return s
+
+example (c : ℝ) : countPast c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+noncomputable def walkFor (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  for _ in List.range 3 rdo
+    let x ← gaussianReal c 1
+    s := s + x
+  return s
+
+example (c : ℝ) : walkFor c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+/-- A loop over a list, whose body reads `i < 3` off `h : i ∈ List.range 3`. -/
+noncomputable def walkMem (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  for h : i in List.range 3 rdo
+    let k : Fin 3 := ⟨i, List.mem_range.mp h⟩
+    let x ← gaussianReal (k + c : ℝ) 1
+    s := s + x
+  return s
+
+example (c : ℝ) : walkMem c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+/-- An early `return`, which goes through `Break.runK`. -/
+noncomputable def firstAboveOr (c : ℝ) : Measure ℝ := rdo
+  for i in List.range 3 rdo
+    if c < i then
+      return (i : ℝ)
+  return c
+
+example (c : ℝ) : firstAboveOr c Set.univ ≤ 1 := by
+  rdo_subprob
+  rdo_measurable
+
+/-- A `for` loop inside a `while` loop. -/
+noncomputable def nestedWalk (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  while s < c rdo
+    for _ in List.range 2 rdo
+      let x ← gaussianReal 1 1
+      s := s + x
+  return s
+
+example (c : ℝ) : nestedWalk c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+/-! ## Annotations -/
+
+set_option experimental.intrinsic true in
+/-- The invariant and the decreasing measure of a loop do not bear on the mass. -/
+noncomputable def countdown (n : ℕ) : Measure ℕ := rdo
+  let mut remaining := n
+  while remaining > 0
+    invariant _ => atLeast 1
+    decreasing remaining
+  rdo
+    remaining := remaining - 1
+  return remaining
+
+example (n : ℕ) : countdown n Set.univ ≤ 1 := by rdo_subprob
+
+set_option experimental.intrinsic true in
+/-- Nor do the invariant of a `for` loop and an assertion. -/
+noncomputable def sumAsserted (xs : List ℕ) : Measure ℕ := rdo
+  let mut total := 0
+  for x in xs invariant _ _ => atLeast 1 rdo
+    total := total + x
+  assert atLeast 1
+  return total
+
+example (xs : List ℕ) : sumAsserted xs Set.univ ≤ 1 := by rdo_subprob
+
+/-! ## Looking through definitions, and the `fuel` argument -/
+
+noncomputable def layerOne (c : ℝ) : Measure ℝ := twoStep c
+
+noncomputable def layerTwo : ℝ → Measure ℝ := layerOne
+
+example (c : ℝ) : layerTwo c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+example (c : ℝ) : layerTwo c Set.univ ≤ 1 := by
+  fail_if_success rdo_subprob (fuel := 2)
+  rdo_subprob (fuel := 3)
+  all_goals rdo_measurable
+
+/-- A definition inside a program. -/
+example (c : ℝ) : (gaussianReal c 1 >>=ₘ fun x ↦ layerOne (x + c)) Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+/-- A definition that unfolds to a draw, not to a construct of `rdo`. -/
+noncomputable def coin (p : ℝ) : Measure Bool := rdo
+  let b ← bernoulli (m := Measure) p
+  return b
+
+example : coin (1 / 2) Set.univ ≤ 1 := by rdo_subprob
+
+/-- A kernel whose function is a program. -/
+noncomputable def shiftKernel : Kernel ℝ ℝ where
+  toFun c := rdo
+    let x ← gaussianReal c 1
+    return x + c
+  measurable' := by rdo_measurable
+
+/-- A kernel whose function is a program defined elsewhere. -/
+noncomputable def twoStepKernel : Kernel ℝ ℝ where
+  toFun := twoStep
+  measurable' := by rdo_measurable
+
+example (c : ℝ) : shiftKernel c Set.univ ≤ 1 := by
+  rdo_subprob
+  rdo_measurable
+
+example (c : ℝ) : twoStepKernel c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+/-! ## Programs that `rdo_subprob` does not prove -/
+
+-- `rdo_subprob` fails when it makes no progress, as on a measure that is not an `rdo` program.
+/--
+error: `rdo_subprob` made no progress
+⊢ ℙ Set.univ ≤ 1
+-/
+#guard_msgs in
+example : (volume : Measure ℝ) Set.univ ≤ 1 := by rdo_subprob
+
+/-- A recursive program, which unfolds to a recursor rather than to a construct of `rdo`. -/
+noncomputable def recWalk : ℕ → Measure ℝ
+  | 0 => gaussianReal 0 1
+  | n + 1 => recWalk n >>=ₘ fun x ↦ gaussianReal x 1
+
+/--
+error: `rdo_subprob` made no progress
+n : ℕ
+⊢ (recWalk n) Set.univ ≤ 1
+-/
+#guard_msgs in
+example (n : ℕ) : recWalk n Set.univ ≤ 1 := by rdo_subprob
+
+noncomputable def walkForArray (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  for x in #[1, 2] rdo
+    let y ← gaussianReal (c * x) 1
+    s := s + y
+  return s + c
+
+-- `vcgen` has no specification for the loops over arrays and vectors: their mass is handed back.
+/--
+error: unsolved goals
+case vc2
+c : ℝ
+⊢ (mForIn { toList := [1, 2] } 0 fun x __s ↦ gaussianReal (c * x) 1 >>=ₘ fun y ↦ mPure (ForInStep.yield (__s + y)))
+      Set.univ ≤
+    1
+-/
+#guard_msgs in
+example (c : ℝ) : walkForArray c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals try rdo_measurable
+
+noncomputable def walkMemVector (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  for h : x in #v[(1 : ℝ), 2, 3] rdo
+    let y : {y // y ∈ #v[(1 : ℝ), 2, 3]} := ⟨x, h⟩
+    let z ← gaussianReal (y.val + c) 1
+    s := s + z
+  return s
+
+/--
+error: unsolved goals
+case vc2
+c : ℝ
+⊢ (mForIn' (Vector.mk { toList := [1, 2, 3] } walkMemVector._proof_1) c fun x h __s ↦
+        gaussianReal (x + c) 1 >>=ₘ fun z ↦ mPure (ForInStep.yield (__s + z)))
+      Set.univ ≤
+    1
+-/
+#guard_msgs in
+example (c : ℝ) : walkMemVector c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals try rdo_measurable
+
+/-! ## The scope of the specifications -/
+
+/-- Outside `rdo_subprob`, `vcgen` keeps `MeasureTheory.Measure.spec`, which gives the integral. -/
+example (c : ℝ) : twoStep c Set.univ ≤ 1 := by
+  refine (Measure.apply_univ_le_one_iff_triple _).2 ?_
+  set_option experimental.vcgen true in vcgen
+  guard_target = ∫⁻ _, 1 ∂twoStep c ≤ 1
+  rw [lintegral_one]
+  rdo_subprob
+  all_goals rdo_measurable
+
+end Test.RDoSubprob
