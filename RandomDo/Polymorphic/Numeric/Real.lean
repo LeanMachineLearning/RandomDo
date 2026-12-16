@@ -7,7 +7,7 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
-public import RandomDo.Polymorphic.Scalar.Defs
+public import RandomDo.Polymorphic.Numeric.Arith
 
 import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
 

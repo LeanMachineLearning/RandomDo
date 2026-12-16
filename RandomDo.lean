@@ -12,7 +12,6 @@ public import RandomDo.MeasurableSpaceMonad.Instances.State
 public import RandomDo.MeasurableSpaceMonad.Instances.VariatesIO
 public import RandomDo.MeasurableSpaceMonad.Lift
 public import RandomDo.MeasurableSpaceMonad.List
-public import RandomDo.Polymorphic.Arith
 public import RandomDo.Polymorphic.Distributions.Defs
 public import RandomDo.Polymorphic.Distributions.Measure.Bernoulli
 public import RandomDo.Polymorphic.Distributions.Measure.Binomial
@@ -31,10 +30,10 @@ public import RandomDo.Polymorphic.Distributions.VariatesIO.Gaussian
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Geometric
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Poisson
 public import RandomDo.Polymorphic.Distributions.VariatesIO.UniformInterval
-public import RandomDo.Polymorphic.Scalar.Defs
-public import RandomDo.Polymorphic.Scalar.Float
-public import RandomDo.Polymorphic.Scalar.Real
-public import RandomDo.Polymorphic.UFunc
+public import RandomDo.Polymorphic.Numeric.Arith
+public import RandomDo.Polymorphic.Numeric.Float
+public import RandomDo.Polymorphic.Numeric.Real
+public import RandomDo.Polymorphic.Numeric.UFunc
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
 public import RandomDo.Tactic.Core

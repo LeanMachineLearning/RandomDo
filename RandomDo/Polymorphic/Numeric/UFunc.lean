@@ -5,12 +5,12 @@ Authors: Gaëtan Serré
 -/
 module
 
-
 /-!
 # Typeclasses for polymorphic special functions
 
-`HasExp`, `HasLog` and `HasSqrt` give the functions `exp`, `log` and `sqrt` of polymorphic `rdo`
-This file defines typeclasses that give polymorphic functions such as `exp` or `log` on a type. It has no axioms so that (for example) `ℝ` and `Float` are both instances.
+This file defines typeclasses that give polymorphic functions such as `exp` or `log` on a type. It
+has no axioms so that (for example) `ℝ` and `Float` are both instances. `open UFunc` gives their
+short names.
 -/
 
 @[expose] public section

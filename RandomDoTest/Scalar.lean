@@ -1,8 +1,8 @@
 module
 
-meta import RandomDo.Polymorphic.Scalar.Float
-import RandomDo.Polymorphic.Scalar.Float
-import RandomDo.Polymorphic.Scalar.Real
+meta import RandomDo.Polymorphic.Numeric.Float
+import RandomDo.Polymorphic.Numeric.Float
+import RandomDo.Polymorphic.Numeric.Real
 
 set_option linter.style.header false
 set_option linter.privateModule false
@@ -29,8 +29,7 @@ open Real in
 #guard_msgs in
 #check (exp : ℝ → ℝ)
 
--- Inside `Test.Scalar`, `open Scalar` would open this namespace.
-open _root_.Scalar
+open UFunc
 
 private def f {R : Type*} [Scalar R] (x : R) : R := sqrt (exp x + log x)
 

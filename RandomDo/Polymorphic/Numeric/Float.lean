@@ -5,7 +5,7 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import RandomDo.Polymorphic.Scalar.Defs
+public import RandomDo.Polymorphic.Numeric.Arith
 public import RandomDo.Utils.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Float
 
