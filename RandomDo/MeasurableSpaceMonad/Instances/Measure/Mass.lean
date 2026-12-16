@@ -17,9 +17,9 @@ This file proves that the for loops of `rdo` in the `Measure` monad keep the mas
 most `1`, and give a probability measure when their bodies are. Through a bind, these properties
 are `MeasureTheory.Measure.bind_apply_univ_le_one` and `MeasureTheory.isProbabilityMeasure_bind`.
 `Measure.bind` has an arbitrary mass when its continuation is not measurable, so the lemmas ask for
-the measurability of what follows a draw. These results are the rules of `rdo_subprob` and
-`rdo_prob`. They are proved for `mForIn'`, whose body may read the membership of the element, and
-follow for `mForIn`.
+the measurability of what follows a draw. These results give the specifications of `rdo_subprob`,
+in `RandomDo.WP.Measure.Subprob`, and the rules of `rdo_prob`. They are proved for `mForIn'`, whose
+body may read the membership of the element, and follow for `mForIn`.
 -/
 
 @[expose] public section

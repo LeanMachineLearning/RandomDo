@@ -30,10 +30,10 @@ On a goal asking for the property of a program, the engine
   such as `⇑κ` for a kernel `κ`, until a rule applies or a leaf is proved;
 * otherwise, hands it back.
 
-The bind rules of `rdo_subprob` and `rdo_prob` ask what follows a draw `x ← μ` to have the
-property only almost everywhere, by a goal `∀ᵐ x ∂μ, P x`. On a goal `∀ᶠ x in l, P x`, the engine
-proves `P x` for a variable `x`, and hands back the goals left as `∀ᶠ x in l, Q x` when they
-mention `x`, and as they are otherwise. Such a goal is also closed by a hypothesis.
+The bind rules of `rdo_prob` ask what follows a draw `x ← μ` to have the property only almost
+everywhere, by a goal `∀ᵐ x ∂μ, P x`. On a goal `∀ᶠ x in l, P x`, the engine proves `P x` for a
+variable `x`, and hands back the goals left as `∀ᶠ x in l, Q x` when they mention `x`, and as they
+are otherwise. Such a goal is also closed by a hypothesis.
 
 A goal on which a step fails is handed back unchanged. Set `trace.Tactic.rdo` to see the rules
 the engine applies.
@@ -182,16 +182,24 @@ def unfoldCoe? (g : MVarId) (prog : Expr) : MetaM (Option MVarId) := g.withConte
   let fn := if fn.getAppFn.isProj then coe' else fn
   replaceTarget? g (pure <| ·.replace fun e ↦ if e == coe then some fn else none)
 
-/-- Look through the definition heading the program of the goal `g`, or through the coercion to a
-function heading it, with `unfoldCoe?`. The constructs that `spec` has rules for are not looked
-through. -/
-def Spec.unfold? (spec : Spec) (g : MVarId) : MetaM (Option MVarId) := g.withContext do
-  let some prog ← spec.programOf? g | return none
+/-- Look through the definition heading the program `prog` of the goal `g`, or through the coercion
+to a function heading it, with `unfoldCoe?`. The constructs for which `isConstruct` holds are not
+looked through. Return `none` if `prog` is headed by such a construct, by a variable, or by a
+constant that cannot be unfolded. -/
+def unfoldHead? (isConstruct : Name → MetaM Bool) (g : MVarId) (prog : Expr) :
+    MetaM (Option MVarId) := g.withContext do
   let some n ← RDo.Tactic.headOf? prog | return none
-  if ← spec.rules.anyM (·.appliesTo n) then return none
+  if ← isConstruct n then return none
   if n == ``DFunLike.coe then return ← unfoldCoe? g prog
   if (← isProjectionFn n) || !(← getConstInfo n).hasValue then return none
   replaceTarget? g (deltaExpand · (· == n))
+
+/-- Look through the definition heading the program of the goal `g`, or through the coercion to a
+function heading it, with `unfoldHead?`. The constructs that `spec` has rules for are not looked
+through. -/
+def Spec.unfold? (spec : Spec) (g : MVarId) : MetaM (Option MVarId) := g.withContext do
+  let some prog ← spec.programOf? g | return none
+  unfoldHead? (fun n ↦ spec.rules.anyM (·.appliesTo n)) g prog
 
 /-- Prove the goal `g` with a rule of `spec`, or as a leaf. Return the goals handed back, or `none`
 if neither applies. -/
