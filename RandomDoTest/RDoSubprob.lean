@@ -183,6 +183,52 @@ example (c : ℝ) : walkMem c Set.univ ≤ 1 := by
   rdo_subprob
   all_goals rdo_measurable
 
+noncomputable def walkForArray (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  for x in #[1, 2] rdo
+    let y ← gaussianReal (c * x) 1
+    s := s + y
+  return s + c
+
+example (c : ℝ) : walkForArray c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+noncomputable def walkForVector (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  for x in #v[1, 2] rdo
+    let y ← gaussianReal (c * x) 1
+    s := s + y
+  return s + c
+
+example (c : ℝ) : walkForVector c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+noncomputable def walkMemArray (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  for h : x in #[(1 : ℝ), 2, 3] rdo
+    let y : {y // y ∈ #[(1 : ℝ), 2, 3]} := ⟨x, h⟩
+    let z ← gaussianReal (y.val + c) 1
+    s := s + z
+  return s
+
+example (c : ℝ) : walkMemArray c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
+noncomputable def walkMemVector (c : ℝ) : Measure ℝ := rdo
+  let mut s := c
+  for h : x in #v[(1 : ℝ), 2, 3] rdo
+    let y : {y // y ∈ #v[(1 : ℝ), 2, 3]} := ⟨x, h⟩
+    let z ← gaussianReal (y.val + c) 1
+    s := s + z
+  return s
+
+example (c : ℝ) : walkMemVector c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
 /-- An early `return`, which goes through `Break.runK`. -/
 noncomputable def firstAboveOr (c : ℝ) : Measure ℝ := rdo
   for i in List.range 3 rdo
@@ -272,6 +318,19 @@ example (c : ℝ) : walkMemAnnotated c Set.univ ≤ 1 := by
   rdo_subprob
   all_goals rdo_measurable
 
+set_option experimental.intrinsic true in
+/-- A `for` loop over an array with an invariant, and a draw in its body. -/
+noncomputable def walkForArrayAnnotated (c : ℝ) : Measure ℝ := rdo
+  let mut s : ℝ := 0
+  for x in #[1, 2] invariant _ _ => atLeast 1 rdo
+    let y ← gaussianReal (c * x) 1
+    s := s + y
+  return s + c
+
+example (c : ℝ) : walkForArrayAnnotated c Set.univ ≤ 1 := by
+  rdo_subprob
+  all_goals rdo_measurable
+
 /-! ## Looking through definitions, and the `fuel` argument -/
 
 noncomputable def layerOne (c : ℝ) : Measure ℝ := twoStep c
@@ -341,49 +400,6 @@ n : ℕ
 -/
 #guard_msgs in
 example (n : ℕ) : recWalk n Set.univ ≤ 1 := by rdo_subprob
-
-noncomputable def walkForArray (c : ℝ) : Measure ℝ := rdo
-  let mut s : ℝ := 0
-  for x in #[1, 2] rdo
-    let y ← gaussianReal (c * x) 1
-    s := s + y
-  return s + c
-
--- `vcgen` has no specification for the loops over arrays and vectors: their mass is handed back.
-/--
-error: unsolved goals
-case vc2
-c : ℝ
-⊢ (mForIn { toList := [1, 2] } 0 fun x __s ↦ gaussianReal (c * x) 1 >>=ₘ fun y ↦ mPure (ForInStep.yield (__s + y)))
-      Set.univ ≤
-    1
--/
-#guard_msgs in
-example (c : ℝ) : walkForArray c Set.univ ≤ 1 := by
-  rdo_subprob
-  all_goals try rdo_measurable
-
-noncomputable def walkMemVector (c : ℝ) : Measure ℝ := rdo
-  let mut s := c
-  for h : x in #v[(1 : ℝ), 2, 3] rdo
-    let y : {y // y ∈ #v[(1 : ℝ), 2, 3]} := ⟨x, h⟩
-    let z ← gaussianReal (y.val + c) 1
-    s := s + z
-  return s
-
-/--
-error: unsolved goals
-case vc2
-c : ℝ
-⊢ (mForIn' (Vector.mk { toList := [1, 2, 3] } walkMemVector._proof_1) c fun x h __s ↦
-        gaussianReal (x + c) 1 >>=ₘ fun z ↦ mPure (ForInStep.yield (__s + z)))
-      Set.univ ≤
-    1
--/
-#guard_msgs in
-example (c : ℝ) : walkMemVector c Set.univ ≤ 1 := by
-  rdo_subprob
-  all_goals try rdo_measurable
 
 /-! ## The scope of the specifications -/
 
