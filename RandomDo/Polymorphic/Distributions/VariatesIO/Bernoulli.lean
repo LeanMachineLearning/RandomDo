@@ -6,15 +6,15 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.Polymorphic.Distributions.Defs
-public import RandomDo.Polymorphic.Distributions.VariatesIO.Basic
+public import RandomDo.MeasurableSpaceMonad.Instances.VariatesIO
 public import Variates.Discrete.Binomial
 
 /-!
 # The Bernoulli distribution on `VariatesIO`
 
 This file gives the instance of `HasBernoulli` on `VariatesIO`. It samples `Variates.bernoulli`,
-NumPy's `Generator.binomial(1, p)`, which throws unless `0 ≤ p ≤ 1`, and reads the draw `1` as
-`true`.
+imitating NumPy's `Generator.binomial(1, p)`, and reads the draw `1` as `true`. It throws unless
+`0 ≤ p ≤ 1`.
 -/
 
 @[expose] public section

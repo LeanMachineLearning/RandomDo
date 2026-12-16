@@ -6,15 +6,15 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.Polymorphic.Distributions.Defs
-public import RandomDo.Polymorphic.Distributions.VariatesIO.Basic
+public import RandomDo.MeasurableSpaceMonad.Instances.VariatesIO
 public import Variates.Continuous.Normal
 
 /-!
 # The Gaussian distribution on `VariatesIO`
 
 This file gives the instance of `HasGaussian` on `VariatesIO`. It samples
-`Variates.normalOfVariance`, NumPy's `Generator.normal` with the standard deviation `√v`, which
-throws for a negative, NaN or infinite variance, or a NaN or infinite mean.
+`Variates.normalOfVariance`, imitating NumPy's `Generator.normal` with the standard deviation `√v`.
+It throws for a negative, NaN or infinite variance, or a NaN or infinite mean.
 -/
 
 @[expose] public section

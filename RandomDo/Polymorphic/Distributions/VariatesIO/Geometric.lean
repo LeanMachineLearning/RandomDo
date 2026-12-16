@@ -6,14 +6,14 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.Polymorphic.Distributions.Defs
-public import RandomDo.Polymorphic.Distributions.VariatesIO.Basic
+public import RandomDo.MeasurableSpaceMonad.Instances.VariatesIO
 public import Variates.Discrete.Geometric
 
 /-!
 # The geometric distribution on `VariatesIO`
 
 This file gives the instance of `HasGeometric` on `VariatesIO`. It samples `Variates.geometric`,
-NumPy's `Generator.geometric`, which throws unless `0 < p ≤ 1`.
+imitating NumPy's `Generator.geometric`. It throws unless `0 < p ≤ 1`.
 -/
 
 @[expose] public section

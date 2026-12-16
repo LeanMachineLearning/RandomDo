@@ -6,15 +6,15 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.Polymorphic.Distributions.Defs
-public import RandomDo.Polymorphic.Distributions.VariatesIO.Basic
+public import RandomDo.MeasurableSpaceMonad.Instances.VariatesIO
 public import Variates.Discrete.Poisson
 
 /-!
 # The Poisson distribution on `VariatesIO`
 
 This file gives the instance of `HasPoisson` on `VariatesIO`. It samples `Variates.poisson`,
-NumPy's `Generator.poisson`, which throws for a negative or NaN rate, and for a rate too large for
-its draws to fit in an `Int64`.
+imitating NumPy's `Generator.poisson`. It throws for a negative or NaN rate, and for a rate too
+large for its draws to fit in an `Int64`.
 -/
 
 @[expose] public section

@@ -64,13 +64,6 @@ If the output of `uniformInterval 0 1` were in a type modelling `ℝ` or `[0,1]`
 parameter of `gaussian` expected a type modelling `ℝ≥0`, then using the output `v` of
 `uniformInterval` as the variance of `gaussian` would require a polymorphic type conversion
 (possibly requiring a proof of validity) which is hard to accommodate.
-
-`HasBernoulli`, `HasBinomial`, `HasGeometric`, `HasPoisson` and `HasDistributions` take a monad on
-`Type` rather than on `Type u`, as their samples are in `Bool` or `ℕ`.
-
-There is no instance from the seven parent classes to `HasDistributions`: with the projections to
-the parent classes, it would make instance search loop. Each monad declares its instance with an
-empty `where`.
 -/
 
 @[expose] public section

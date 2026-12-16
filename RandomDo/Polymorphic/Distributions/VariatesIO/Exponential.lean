@@ -6,14 +6,14 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.Polymorphic.Distributions.Defs
-public import RandomDo.Polymorphic.Distributions.VariatesIO.Basic
+public import RandomDo.MeasurableSpaceMonad.Instances.VariatesIO
 public import Variates.Continuous.Exponential
 
 /-!
 # The exponential distribution on `VariatesIO`
 
 This file gives the instance of `HasExponential` on `VariatesIO`. It samples
-`Variates.exponential`, NumPy's `Generator.exponential`, of mean `1 / r`.
+`Variates.exponential` of mean `1 / r`, imitating NumPy's `Generator.exponential`.
 -/
 
 @[expose] public section

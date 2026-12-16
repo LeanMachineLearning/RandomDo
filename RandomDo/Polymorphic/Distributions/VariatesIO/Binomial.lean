@@ -6,14 +6,14 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.Polymorphic.Distributions.Defs
-public import RandomDo.Polymorphic.Distributions.VariatesIO.Basic
+public import RandomDo.MeasurableSpaceMonad.Instances.VariatesIO
 public import Variates.Discrete.Binomial
 
 /-!
 # The binomial distribution on `VariatesIO`
 
 This file gives the instance of `HasBinomial` on `VariatesIO`. It samples `Variates.binomial`,
-NumPy's `Generator.binomial`, which throws unless `0 ≤ p ≤ 1`.
+imitating NumPy's `Generator.binomial`. It throws unless `0 ≤ p ≤ 1`.
 -/
 
 @[expose] public section
