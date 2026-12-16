@@ -22,4 +22,4 @@ imitating NumPy's `Generator.binomial(1, p)`, and reads the draw `1` as `true`. 
 open Variates
 
 instance : HasBernoulli VariatesIO Float where
-  bernoulli p := return (← Variates.bernoulli p) == 1
+  bernoulli p := return (← bernoulli p) == 1

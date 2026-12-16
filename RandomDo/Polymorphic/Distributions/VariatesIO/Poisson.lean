@@ -22,4 +22,4 @@ large for its draws to fit in an `Int64`.
 open Variates
 
 instance : HasPoisson VariatesIO Float where
-  poisson r := (Variates.poisson r).sample
+  poisson r := (poisson r).sample
