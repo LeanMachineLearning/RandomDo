@@ -8,39 +8,62 @@ module
 public import Mathlib.MeasureTheory.MeasurableSpace.Instances
 
 /-!
-# Distributions of polymorphic programs
+# Distributions typeclasses for polymorphic programs
 
 Each typeclass of this file equips a measurable space monad `m` with a way to sample from a known
-distribution, that is a function which takes the parameters of the distribution and returns an
-element of `m R`, where `R` is the type of the samples. On `Measure`, these functions are the
-distributions of Mathlib, given in `RandomDo.Polymorphic.Distributions.Measure`. On `VariatesIO`,
-they are the samplers of Variates, given in `RandomDo.Polymorphic.Distributions.VariatesIO`.
+distribution, that is, a function which takes the parameters of the distribution and returns an
+element of `m α`, where `α` is the type of the samples. On `Measure`, these functions are the
+distributions of Mathlib for valid parameters and the zero measure otherwise. On `VariatesIO`,
+these functions are pseudorandom samplers for valid parameters and throw an error otherwise.
 
-The functions `HasGaussian.gaussian`, `HasExponential.exponential`, `HasUniform.uniform`,
-`HasUniformInterval.uniformInterval`, `HasBernoulli.bernoulli` and `HasBinomial.binomial` are not
-exported to the root namespace, so that they do not clash with the Bernoulli numbers `bernoulli`,
-with `ProbabilityTheory.binomial` or with the samplers of Variates. `open Distributions` gives their
-short names.
+The functions in each distribution typeclass are not exported to the root namespace, so that
+they do not clash with the distributions of Mathlib or the samplers of Variates. Instead, they are
+exported in the namespace `Distributions` of this file.
 
 ## Main definitions
 
-* `HasGaussian`: the Gaussian distribution of given mean and variance.
-* `HasExponential`: the exponential distribution of given rate.
+* `HasGaussian`: the Gaussian distribution of given mean and nonnegative variance.
+* `HasExponential`: the exponential distribution of given positive rate.
 * `HasUniform`: the uniform distribution on a set.
 * `HasUniformInterval`: the uniform distribution on an interval `[a, b)`.
 * `HasBernoulli`: the Bernoulli distribution of given probability.
 * `HasBinomial`: the binomial distribution of given number of trials and probability.
+* `HasGeometric`: the geometric distribution of given positive probability, of the number of
+  failures before the first success.
+* `HasPoisson`: the Poisson distribution of given nonnegative rate.
 * `HasDistributions`: all these distributions on a type of scalars, except `HasUniform`, so that a
   program asks for them at once.
 
-## Implementation notes
+## Implementation details
 
-`HasBernoulli`, `HasBinomial` and `HasDistributions` take a monad on `Type` rather than on
-`Type u`, as their samples are in `Bool` or `ℕ`.
+For each polymorphic parameter in the distribution typeclasses we give a recommended space
+that the parameter type should model (often `ℝ`) and a recommended subset of valid parameters.
+For example, `HasBernoulli.bernoulli` should take a success probability `p : R` where `R` is
+recommended to be an appropriate model of the reals (like `ℝ` or `Float`), but the distribution
+should only be valid when the parameter is in the range `0 ≤ p ≤ 1` (a statement whose precise
+meaning depends on the type `R`). For invalid parameters the functions should have some identifiable
+and consistent failure behavior that depends on the monad (for `Measure` they should return the zero
+measure and for `VariatesIO` they should throw an error). The reason that we don't recommend
+the type of parameters to be precisely the set that it's valid for (such as `v : ℝ≥0` for the
+variance of the `Measure` interpretation of `HasGaussian.gaussian`) is that composing such inputs
+and outputs in polymorphic `rdo` programs would be difficult.
 
-There is no instance from the five parent classes to `HasDistributions`: with the projections to
-the parent classes, it would make instance search loop. Each monad declares its instance with an
-empty `where`.
+To illustrate the point, consider the following example:
+
+```lean
+open MeasureTheory Distributions
+
+def gaussianWithRandomVariance {m : (α : Type) → [MeasurableSpace α] → Type*}
+    [MeasurableSpaceMonad m] {R : Type} [MeasurableSpace R] [Zero R] [One R]
+    [HasUniformInterval m R] [HasGaussian m R R R] : m R := rdo
+  let v ← uniformInterval (0 : R) 1
+  gaussian (0 : R) v
+```
+
+If the output of `uniformInterval 0 1` were in a type modelling `ℝ` or `[0,1]`, and the variance
+parameter of `gaussian` expected a type modelling `ℝ≥0`, then using the output `v` of
+`uniformInterval` as the variance of `gaussian` would require a polymorphic type conversion
+(possibly requiring a proof of validity) which is hard to accommodate.
 -/
 
 @[expose] public section
@@ -49,46 +72,92 @@ universe u v
 
 variable (m : (α : Type u) → [MeasurableSpace α] → Type v)
 
-/-- A typeclass for measurable space monads that can draw from a Gaussian distribution. -/
+/--
+A typeclass for measurable space monads that can draw from a Bernoulli distribution.
+
+`R` should be an appropriate "model" of the reals (`ℝ`, `Float`, etc.). The distribution
+should only be valid for `0 ≤ p ≤ 1`.
+-/
+class HasBernoulli (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type*) where
+  /-- Draw `true` with probability `p` and `false` with probability `1 - p`. -/
+  bernoulli (p : R) : m Bool
+
+/-- A typeclass for measurable space monads that can draw from a binomial distribution.
+
+`R` should be an appropriate "model" of the reals (`ℝ`, `Float`, etc.). The distribution
+should only be valid for `0 ≤ p ≤ 1`.
+-/
+class HasBinomial (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type*) where
+  /-- Draw a sample from a binomial distribution with `n` trials and success probability
+  `p ∈ [0, 1]`. -/
+  binomial (n : ℕ) (p : R) : m ℕ
+
+/-- A typeclass for measurable space monads that can draw from a Gaussian distribution.
+
+`α`, `β` and `R` should each model the reals (`ℝ`, `Float`, etc.). The distribution should only be
+valid for `v ∈ [0, ∞)`. For `v = 0`, it corresponds to `dirac μ`. -/
 class HasGaussian (α β : Type*) (R : Type u) [MeasurableSpace R] where
   /-- Draw a sample from a Gaussian distribution with mean `μ` and variance `v`. -/
   gaussian (μ : α) (v : β) : m R
 
-/-- A typeclass for measurable space monads that can draw from an exponential distribution. -/
+/-- A typeclass for measurable space monads that can draw from an exponential distribution.
+
+`α` and `R` should each model the reals (`ℝ`, `Float`, etc.). The distribution should only be
+valid for `r ∈ (0, ∞)`. -/
 class HasExponential (α : Type*) (R : Type u) [MeasurableSpace R] where
-  /-- Draw a sample from an exponential distribution of rate `r`, that is of mean `1 / r`. -/
+  /-- Draw a sample from an exponential distribution of rate `r`. -/
   exponential (r : α) : m R
 
-/-- A typeclass for measurable space monads that can draw from a uniform distribution on a set. -/
+/-- A typeclass for measurable space monads that can draw from a uniform distribution on a set.
+
+`R` should be a type with a canonical reference measure (such as `ℝ` or `Fin n → ℝ` with Lebesgue
+measure, or any countable type with counting measure). The distribution should only be valid
+when `s` has positive finite measure. -/
 class HasUniform (R : Type u) [outParam (MeasurableSpace R)] where
-  /-- Draw a sample uniformly in `s`. -/
+  /-- Draw a sample uniformly in `s` (with respect to the canonical reference measure on `R`). -/
   uniform (s : Set R) : m R
 
 /-- A typeclass for measurable space monads that can draw from a uniform distribution on an
-interval. -/
+interval.
+
+`R` should model an ordered type with a canonical reference measure. The distribution should
+only be valid when `[a, b)` has positive finite measure. In particular, it should be invalid
+unless `a < b`. -/
 class HasUniformInterval (R : Type u) [MeasurableSpace R] where
   /-- Draw a sample uniformly in `[a, b)`. -/
   uniformInterval (a b : R) : m R
 
-/-- A typeclass for measurable space monads that can draw from a Bernoulli distribution. -/
-class HasBernoulli (m : (α : Type) → [MeasurableSpace α] → Type v) (P : Type*) where
-  /-- Draw `true` with probability `p`, and `false` otherwise. -/
-  bernoulli (p : P) : m Bool
+/-- A typeclass for measurable space monads that can draw from a geometric distribution.
 
-/-- A typeclass for measurable space monads that can draw from a binomial distribution. -/
-class HasBinomial (m : (α : Type) → [MeasurableSpace α] → Type v) (P : Type*) where
-  /-- Draw the number of successes in `n` independent trials of probability `p`. -/
-  binomial (n : ℕ) (p : P) : m ℕ
+`R` should be an appropriate "model" of the reals (`ℝ`, `Float`, etc.). The distribution
+should only be valid for `0 < p ≤ 1`.
+-/
+class HasGeometric (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type*) where
+  /-- Draw the number of failures before the first success in independent trials of success
+  probability `p ∈ (0, 1]`. -/
+  geometric (p : R) : m ℕ
+
+/-- A typeclass for measurable space monads that can draw from a Poisson distribution.
+
+`R` should be an appropriate "model" of the reals (`ℝ`, `Float`, etc.). The distribution
+should only be valid for `r ∈ [0, ∞)`. For `r = 0`, it corresponds to `dirac 0`.
+-/
+class HasPoisson (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type*) where
+  /-- Draw a sample from a Poisson distribution of rate `r`. -/
+  poisson (r : R) : m ℕ
 
 /-- A typeclass for measurable space monads that can draw from each distribution of this file but
-`HasUniform`, which a sampler cannot provide on an arbitrary set. The parameters are in `R`, except
-the variance of the Gaussian distribution, in `V`, and the number of trials of the binomial
-distribution. -/
+`HasUniform`, which a sampler cannot provide on an arbitrary set. All parameters except the
+number of binomial trials are in `R`, so a draw can be used directly as a Gaussian variance. -/
 class HasDistributions (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type)
-    (V : outParam Type) [MeasurableSpace R] extends HasGaussian m R V R, HasExponential m R R,
-    HasUniformInterval m R, HasBernoulli m R, HasBinomial m R
+    [MeasurableSpace R] extends HasGaussian m R R R, HasExponential m R R, HasUniformInterval m R,
+    HasBernoulli m R, HasBinomial m R, HasGeometric m R, HasPoisson m R
 
 namespace Distributions
+
+export HasBernoulli (bernoulli)
+
+export HasBinomial (binomial)
 
 export HasGaussian (gaussian)
 
@@ -98,8 +167,8 @@ export HasUniform (uniform)
 
 export HasUniformInterval (uniformInterval)
 
-export HasBernoulli (bernoulli)
+export HasGeometric (geometric)
 
-export HasBinomial (binomial)
+export HasPoisson (poisson)
 
 end Distributions

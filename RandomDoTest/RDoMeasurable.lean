@@ -93,7 +93,7 @@ example : Measurable fun p : unitInterval ↦ bernoulliMeasure (1 : ℝ) 0 p := 
 
 /-! ## Draws through the classes `Has*`, followed by code that depends on the parameter -/
 
-example : Measurable fun c : ℝ ↦ gaussian (m := Measure) c (1 : NNReal) >>=ₘ
+example : Measurable fun c : ℝ ↦ gaussian (m := Measure) c (1 : ℝ) >>=ₘ
     fun x ↦ gaussianReal (x + c) 1 := by
   rdo_measurable
 
