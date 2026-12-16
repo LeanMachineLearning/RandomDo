@@ -140,7 +140,7 @@ variable {EPred : Type (max u₁ u₂)}
       (inv [] (ForIn.toList xs) init)
       (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
       epost := by
-  rw [mForInPureWithInvariant, PureMeasurableSpaceForIn.mForIn_eq]
+  rw [mForInPureWithInvariant, PureMeasurableSpaceForIn.mForIn_eq xs init f hf]
   exact Spec.mForIn_list inv hf hinv step
 
 @[spec] theorem Spec.mForInPure' {ρ : Type w} {d : Membership α ρ}
@@ -164,7 +164,7 @@ variable {EPred : Type (max u₁ u₂)}
       (inv [] (ForIn.toList xs) init)
       (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
       epost := by
-  rw [mForInPureWithInvariant', PureMeasurableSpaceForIn'.mForIn'_eq]
+  rw [mForInPureWithInvariant', PureMeasurableSpaceForIn'.mForIn'_eq xs init f hf]
   exact Spec.mForIn'_list inv (fun a _ ↦ hf a _) hinv step
 
 end MForInPure
