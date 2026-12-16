@@ -16,9 +16,7 @@ element of `m α`, where `α` is the type of the samples. On `Measure`, these fu
 distributions of Mathlib for valid parameters and the zero measure otherwise. On `VariatesIO`,
 these functions are pseudorandom samplers for valid parameters and throw an error otherwise.
 
-The functions `HasGaussian.gaussian`, `HasExponential.exponential`, `HasUniform.uniform`,
-`HasUniformInterval.uniformInterval`, `HasBernoulli.bernoulli`, `HasBinomial.binomial`,
-`HasGeometric.geometric` and `HasPoisson.poisson` are not exported to the root namespace, so that
+The functions in each distribution typeclass are not exported to the root namespace, so that
 they do not clash with the distributions of Mathlib or the samplers of Variates. Instead, they are
 exported in the namespace `Distributions` of this file.
 
