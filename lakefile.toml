@@ -17,7 +17,7 @@ rev = "v4.37.0-rc1"
 [[require]]
 name = "variates"
 git = "https://github.com/LeanMachineLearning/Variates"
-rev = "numeric"
+rev = "main"
 
 [[lean_lib]]
 name = "RandomDo"
