@@ -29,6 +29,9 @@ the draws, which computes their integrals.
   specifications of a `for` loop over a container that yields its elements without effects.
 * `MeasureTheory.Measure.mForIn_loop_subprob_spec`: the specification of a `while` or `repeat`
   loop, whether or not it terminates.
+* `MeasureTheory.Measure.mForInPureWithInvariant_subprob_spec` and its variants: the
+  specifications of the loops annotated with an invariant or a termination measure.
+* `MeasureTheory.Measure.assertGadget_subprob_spec`: the specification of an assertion.
 
 ## Implementation notes
 
@@ -41,6 +44,10 @@ specification takes apart. Its hypothesis is `SubprobLeaf μ` rather than `μ Se
 The `for` loops are covered for the containers with an instance of
 `MeasureTheory.Internal.PureMeasurableSpaceForIn`, as for the specifications of `vcgen`: lists, but
 not arrays and vectors.
+
+The invariants, the termination measures and the assertions written in a program bear on the
+property that the program is verified for, not on its mass. Their specifications here ignore them:
+an annotated loop is a loop, and an assertion is `mPure ⟨⟩`, of mass `1`.
 -/
 
 @[expose] public section
@@ -99,5 +106,61 @@ theorem mForIn_loop_subprob_spec {l : Lean.Loop} {f : Unit → σ → Measure (F
     (hf : Measurable (f ())) (hsub : ∀ s, f () s univ ≤ 1) :
     ⦃ atMost 1 ⦄ mForIn l b f ⦃ fun _ ↦ atMost 1 ⦄ :=
   (apply_univ_le_one_iff_triple _).1 (mForIn_loop_apply_univ_le_one hf hsub)
+
+/-! ### Annotations -/
+
+/-- A `while` or `repeat` loop annotated with an invariant. -/
+theorem mForInLoopWithInvariant_subprob_spec {Pred : Type*} {l : Lean.Loop}
+    {f : Unit → σ → Measure (ForInStep σ)} {inv : WhileInvariant σ Pred}
+    (hf : Measurable (f ())) (hsub : ∀ s, f () s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInLoopWithInvariant l b f inv ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn_loop_subprob_spec hf hsub
+
+/-- A `while` or `repeat` loop annotated with a termination measure. -/
+theorem mForInLoopWithVariant_subprob_spec {Fun : Type} {l : Lean.Loop}
+    {f : Unit → σ → Measure (ForInStep σ)} {var : σ → Fun}
+    (hf : Measurable (f ())) (hsub : ∀ s, f () s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInLoopWithVariant l b f var ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn_loop_subprob_spec hf hsub
+
+/-- A `while` or `repeat` loop annotated with an invariant and a termination measure. -/
+theorem mForInLoopWithInvariantAndVariant_subprob_spec {Pred : Type*} {Fun : Type}
+    {l : Lean.Loop} {f : Unit → σ → Measure (ForInStep σ)} {inv : WhileInvariant σ Pred}
+    {var : σ → Fun} (hf : Measurable (f ())) (hsub : ∀ s, f () s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInLoopWithInvariantAndVariant l b f inv var ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn_loop_subprob_spec hf hsub
+
+/-- An assertion, which is `mPure ⟨⟩`, keeps the bound `1`. -/
+theorem assertGadget_subprob_spec (as : ExpectationBounds) :
+    ⦃ atMost 1 ⦄ assertGadget (m := Measure) as ⦃ fun _ ↦ atMost 1 ⦄ :=
+  (apply_univ_le_one_iff_triple _).1 (by simp [assertGadget, mPure])
+
+section ForIn
+
+universe u₁ u₂
+
+variable {ι : Type u₁} {σ : Type (max u₁ u₂)} [MeasurableSpace σ] {b : σ}
+  {Pred : Type (max u₁ u₂)}
+
+/-- A `for` loop annotated with an invariant. -/
+theorem mForInPureWithInvariant_subprob_spec {ρ : Type*} [MeasurableSpaceForIn Measure ρ ι]
+    [ForIn Id ρ ι] [PureMeasurableSpaceForIn Measure ρ ι] {xs : ρ}
+    {f : ι → σ → Measure (ForInStep σ)} {inv : Invariant ι σ Pred}
+    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
+    (hsub : ∀ a ∈ ForIn.toList xs, ∀ s, f a s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInPureWithInvariant xs b f inv ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn_subprob_spec hf hsub
+
+/-- A `for` loop annotated with an invariant, whose body reads the membership of the element. -/
+theorem mForInPureWithInvariant'_subprob_spec {ρ : Type*} {d : Membership ι ρ}
+    [MeasurableSpaceForIn' Measure ρ ι d] [ForIn Id ρ ι] [LawfulMemForInId ρ ι]
+    [PureMeasurableSpaceForIn' Measure ρ ι] {xs : ρ}
+    {f : (a : ι) → a ∈ xs → σ → Measure (ForInStep σ)} {inv : Invariant ι σ Pred}
+    (hf : ∀ a (ha : a ∈ xs), Measurable (f a ha))
+    (hsub : ∀ a (ha : a ∈ xs) s, f a ha s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInPureWithInvariant' xs b f inv ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn'_subprob_spec hf hsub
+
+end ForIn
 
 end MeasureTheory.Measure

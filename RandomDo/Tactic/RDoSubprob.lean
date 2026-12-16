@@ -28,8 +28,7 @@ mass.
 The tactic is a macro, with three auxiliary tactics. On a goal `μ Set.univ ≤ 1`, `rdo_subprob`
 
 1. closes it by `prob_le_one` or by a hypothesis;
-2. otherwise, states it as a triple, erases the annotations of the loops and the assertions, which
-   do not bear on the mass, and runs `vcgen` (`rdo_subprob_vcgen`);
+2. otherwise, states it as a triple and runs `vcgen` (`rdo_subprob_vcgen`);
 3. runs on each goal left by `vcgen` either `rdo_subprob`, or `rdo_subprob_leaf` on the goals
    `SubprobLeaf μ` left by the specification of the draws, and closes the measurability of the
    constant postconditions.
@@ -46,8 +45,9 @@ The specifications of `RandomDo.WP.Measure.Subprob` are registered with `vcgen` 
 `RDo.Subprob`, which `rdo_subprob` opens around `vcgen`. Global, they would replace
 `MeasureTheory.Measure.spec` and the specifications of the loops with an invariant in every call
 to `vcgen` on a measure. The specification of a draw has priority `1`, above
-`MeasureTheory.Measure.spec` and below every other specification. Those of the loops have priority
-`1100`, above the specifications of `vcgen`, which ask for an invariant.
+`MeasureTheory.Measure.spec` and below every other specification. Those of the loops, annotated or
+not, and of the assertions have priority `1100`, above the specifications of `vcgen`: these ask for
+an invariant, or use the annotations, which do not bear on the mass.
 -/
 
 public section
@@ -55,6 +55,12 @@ public section
 scoped[RDo.Subprob] attribute [spec 1] MeasureTheory.Measure.subprob_spec
 scoped[RDo.Subprob] attribute [spec 1100] MeasureTheory.Measure.mForIn_subprob_spec
   MeasureTheory.Measure.mForIn'_subprob_spec MeasureTheory.Measure.mForIn_loop_subprob_spec
+  MeasureTheory.Measure.mForInPureWithInvariant_subprob_spec
+  MeasureTheory.Measure.mForInPureWithInvariant'_subprob_spec
+  MeasureTheory.Measure.mForInLoopWithInvariant_subprob_spec
+  MeasureTheory.Measure.mForInLoopWithVariant_subprob_spec
+  MeasureTheory.Measure.mForInLoopWithInvariantAndVariant_subprob_spec
+  MeasureTheory.Measure.assertGadget_subprob_spec
 
 end
 
@@ -100,9 +106,6 @@ macro_rules
 macro_rules
   | `(tactic| rdo_subprob_vcgen $cfg) => `(tactic| (
       refine (Measure.apply_univ_le_one_iff_triple _).2 ?_
-      try dsimp only [WP.mForInPureWithInvariant, WP.mForInPureWithInvariant',
-        WP.mForInLoopWithInvariant, WP.mForInLoopWithVariant,
-        WP.mForInLoopWithInvariantAndVariant, WP.assertGadget]
       open RDo.Subprob in set_option experimental.vcgen true in vcgen
       all_goals try first
         | exact measurable_const
