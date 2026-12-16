@@ -29,7 +29,6 @@ algorithms of numpy's `Generator`.
 
 A distribution of Variates is a value of `Variates.Distribution`, not a computation. Each instance
 samples it with `Distribution.sample`, which throws an error on invalid parameters, then draws.
-In a `do` block, `← d` inserts this call.
 -/
 
 @[expose] public section

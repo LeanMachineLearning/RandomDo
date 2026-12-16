@@ -19,8 +19,8 @@ they are the samplers of Variates, given in `RandomDo.Polymorphic.Distributions.
 The functions `HasGaussian.gaussian`, `HasExponential.exponential`, `HasUniform.uniform`,
 `HasUniformInterval.uniformInterval`, `HasBernoulli.bernoulli`, `HasBinomial.binomial`,
 `HasGeometric.geometric` and `HasPoisson.poisson` are not exported to the root namespace, so that
-they do not clash with the Bernoulli numbers `bernoulli`, with `ProbabilityTheory.binomial` or with
-the samplers of Variates. `open Distributions` gives their short names.
+they do not clash with the distributions of Mathlib or the samplers of Variates. Instead, they are
+exported in the namespace `Distributions` of this file.
 
 ## Main definitions
 
