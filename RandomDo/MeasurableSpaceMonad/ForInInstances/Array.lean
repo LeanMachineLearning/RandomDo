@@ -119,11 +119,12 @@ variable {n : ℕ}
 
 namespace Std.Internal
 
--- Remove these if added to core.
+-- Remove if added to core
 @[simp, grind =] theorem ForIn.toList_vector (xs : Vector α n) :
     ForIn.toList xs = xs.toList :=
   ForIn.toList_array xs.toArray
 
+-- Remove if added to core
 instance : LawfulMemForInId (Vector α n) α where
   mem_toList_iff {_a _xs} := by rw [ForIn.toList_vector, Vector.mem_toList_iff]
 
@@ -140,6 +141,7 @@ instance : PureMeasurableSpaceForIn m (Array α) α where
   mForIn_eq xs init f := by rw [ForIn.toList_array, Array.mForIn_toList]
 
 -- Lean core is currently missing the `PureForIn` and `PureForIn'` instances for `Vector`.
+
 instance : PureMeasurableSpaceForIn' m (Vector α n) α where
   mForIn'_eq xs init f :=
     PureMeasurableSpaceForIn'.mForIn'_eq xs.toArray init
