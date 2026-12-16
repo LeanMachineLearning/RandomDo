@@ -9,6 +9,7 @@ public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable
 public import RandomDo.MeasurableSpaceMonad.Instances.PseudoRand
 public import RandomDo.MeasurableSpaceMonad.Instances.State
+public import RandomDo.MeasurableSpaceMonad.Instances.VariatesIO
 public import RandomDo.MeasurableSpaceMonad.Lift
 public import RandomDo.MeasurableSpaceMonad.List
 public import RandomDo.Polymorphic.Arith
@@ -22,7 +23,6 @@ public import RandomDo.Polymorphic.Distributions.Measure.Geometric
 public import RandomDo.Polymorphic.Distributions.Measure.Poisson
 public import RandomDo.Polymorphic.Distributions.Measure.Uniform
 public import RandomDo.Polymorphic.Distributions.Measure.UniformInterval
-public import RandomDo.Polymorphic.Distributions.VariatesIO.Basic
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Bernoulli
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Binomial
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Distributions
