@@ -349,7 +349,7 @@ class PureMeasurableSpaceForIn (m : (α : Type u) → [MeasurableSpace α] → T
     (ρ : Type w) (α : Type u₁) [MeasurableSpaceMonad m]
     [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)]
     [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α] : Prop where
-  /-- A measurable body gives the same result on `xs` and `ForIn.toList xs`. -/
+  /-- Iterating over `xs` is equivalent to iterating over `ForIn.toList xs`. -/
   mForIn_eq {β : Type u} [MeasurableSpace β] (xs : ρ) (init : β)
       (f : α → β → m (ForInStep β)) (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a)) :
     mForIn xs init f = mForIn (ForIn.toList xs) init f
@@ -361,7 +361,7 @@ class PureMeasurableSpaceForIn' (m : (α : Type u) → [MeasurableSpace α] → 
     [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)]
     {d : Membership α ρ} [MeasurableSpaceForIn' m ρ α d] [ForIn Id ρ α]
     [LawfulMemForInId ρ α] : Prop where
-  /-- A measurable body gives the same result on `xs` and `ForIn.toList xs`. -/
+  /-- Iterating over `xs` is equivalent to iterating over `ForIn.toList xs`. -/
   mForIn'_eq {β : Type u} [MeasurableSpace β] (xs : ρ) (init : β)
       (f : (a : α) → a ∈ xs → β → m (ForInStep β)) (hf : ∀ a h, Measurable (f a h)) :
     mForIn' xs init f = mForIn' (ForIn.toList xs) init fun a h b ↦
