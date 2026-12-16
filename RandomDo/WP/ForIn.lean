@@ -100,7 +100,7 @@ open MeasureTheory.Internal Std.Internal
         epost) :
     Triple (mForIn' xs init f) (inv [] (ForIn.toList xs) init)
       (fun b ↦ inv (ForIn.toList xs) [] b) epost := by
-  rw [PureMeasurableSpaceForIn'.mForIn'_eq]
+  rw [PureMeasurableSpaceForIn'.mForIn'_eq xs init f hf]
   exact Spec.mForIn'_list inv (fun a _ ↦ hf a _) hinv step
 
 @[spec low + 10] theorem Spec.mForIn_pure {ρ : Type w} [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α]
@@ -119,7 +119,7 @@ open MeasureTheory.Internal Std.Internal
         epost) :
     Triple (mForIn xs init f) (inv [] (ForIn.toList xs) init)
       (fun b ↦ inv (ForIn.toList xs) [] b) epost := by
-  rw [PureMeasurableSpaceForIn.mForIn_eq]
+  rw [PureMeasurableSpaceForIn.mForIn_eq xs init f hf]
   exact Spec.mForIn_list inv hf hinv step
 
 end ForIn
@@ -179,9 +179,8 @@ variable {EPred : Type (max u₁ u₂)}
       (mForInPureWithInvariant xs init f inv)
       (inv [] (ForIn.toList xs) init)
       (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
-      epost := by
-  rw [mForInPureWithInvariant, PureMeasurableSpaceForIn.mForIn_eq]
-  exact Spec.mForIn_list inv hf hinv step
+      epost :=
+  Spec.mForIn_pure (xs := xs) (f := f) inv hf hinv step
 
 @[spec] theorem Spec.mForInPure' {ρ : Type w} {d : Membership α ρ}
     [MeasurableSpaceForIn' m ρ α d] [ForIn Id ρ α] [LawfulMemForInId ρ α]
@@ -203,9 +202,8 @@ variable {EPred : Type (max u₁ u₂)}
       (mForInPureWithInvariant' xs init f inv)
       (inv [] (ForIn.toList xs) init)
       (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
-      epost := by
-  rw [mForInPureWithInvariant', PureMeasurableSpaceForIn'.mForIn'_eq]
-  exact Spec.mForIn'_list inv (fun a _ ↦ hf a _) hinv step
+      epost :=
+  Spec.mForIn'_pure (xs := xs) (f := f) inv hf hinv step
 
 end MForInPure
 

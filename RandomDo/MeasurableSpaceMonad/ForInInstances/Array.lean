@@ -134,20 +134,22 @@ namespace MeasureTheory.Internal
 
 open Std.Internal
 
+variable [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)]
+
 instance : PureMeasurableSpaceForIn' m (Array α) α where
-  mForIn'_eq xs init f := by cases xs; simp
+  mForIn'_eq xs init f _ := by cases xs; simp
 
 instance : PureMeasurableSpaceForIn m (Array α) α where
-  mForIn_eq xs init f := by rw [ForIn.toList_array, Array.mForIn_toList]
+  mForIn_eq xs init f _ := by rw [ForIn.toList_array, Array.mForIn_toList]
 
 -- Lean core is currently missing the `PureForIn` and `PureForIn'` instances for `Vector`.
 
 instance : PureMeasurableSpaceForIn' m (Vector α n) α where
-  mForIn'_eq xs init f :=
+  mForIn'_eq xs init f hf :=
     PureMeasurableSpaceForIn'.mForIn'_eq xs.toArray init
-      (fun a ha ↦ f a ((Vector.mem_toArray_iff a xs).mp ha))
+      (fun a ha ↦ f a ((Vector.mem_toArray_iff a xs).mp ha)) (fun a _ ↦ hf a _)
 
 instance : PureMeasurableSpaceForIn m (Vector α n) α where
-  mForIn_eq xs init f := PureMeasurableSpaceForIn.mForIn_eq xs.toArray init f
+  mForIn_eq xs init f hf := PureMeasurableSpaceForIn.mForIn_eq xs.toArray init f hf
 
 end MeasureTheory.Internal
