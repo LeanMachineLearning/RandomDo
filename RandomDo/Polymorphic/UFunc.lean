@@ -7,7 +7,7 @@ module
 
 
 /-!
-# Special functions of polymorphic programs
+# Typeclasses for polymorphic special functions
 
 `HasExp`, `HasLog` and `HasSqrt` give the functions `exp`, `log` and `sqrt` of polymorphic `rdo`
 programs, on scalars and on vectors. Like `Arith`, they have no axioms.
