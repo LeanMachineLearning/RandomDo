@@ -173,14 +173,12 @@ variable {EPred : Type (max u₁ u₂)}
           inv pref (cur :: suff) b)
         (fun r ↦ match r with
           | .yield b' => inv (pref ++ [cur]) suff b'
-          | .done b' => inv (ForIn.toList xs) [] b')
-        epost) :
+          | .done b' => inv (ForIn.toList xs) [] b') epost) :
     Triple
       (mForInPureWithInvariant xs init f inv)
       (inv [] (ForIn.toList xs) init)
-      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
-      epost :=
-  Spec.mForIn_pure (xs := xs) (f := f) inv hf hinv step
+      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b) epost :=
+  Spec.mForIn_pure inv hf hinv step
 
 @[spec] theorem Spec.mForInPure' {ρ : Type w} {d : Membership α ρ}
     [MeasurableSpaceForIn' m ρ α d] [ForIn Id ρ α] [LawfulMemForInId ρ α]
@@ -196,14 +194,12 @@ variable {EPred : Type (max u₁ u₂)}
           inv pref (cur :: suff) b)
         (fun r ↦ match r with
           | .yield b' => inv (pref ++ [cur]) suff b'
-          | .done b' => inv (ForIn.toList xs) [] b')
-        epost) :
+          | .done b' => inv (ForIn.toList xs) [] b') epost) :
     Triple
       (mForInPureWithInvariant' xs init f inv)
       (inv [] (ForIn.toList xs) init)
-      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
-      epost :=
-  Spec.mForIn'_pure (xs := xs) (f := f) inv hf hinv step
+      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b) epost :=
+  Spec.mForIn'_pure inv hf hinv step
 
 end MForInPure
 
