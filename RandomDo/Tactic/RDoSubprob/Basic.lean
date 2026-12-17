@@ -7,6 +7,7 @@ module
 
 public meta import Mathlib.Tactic.DefEqTransformations
 public meta import Mathlib.Tactic.FailIfNoProgress
+public meta import Mathlib.Tactic.FunProp
 public meta import RandomDo.Tactic.RDoSubprob.Backchain
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
 public import RandomDo.WP.Measure.WP
@@ -141,9 +142,9 @@ open Lean Meta Elab Tactic MeasureTheory
 
 namespace RDo.Tactic
 
-/-- `rdo_subprob` proves `prog Set.univ ≤ 1` for an `rdo` program in the `Measure` monad, and hands
-back the measurability goals. The masses left by `vcgen` are proved by `backchain`, or after
-unfolding the program. `rdo_subprob [h₁, …, hₙ]` also uses the specifications, lemmas and
+/-- `rdo_subprob` proves `prog Set.univ ≤ 1` for an `rdo` program in the `Measure` monad, and the
+measurability goals with `fun_prop`. The masses left by `vcgen` are proved by `backchain`, or
+after unfolding the program. `rdo_subprob [h₁, …, hₙ]` also uses the specifications, lemmas and
 definitions `hᵢ`. -/
 syntax (name := rdoSubprob) "rdo_subprob" (" [" ident,* "]")? : tactic
 
@@ -168,6 +169,10 @@ elab (name := rdoSubprobUnfold) "rdo_subprob_unfold" : tactic => liftMetaTactic1
   let some μ' ← unfoldProgram? μ | throwError "no definition heads{indentExpr μ}"
   return some (← g.replaceTargetDefEq (target.replace fun e ↦ if e == μ then μ' else none))
 
+/-- `rdo_measurable` proves the measurability of a program `prog` in its last argument, through
+`fun_prop`. -/
+syntax (name := rdoMeasurable) "rdo_measurable" (" [" ident,* "]")? : tactic
+
 macro_rules
   | `(tactic| rdo_subprob) => `(tactic| rdo_subprob [])
   | `(tactic| rdo_subprob [$ids,*]) => do
@@ -184,6 +189,7 @@ macro_rules
         -- `subprob_spec`, the fallback specification, which applies only when no other one takes
         -- the program. These are thus the only goals on which `rdo_subprob_unfold` makes sense.
         all_goals try first
+          | rdo_measurable [$ids,*]
           | (unfold Measure.SubprobLeaf; first
               | $close:tactic
               | (rdo_subprob_unfold; rdo_subprob [$ids,*]))

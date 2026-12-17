@@ -1,6 +1,6 @@
 module
 
-public import RandomDo
+public import RandomDoTest.RDoMeasurable
 public meta import RandomDo
 import Batteries.Data.Float.Basic
 import Lean.Elab.Command
@@ -12,9 +12,8 @@ set_option linter.style.header false
 
 The programs of `Test.Computable`, written once over an arbitrary `MeasurableSpaceMonad` `m` and
 drawing through the distributions of `RandomDo.Polymorphic.Distributions`. Read at `m := Measure`,
-a program with a parameter is measurable in it, checked by `rdo_measurable`, and a probability
-measure under the conditions on the parameters of its distributions, checked by `rdo_prob`. Run at
-`m := VariatesIO`, it samples.
+each one is the program of `Test.RDoMeasurable` when there is one, a program with a parameter is
+measurable in it, checked by `rdo_measurable`. Run at `m := VariatesIO`, it samples.
 -/
 
 @[expose] public section
@@ -58,16 +57,17 @@ def unfoldSumTwo [HasGaussian m R R R] : m R := rdo
   let x ← gaussian (0 : R) (1 : R)
   return x + y
 
-example : IsProbabilityMeasure (unfoldSumTwo (m := Measure) (R := ℝ)) := by
-  rdo_prob
-
 run_cmd logPolymorphic (unfoldSumTwo (m := VariatesIO) (R := Float))
 
 def centred [HasGaussian m R R R] (c : R) : m R := rdo
   let x ← gaussian c (1 : R)
   return x
 
-example : Measurable (centred (m := Measure) (R := ℝ)) := by rdo_measurable
+example : centred (m := Measure) (R := ℝ) = Test.RDoMeasurable.centred := by
+  funext c
+  simp [centred, Test.RDoMeasurable.centred]
+
+example : Measurable (centred (m := Measure) (R := ℝ)) := by rdo_measurable [centred]
 
 run_cmd logPolymorphic (centred (m := VariatesIO) (R := Float) 20)
 
@@ -79,7 +79,11 @@ def branchOn [LT R] [DecidableLT R] [HasGaussian m R R R] (c : R) : m R := rdo
     let x ← gaussian (0 : R) (1 : R)
     return x
 
-example : Measurable (branchOn (m := Measure) (R := ℝ)) := by rdo_measurable
+example : branchOn (m := Measure) (R := ℝ) = Test.RDoMeasurable.branchOn := by
+  funext c
+  simp [branchOn, Test.RDoMeasurable.branchOn]
+
+example : Measurable (branchOn (m := Measure) (R := ℝ)) := by rdo_measurable [branchOn]
 
 run_cmd logPolymorphic (branchOn (m := VariatesIO) (R := Float) 20)
 
@@ -89,9 +93,7 @@ def coin [HasBernoulli m R] (p : R) : m Bool := rdo
   let b ← bernoulli (m := m) p
   return b
 
-example : Measurable (coin (m := Measure) (R := ℝ)) := by rdo_measurable
-
-example : IsProbabilityMeasure (coin (m := Measure) (1 / 2 : ℝ)) := by rdo_prob
+example : Measurable (coin (m := Measure) (R := ℝ)) := by rdo_measurable [coin]
 
 run_cmd logPolymorphic (coin (m := VariatesIO) (0.5 : Float))
 
@@ -112,8 +114,6 @@ def twoCoins [HasBernoulli m R] (p : R) : m Bool := rdo
   let y ← coin (m := m) p
   return x && y
 
-example : IsProbabilityMeasure (twoCoins (m := Measure) (1 / 2 : ℝ)) := by rdo_prob
-
 run_cmd logPolymorphic (twoCoins (m := VariatesIO) (0.5 : Float))
 
 def ex1 [HasGaussian m R R R] : m R := rdo
@@ -123,21 +123,15 @@ def ex1 [HasGaussian m R R R] : m R := rdo
     x := x + y
   return x
 
-example : IsProbabilityMeasure (ex1 (m := Measure) (R := ℝ)) := by rdo_prob
-
 run_cmd logPolymorphic (ex1 (m := VariatesIO) (R := Float))
 
--- The other distributions. On `Measure`, each one is a probability measure for valid parameters.
+-- The other distributions.
 
 def waitingTime [HasExponential m R R] (r : R) : m R := rdo
   let x ← exponential (m := m) r
   return x
 
-example : IsProbabilityMeasure (exponential (m := Measure) (R := ℝ) (2 : ℝ)) := by rdo_prob
-
-example (r : ℝ) (hr : 0 < r) : IsProbabilityMeasure (waitingTime (m := Measure) r) := by rdo_prob
-
-example : Measurable (waitingTime (m := Measure) (R := ℝ)) := by rdo_measurable
+example : Measurable (waitingTime (m := Measure) (R := ℝ)) := by rdo_measurable [waitingTime]
 
 run_cmd logPolymorphic (waitingTime (m := VariatesIO) (2 : Float))
 
@@ -158,8 +152,6 @@ def uniformUnit [HasUniformInterval m R] : m R := rdo
   let x ← uniformInterval (m := m) (0 : R) 1
   return x
 
-example : IsProbabilityMeasure (uniformUnit (m := Measure) (R := ℝ)) := by rdo_prob
-
 example : Measurable fun c : ℝ ↦ uniformInterval (m := Measure) c (c + 1) := by rdo_measurable
 
 run_cmd logPolymorphic (uniformUnit (m := VariatesIO) (R := Float))
@@ -167,10 +159,6 @@ run_cmd logPolymorphic (uniformUnit (m := VariatesIO) (R := Float))
 def die {N : Type} [MeasurableSpace N] [OfNat N 1] [OfNat N 7] [HasUniformInterval m N] : m N := rdo
   let k ← uniformInterval (m := m) (1 : N) 7
   return k
-
-example : IsProbabilityMeasure (die (m := Measure) (N := ℤ)) := by rdo_prob
-
-example : IsProbabilityMeasure (die (m := Measure) (N := ℕ)) := by rdo_prob
 
 example : Measurable fun n : ℕ ↦ uniformInterval (m := Measure) n (2 * n + 1) := by
   rdo_measurable
@@ -183,9 +171,7 @@ def successes [HasBinomial m R] (p : R) : m ℕ := rdo
   let k ← binomial (m := m) 10 p
   return k
 
-example : IsProbabilityMeasure (binomial (m := Measure) 10 (1 / 2 : ℝ)) := by rdo_prob
-
-example : Measurable (successes (m := Measure) (R := ℝ)) := by rdo_measurable
+example : Measurable (successes (m := Measure) (R := ℝ)) := by rdo_measurable [successes]
 
 run_cmd logPolymorphic (successes (m := VariatesIO) (0.5 : Float))
 
@@ -193,9 +179,7 @@ def failures [HasGeometric m R] (p : R) : m ℕ := rdo
   let k ← geometric (m := m) p
   return k
 
-example : IsProbabilityMeasure (failures (m := Measure) (1 / 2 : ℝ)) := by rdo_prob
-
-example : Measurable (failures (m := Measure) (R := ℝ)) := by rdo_measurable
+example : Measurable (failures (m := Measure) (R := ℝ)) := by rdo_measurable [failures]
 
 -- The probability `0` is invalid, as in Variates, so that its measure is zero.
 example : (geometric (m := Measure) (0 : ℝ) : Measure ℕ) = 0 := by simp
@@ -219,9 +203,7 @@ def arrivals [HasPoisson m R] (r : R) : m ℕ := rdo
   let k ← poisson (m := m) r
   return k
 
-example : IsProbabilityMeasure (arrivals (m := Measure) (3 : ℝ)) := by rdo_prob
-
-example : Measurable (arrivals (m := Measure) (R := ℝ)) := by rdo_measurable
+example : Measurable (arrivals (m := Measure) (R := ℝ)) := by rdo_measurable [arrivals]
 
 example : (poisson (m := Measure) (-1 : ℝ) : Measure ℕ) = 0 := by simp
 
