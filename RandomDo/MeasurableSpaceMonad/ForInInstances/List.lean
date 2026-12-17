@@ -347,21 +347,23 @@ universe u u₁ v w
 Analogous to core Lean's `Std.Internal.PureForIn`. -/
 class PureMeasurableSpaceForIn (m : (α : Type u) → [MeasurableSpace α] → Type v)
     (ρ : Type w) (α : Type u₁) [MeasurableSpaceMonad m]
+    [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)]
     [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α] : Prop where
-  /-- Iterating over `xs` is equivalent to iterating over `ForIn.toList xs`. -/
+  /-- For a measurable body, iterating over `xs` equals iterating over `ForIn.toList xs`. -/
   mForIn_eq {β : Type u} [MeasurableSpace β] (xs : ρ) (init : β)
-      (f : α → β → m (ForInStep β)) :
+      (f : α → β → m (ForInStep β)) (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a)) :
     mForIn xs init f = mForIn (ForIn.toList xs) init f
 
 /-- Containers whose `MeasurableSpaceForIn'` loop produces its elements without effects in `m`,
 carrying a membership proof for each. Analogous to core Lean's `Std.Internal.PureForIn'`. -/
 class PureMeasurableSpaceForIn' (m : (α : Type u) → [MeasurableSpace α] → Type v)
     (ρ : Type w) (α : Type u₁) [MeasurableSpaceMonad m]
+    [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)]
     {d : Membership α ρ} [MeasurableSpaceForIn' m ρ α d] [ForIn Id ρ α]
     [LawfulMemForInId ρ α] : Prop where
-  /-- Iterating over `xs` is equivalent to iterating over `ForIn.toList xs`. -/
+  /-- For a measurable body, iterating over `xs` equals iterating over `ForIn.toList xs`. -/
   mForIn'_eq {β : Type u} [MeasurableSpace β] (xs : ρ) (init : β)
-      (f : (a : α) → a ∈ xs → β → m (ForInStep β)) :
+      (f : (a : α) → a ∈ xs → β → m (ForInStep β)) (hf : ∀ a h, Measurable (f a h)) :
     mForIn' xs init f = mForIn' (ForIn.toList xs) init fun a h b ↦
       f a (LawfulMemForInId.mem_toList_iff.mp h) b
 
@@ -373,12 +375,12 @@ private theorem mForIn'_cast {γ : Type u₁} {δ : Type u}
   List.mForIn'_congr hl rfl fun _ _ _ ↦ rfl
 
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
-  {α : Type u₁}
+  [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] {α : Type u₁}
 
 instance : PureMeasurableSpaceForIn' m (List α) α where
-  mForIn'_eq xs init f := (mForIn'_cast (ForIn.toList_list xs) init f).symm
+  mForIn'_eq xs init f _ := (mForIn'_cast (ForIn.toList_list xs) init f).symm
 
 instance : PureMeasurableSpaceForIn m (List α) α where
-  mForIn_eq xs init f := by rw [ForIn.toList_list]
+  mForIn_eq xs init f _ := by rw [ForIn.toList_list]
 
 end MeasureTheory.Internal
