@@ -373,10 +373,10 @@ example (c : ℝ) : twoStepKernel c Set.univ ≤ 1 := by
 /-! ## Names given to `rdo_subprob` -/
 
 /-- A program that `rdo_subprob` cannot look through. -/
-noncomputable irreducible_def blackBox (c : ℝ) : Measure ℝ := gaussianReal c 1
+@[irreducible] noncomputable def blackBox (c : ℝ) : Measure ℝ := gaussianReal c 1
 
 theorem blackBox_le_one (c : ℝ) : blackBox c Set.univ ≤ 1 := by
-  rw [blackBox_def]
+  unfold blackBox
   exact prob_le_one
 
 theorem blackBox_spec (c : ℝ) : ⦃ atMost 1 ⦄ blackBox c ⦃ fun _ ↦ atMost 1 ⦄ :=
