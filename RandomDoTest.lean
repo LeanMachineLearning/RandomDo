@@ -9,8 +9,6 @@ public import RandomDoTest.List
 public import RandomDoTest.Loops
 public import RandomDoTest.Polymorphic
 public import RandomDoTest.PolymorphicSampling
-public import RandomDoTest.RDoMeasurable
-public import RandomDoTest.RDoProb
 public import RandomDoTest.RDoSubprob
 public import RandomDoTest.Scalar
 public import RandomDoTest.Verification
