@@ -25,15 +25,16 @@ public import RandomDo.MeasurableSpaceMonad.Lift
 /-!
 # Measurable space state monads
 
-This file defines `MStateT` and `MStateM`, the measurable space analogues of `StateT` and `StateM`.
+This file defines the measurable space monads `MStateT` and `MStateM` which are the
+measurable space analogues of `StateT` and `StateM`.
 
 ## Main definitions
 
-* `MStateT σ m` adds a mutable state of type `σ` to a measurable space monad `m`.
-* `MStateM σ` is the state monad `MStateT σ MId`.
-* `MStateT.ofMonad σ m` wraps core's `StateT σ m` when `m` is an ordinary monad.
-* `MStateT.run` and `MStateM.run` return the result and final state.
-* `MStateT.run'` and `MStateM.run'` return only the result.
+* `MStateT σ m`: a measurable space state monad transformer with state `σ` and base
+  measurable space monad `m`.
+* `MStateM σ`: a measurable space state monad with state `σ`.
+* `MStateT.run`, `MStateM.run`: run from an initial state, returning the result and final state.
+* `MStateT.run'`, `MStateM.run'`: run from an initial state, returning only the result.
 
 ## Implementation details
 
@@ -53,18 +54,13 @@ universe u v w
 
 namespace MeasureTheory
 
-/--
-Adds a mutable state of type `σ` to a measurable space monad.
-
-Actions in the resulting monad are functions that take an initial state and return, in `m`, a tuple
-of a value and a state. Analogue of core's `StateT`.
--/
+/-- A measurable space monad transformer with state `σ` and base measurable space monad `m`. -/
 @[implicit_reducible] def MStateT (σ : Type u) [MeasurableSpace σ]
     (m : (α : Type u) → [MeasurableSpace α] → Type v) (α : Type u) [MeasurableSpace α] :
     Type (max u v) :=
   σ → m (α × σ)
 
-/-- A measurable space monad with state `σ`. Analogue of core's `StateM`. -/
+/-- A measurable space monad with state `σ`. -/
 abbrev MStateM (σ : Type u) [MeasurableSpace σ] := MStateT σ MId
 
 namespace MStateT
@@ -73,7 +69,7 @@ variable {σ : Type u} [MeasurableSpace σ]
   {m : (α : Type u) → [MeasurableSpace α] → Type v}
   {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
 
-/-- Interpret `σ → m (α × σ)` as an element of `MStateT σ m α`. Analogue of core's `StateT.mk`. -/
+/-- Analogue of core's `StateT.mk`. -/
 @[always_inline, inline] def mk (x : σ → m (α × σ)) : MStateT σ m α := x
 
 /-- Run from an initial state, returning the result and final state.
