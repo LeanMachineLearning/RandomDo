@@ -48,7 +48,7 @@ theorem mForIn_subprob_spec {ρ : Type*} [MeasurableSpaceForIn Measure ρ ι] [F
     (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
     (hsub : ∀ a ∈ ForIn.toList xs, ∀ s, f a s univ ≤ 1) :
     ⦃ atMost 1 ⦄ mForIn xs b f ⦃ fun _ ↦ atMost 1 ⦄ := by
-  rw [PureMeasurableSpaceForIn.mForIn_eq]
+  rw [PureMeasurableSpaceForIn.mForIn_eq xs b f hf]
   exact (apply_univ_le_one_iff_triple _).1 (mForIn_list_apply_univ_le_one hf hsub)
 
 theorem mForIn'_subprob_spec {ρ : Type*} {d : Membership ι ρ}
@@ -58,7 +58,7 @@ theorem mForIn'_subprob_spec {ρ : Type*} {d : Membership ι ρ}
     (hf : ∀ a (ha : a ∈ xs), Measurable (f a ha))
     (hsub : ∀ a (ha : a ∈ xs) s, f a ha s univ ≤ 1) :
     ⦃ atMost 1 ⦄ mForIn' xs b f ⦃ fun _ ↦ atMost 1 ⦄ := by
-  rw [PureMeasurableSpaceForIn'.mForIn'_eq]
+  rw [PureMeasurableSpaceForIn'.mForIn'_eq xs b f hf]
   exact (apply_univ_le_one_iff_triple _).1
     (mForIn'_list_apply_univ_le_one (fun a _ ↦ hf a _) (fun a _ s ↦ hsub a _ s))
 
