@@ -2,6 +2,31 @@
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: David Ledvinka
+
+This file contains code copied from Lean 4 (https://github.com/leanprover/lean4, v4.37.0-rc1) and
+modified to work with measurable space monads. The original code is in the following files of the
+`src` directory of Lean 4, with the notices below:
+* `Init/Prelude.lean`
+* `Init/Control/Lawful/MonadLift/Basic.lean`
+* `Init/Control/Lawful/MonadLift/Instances.lean`
+* `Init/Control/Lawful/MonadLift/Lemmas.lean`
+* `Init/Data/Iterators/Internal/LawfulMonadLiftFunction.lean`
+
+Copyright (c) 2020 Microsoft Corporation. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Leonardo de Moura, Mario Carneiro
+
+Copyright (c) 2025 Quang Dao. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao, Paul Reichert
+
+Copyright (c) 2025 Quang Dao. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+
+Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Paul Reichert
 -/
 module
 

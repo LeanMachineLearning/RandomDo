@@ -2,6 +2,30 @@
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: David Ledvinka, Gaëtan Serré
+
+This file contains code copied from Lean 4 (https://github.com/leanprover/lean4, v4.37.0-rc1) and
+modified to work with measurable space monads. The original code is in the following files of the
+`src` directory of Lean 4, with the notices below:
+* `Init/Data/Array/Basic.lean`
+* `Init/Data/Array/Lemmas.lean`
+* `Init/Data/List/ToArray.lean`
+* `Init/Data/Vector/Basic.lean`
+
+Copyright (c) 2018 Microsoft Corporation. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Leonardo de Moura
+
+Copyright (c) 2022 Mario Carneiro. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Mario Carneiro, Kim Morrison
+
+Copyright (c) 2022 Mario Carneiro. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Mario Carneiro
+
+Copyright (c) 2024 Shreyas Srinivas. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Shreyas Srinivas, François G. Dorais, Kim Morrison
 -/
 module
 

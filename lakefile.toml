@@ -8,6 +8,8 @@ pp.unicode.fun = true
 autoImplicit = false
 relaxedAutoImplicit = false
 weak.linter.mathlibStandardSet = true
+# The header linter rejects the copyright notices of the code copied from core Lean.
+weak.linter.style.header = false
 
 [[require]]
 name = "mathlib"
