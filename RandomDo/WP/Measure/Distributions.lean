@@ -18,16 +18,18 @@ lies strictly between the endpoints. By default, `vcgen` integrates over the int
 
 @[expose] public section
 
-open Distributions ProbabilityTheory Std.WP
+open MeasureTheory Distributions ProbabilityTheory Std.WP
 open scoped Lean.Order
+
+-- For the constant payoff one, the integral specification gives `1 = μ Set.univ`.
+-- Distribution lemmas simplify `μ Set.univ = 1`.
+theorem MeasureTheory.Measure.one_eq_apply_univ {α : Type*} [MeasurableSpace α]
+    (μ : Measure α) : 1 = μ Set.univ ↔ μ Set.univ = 1 := eq_comm
 
 namespace MeasureTheory.WP
 
-attribute [scoped vcgen_simp] lintegral_one
-
-@[scoped vcgen_simp] theorem one_eq_gaussian_apply_univ (μ v : ℝ) :
-    1 = (gaussian μ v : Measure ℝ) Set.univ ↔ 0 ≤ v := by
-  by_cases hv : 0 ≤ v <;> simp [gaussian, hv]
+attribute [scoped vcgen_simp] lintegral_one Measure.one_eq_apply_univ
+  HasGaussian.gaussian_apply_univ_eq_one
 
 /-- A uniform real draw from `[a, b)` hits the left endpoint with probability zero.
 It therefore suffices to verify the postcondition for every `x` with `a < x < b`. -/

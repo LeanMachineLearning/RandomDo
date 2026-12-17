@@ -45,6 +45,10 @@ lemma Measurable.gaussian_measure {μ v : γ → ℝ} (hμ : Measurable μ) (hv 
     HasGaussian.gaussian μ v = gaussianReal μ v.toNNReal :=
   ite_eq_left hv
 
+@[simp] lemma HasGaussian.gaussian_apply_univ_eq_one (μ v : ℝ) :
+    (HasGaussian.gaussian μ v : Measure ℝ) Set.univ = 1 ↔ 0 ≤ v := by
+  by_cases hv : 0 ≤ v <;> simp [HasGaussian.gaussian, hv]
+
 lemma HasGaussian.isProbabilityMeasure {μ v : ℝ} (hv : 0 ≤ v) :
     IsProbabilityMeasure (HasGaussian.gaussian μ v : Measure ℝ) := by
   rw [gaussian_measure_def μ hv]
