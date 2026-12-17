@@ -91,7 +91,6 @@ This class does not require its instances to be lawful. Proofs of lawful instanc
 provided via the `Prop`-valued class `LawfulMeasurableSpaceFunctor`.
 
 Lawful instances of this class correspond to functors on the category of measurable spaces.
-
 Analogue of core's `Functor`.
 -/
 class MeasurableSpaceFunctor (f : (α : Type u) → [MeasurableSpace α] → Type v) :
@@ -122,7 +121,6 @@ export MeasurableSpaceFunctor (mMap mMapConst)
 The `mPure` function is overloaded via `MeasurableSpacePure` instances.
 
 `MeasurableSpacePure` is typically accessed via `MeasurableSpaceMonad` instances, which extend it.
-
 Analogue of core's `Pure`.
 -/
 class MeasurableSpacePure (f : (α : Type u) → [MeasurableSpace α] → Type v) where
@@ -136,7 +134,6 @@ export MeasurableSpacePure (mPure)
 The `>>=ₘ` operator is overloaded via instances of `MeasurableSpaceBind`.
 
 `MeasurableSpaceBind` is typically used via `MeasurableSpaceMonad`, which extends it.
-
 Analogue of core's `Bind`.
 -/
 class MeasurableSpaceBind (m : (α : Type u) → [MeasurableSpace α] → Type v) where
@@ -165,9 +162,7 @@ the measurable-space analogue of `do` notation, for specifying these programs.
 A lawful instance of this class should satisfy various properties so that the instance corresponds
 to a monad on the category of measurable spaces. These are specified precisely in the `Prop`-valued
 class `LawfulMeasurableSpaceMonad` and proofs of lawfulness can be given by defining an instance
-of that class.
-
-Analogue of core's `Monad`.
+of that class. Analogue of core's `Monad`.
 -/
 class MeasurableSpaceMonad (m : (α : Type u) → [MeasurableSpace α] → Type v) :
     Type (max (u+1) v)
