@@ -61,5 +61,6 @@ public import RandomDo.Utils.Probability.Kernel.MeasurableLIntegral
 public import RandomDo.Utils.Probability.Kernel.WithDensity
 public import RandomDo.WP.ForIn
 public import RandomDo.WP.MeasurableSpaceMonad
+public import RandomDo.WP.Measure.Distributions
 public import RandomDo.WP.Measure.ExpectationBounds
 public import RandomDo.WP.Measure.WP

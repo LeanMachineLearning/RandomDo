@@ -68,6 +68,23 @@ theorem triple_iff (μ : Measure α) (p : ExpectationBounds)
     ⦃ p ⦄ μ ⦃ Q; E ⦄ ↔ p.lb ≤ ∫⁻ x, (Q x).lb ∂μ ∧ ∫⁻ x, (Q x).ub ∂μ ≤ p.ub := by
   simp [Triple.iff]
 
+section
+
+variable {μ : Measure α} {p : ExpectationBounds} {Q : α → ExpectationBounds} {E : EStack⟨⟩}
+
+theorem triple_mono_ae {R : α → ExpectationBounds} (h : ⦃ p ⦄ μ ⦃ Q; E ⦄)
+    (hQR : ∀ᵐ x ∂μ, Q x ⊑ R x) : ⦃ p ⦄ μ ⦃ R; E ⦄ := by
+  rw [triple_iff] at h ⊢
+  exact ⟨h.1.trans (lintegral_mono_ae (hQR.mono fun _ hx ↦ hx.1)),
+    (lintegral_mono_ae (hQR.mono fun _ hx ↦ hx.2)).trans h.2⟩
+
+theorem triple_of_ae (hμ : μ Set.univ = 1) (h : ∀ᵐ x ∂μ, p ⊑ Q x) :
+    ⦃ p ⦄ μ ⦃ Q; E ⦄ := by
+  apply triple_mono_ae _ h
+  simp [triple_iff, hμ]
+
+end
+
 /--
 The default specification for a measure, expressing both expectation bounds as integrals.
 
