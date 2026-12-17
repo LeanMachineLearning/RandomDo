@@ -6,7 +6,8 @@ Authors: Gaëtan Serré
 module
 
 public import Mathlib.Probability.Distributions.Beta
-public import RandomDo.Utils.Analysis.SpecialFunctions.Gamma
+
+import RandomDo.Utils.Analysis.SpecialFunctions.Gamma.Deriv
 
 /-!
 # Measurability of the beta distribution

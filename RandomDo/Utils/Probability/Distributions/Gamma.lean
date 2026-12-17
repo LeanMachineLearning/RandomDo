@@ -6,7 +6,8 @@ Authors: Gaëtan Serré
 module
 
 public import Mathlib.Probability.Distributions.Gamma
-public import RandomDo.Utils.Analysis.SpecialFunctions.Gamma
+
+import RandomDo.Utils.Analysis.SpecialFunctions.Gamma.Deriv
 
 /-!
 # Measurability of the gamma distribution

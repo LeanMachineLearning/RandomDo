@@ -61,6 +61,10 @@ example : IsProbabilityMeasure (gaussian (0 : ℝ) (1 : ℝ) : Measure ℝ) := b
 
 example : IsProbabilityMeasure (gamma (m := Measure) (R := ℝ) (2 : ℝ) 3) := by rdo_prob
 
+example (a r : ℝ) (ha : 0 < a) (hr : 0 < r) :
+    IsProbabilityMeasure (gamma (m := Measure) (R := ℝ) a r) := by
+  rdo_prob
+
 example : IsProbabilityMeasure (beta (m := Measure) (R := ℝ) (2 : ℝ) 3) := by rdo_prob
 
 /-- The scale `0` gives `dirac x₀`. -/

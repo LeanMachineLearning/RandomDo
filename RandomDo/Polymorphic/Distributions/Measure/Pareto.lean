@@ -29,9 +29,13 @@ noncomputable instance : HasPareto Measure ℝ ℝ where
     HasPareto.pareto t r = paretoMeasure t r :=
   ite_eq_left ⟨ht, hr⟩
 
-@[simp] lemma HasPareto.pareto_measure_undef {t r : ℝ} (h : ¬(0 < t ∧ 0 < r)) :
+@[simp] lemma HasPareto.pareto_measure_undef_left {t : ℝ} (r : ℝ) (ht : t ≤ 0) :
     (HasPareto.pareto t r : Measure ℝ) = 0 :=
-  ite_eq_right h
+  ite_eq_right fun h ↦ ht.not_gt h.1
+
+@[simp] lemma HasPareto.pareto_measure_undef_right (t : ℝ) {r : ℝ} (hr : r ≤ 0) :
+    (HasPareto.pareto t r : Measure ℝ) = 0 :=
+  ite_eq_right fun h ↦ hr.not_gt h.2
 
 instance (t r : ℝ) : IsZeroOrProbabilityMeasure (HasPareto.pareto t r : Measure ℝ) := by
   simp only [HasPareto.pareto]

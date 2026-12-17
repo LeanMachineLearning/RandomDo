@@ -48,7 +48,7 @@ public import RandomDo.Tactic.RDoMeasurable
 public import RandomDo.Tactic.RDoProb
 public import RandomDo.Tactic.RDoSubprob.Backchain
 public import RandomDo.Tactic.RDoSubprob.Basic
-public import RandomDo.Utils.Analysis.SpecialFunctions.Gamma
+public import RandomDo.Utils.Analysis.SpecialFunctions.Gamma.Deriv
 public import RandomDo.Utils.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions

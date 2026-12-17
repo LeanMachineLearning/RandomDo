@@ -29,9 +29,13 @@ noncomputable instance : HasBeta Measure ℝ ℝ where
     HasBeta.beta a b = betaMeasure a b :=
   ite_eq_left ⟨ha, hb⟩
 
-@[simp] lemma HasBeta.beta_measure_undef {a b : ℝ} (h : ¬(0 < a ∧ 0 < b)) :
+@[simp] lemma HasBeta.beta_measure_undef_left {a : ℝ} (b : ℝ) (ha : a ≤ 0) :
     (HasBeta.beta a b : Measure ℝ) = 0 :=
-  ite_eq_right h
+  ite_eq_right fun h ↦ ha.not_gt h.1
+
+@[simp] lemma HasBeta.beta_measure_undef_right (a : ℝ) {b : ℝ} (hb : b ≤ 0) :
+    (HasBeta.beta a b : Measure ℝ) = 0 :=
+  ite_eq_right fun h ↦ hb.not_gt h.2
 
 instance (a b : ℝ) : IsZeroOrProbabilityMeasure (HasBeta.beta a b : Measure ℝ) := by
   simp only [HasBeta.beta]

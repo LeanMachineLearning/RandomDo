@@ -6,7 +6,6 @@ Authors: Gaëtan Serré
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Deriv
-public import Mathlib.MeasureTheory.Constructions.BorelSpace.Real
 
 /-!
 # Measurability of the Gamma function
@@ -19,7 +18,7 @@ The Gamma function is measurable, as it is continuous outside of the nonpositive
 namespace Real
 
 @[fun_prop]
-theorem measurable_Gamma : Measurable Gamma := by
+lemma measurable_Gamma : Measurable Gamma := by
   refine measurable_of_countable_not_continuousAt <|
     (Set.countable_range fun m : ℕ ↦ -(m : ℝ)).mono fun s hs ↦ ?_
   by_contra h

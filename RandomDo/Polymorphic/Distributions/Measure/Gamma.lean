@@ -29,9 +29,13 @@ noncomputable instance : HasGamma Measure ℝ ℝ where
     HasGamma.gamma a r = gammaMeasure a r :=
   ite_eq_left ⟨ha, hr⟩
 
-@[simp] lemma HasGamma.gamma_measure_undef {a r : ℝ} (h : ¬(0 < a ∧ 0 < r)) :
+@[simp] lemma HasGamma.gamma_measure_undef_left {a : ℝ} (r : ℝ) (ha : a ≤ 0) :
     (HasGamma.gamma a r : Measure ℝ) = 0 :=
-  ite_eq_right h
+  ite_eq_right fun h ↦ ha.not_gt h.1
+
+@[simp] lemma HasGamma.gamma_measure_undef_right (a : ℝ) {r : ℝ} (hr : r ≤ 0) :
+    (HasGamma.gamma a r : Measure ℝ) = 0 :=
+  ite_eq_right fun h ↦ hr.not_gt h.2
 
 instance (a r : ℝ) : IsZeroOrProbabilityMeasure (HasGamma.gamma a r : Measure ℝ) := by
   simp only [HasGamma.gamma]

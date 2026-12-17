@@ -12,17 +12,20 @@ public import Variates.Continuous.Gamma
 /-!
 # The gamma distribution on `VariatesIO`
 
-This file gives the instance of `HasGamma` on `VariatesIO`. It samples `Variates.gamma`, imitating
-NumPy's `Generator.gamma` with the scale `1 / r`. It throws for a nonpositive shape, a nonpositive
-rate, or a NaN or infinite parameter.
+This file gives the instance of `HasGamma` on `VariatesIO`. It draws `x / r` for `x` drawn from
+`Variates.standardGamma a`, imitating NumPy's `Generator.standard_gamma`. It throws for a
+nonpositive, NaN or infinite parameter.
 -/
 
 @[expose] public section
 
 open Variates
 
-/-- Variates draws `0` for a zero shape, which this instance rejects. -/
 instance : HasGamma VariatesIO Float Float where
-  gamma a r :=
-    let d := gamma a (1 / r)
-    Distribution.sample { d with check := do d.check; if a == 0 then throw "shape = 0" }
+  gamma a r := Distribution.sample {
+    check := do
+      if a ≤ 0 then throw "shape <= 0"
+      if r ≤ 0 then throw "rate <= 0"
+      checkFinite "shape" a
+      checkFinite "rate" r
+    draw := do return (← (standardGamma a).draw) / r }
