@@ -160,8 +160,8 @@ noncomputable def sumAsserted (xs : List ℕ) : Measure ℕ := rdo
 example (xs : List ℕ) : IsProbabilityMeasure (sumAsserted xs) := by rdo_prob [sumAsserted]
 
 set_option experimental.intrinsic true in
-/-- A `while` loop with a termination measure. `rdo_prob` hands back the decrease of this measure,
-and the measurability of the postconditions of the loop. -/
+/-- A `while` loop with a termination measure. `rdo_prob` hands back the decrease of this
+measure. -/
 noncomputable def countdown (n : ℕ) : Measure ℕ := rdo
   let mut remaining := n
   while remaining > 0
@@ -173,7 +173,6 @@ noncomputable def countdown (n : ℕ) : Measure ℕ := rdo
 
 example (n : ℕ) : IsProbabilityMeasure (countdown n) := by
   rdo_prob [countdown]
-  all_goals try exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
   simp +zetaDelta [Variant.evalsTo_ofMeasure, Variant.evalsBelow_ofMeasure_nat,
     Assertion.NondetFun.evalsTo_pure]
   split_ifs <;> simp_all

@@ -87,7 +87,6 @@ example (xs : List Nat) : Triple (sumWithInvariant (m := Measure) (atLeast 1) xs
   all_goals first
     | fun_prop
     | exact measurable_from_nat
-    | exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
     | simp_all +zetaDelta
 
 section
@@ -276,7 +275,6 @@ example (n : Nat) : Triple (countdown n) True (fun r ↦ r = 0) estack⟨⟩ := 
   vcgen
   all_goals first
     | fun_prop
-    | exact measurable_fun_forInStep (by fun_prop) (by fun_prop)
     | grind
 
 private noncomputable def measureCountdown (n : Nat) : Measure Nat := rdo
@@ -295,7 +293,6 @@ example (n : Nat) : Triple (measureCountdown n) (atLeast 1) (fun _ ↦ atLeast 1
   vcgen
   all_goals try fun_prop
   all_goals try (solve | simp_all)
-  all_goals try exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
   rename_i remaining bound h
   by_cases heq : remaining = bound
   · subst bound
