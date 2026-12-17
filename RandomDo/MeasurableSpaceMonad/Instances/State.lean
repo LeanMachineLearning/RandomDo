@@ -260,9 +260,8 @@ variable [MeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad m]
     Measurable (mMonadLift : m α → MStateT σ m α) :=
   measurable_lift
 
-variable [Countable σ] [MeasurableSingletonClass σ]
-
-instance : LawfulMeasurableSpaceMonad (MStateT σ m) where
+instance [Countable σ] [MeasurableSingletonClass σ] :
+    LawfulMeasurableSpaceMonad (MStateT σ m) where
   mMap_const := rfl
   id_mMap x := by
     funext s
@@ -284,10 +283,23 @@ instance : LawfulMeasurableSpaceMonad (MStateT σ m) where
     ext s
     simp (disch := fun_prop)
 
+-- The direct lift from `MId` uses `mPure`, even when the base monad is itself `MId`.
+instance : LawfulMeasurableSpaceMonadLiftT MId (MStateT σ m) where
+  measurable_mMonadLift {_} _ :=
+    measurable_iff.mpr fun _ ↦ measurable_mPure.comp measurable_prodMk_right
+  mMonadLift_mPure _ := rfl
+  mMonadLift_mBind x f hf := by
+    ext s
+    simp only [mMonadLift, run_mBind, run_mPure, MId.run_mBind]
+    rw [mPure_mBind _ (by fun_prop)]
+
+variable [LawfulBindProd m σ]
+
 @[grind =] theorem run_mBind_lift (x : m α) (f : α → MStateT σ m β) (s : σ)
     (hf : Measurable f) :
     (MStateT.lift x >>=ₘ f).run s = x >>=ₘ fun a ↦ (f a).run s := by
-  simp (disch := fun_prop)
+  rw [run_mBind, run_lift, mBind_mPure_comp measurable_prodMk_right]
+  exact mBind_mMap_prodMk x s (fun p ↦ (f p.1).run p.2) (measurable_iff.mp hf)
 
 instance : LawfulMeasurableSpaceMonadLift m (MStateT σ m) where
   measurable_mMonadLift {_} _ := measurable_lift
@@ -390,10 +402,13 @@ instance [Countable σ] [MeasurableSingletonClass σ] :
   exact (measurable_mBind (measurable_mPure.comp measurable_fst)).comp
     (ofMonad.measurable_run_apply s)
 
-instance [LawfulMonad m] :
+instance : LawfulMeasurableSpaceMonadLiftT MId (MStateT.ofMonad σ m) :=
+  inferInstanceAs (LawfulMeasurableSpaceMonadLiftT MId (MStateT σ (Monad.toMeasurableSpaceMonad m)))
+
+instance [LawfulBindProd (Monad.toMeasurableSpaceMonad m) σ] :
     LawfulMeasurableSpaceMonadLiftT (Monad.toMeasurableSpaceMonad m) (MStateT.ofMonad σ m) :=
-  .ofLawfulMonadLiftT m (StateT σ m) fun {_} _ ↦
-    MStateT.measurable_lift (m := Monad.toMeasurableSpaceMonad m) (σ := σ)
+  inferInstanceAs (LawfulMeasurableSpaceMonadLiftT (Monad.toMeasurableSpaceMonad m)
+    (MStateT σ (Monad.toMeasurableSpaceMonad m)))
 
 end MStateT
 

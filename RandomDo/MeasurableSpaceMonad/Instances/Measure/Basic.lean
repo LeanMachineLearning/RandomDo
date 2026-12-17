@@ -63,6 +63,13 @@ instance : LawfulMeasurableSpaceMonad Measure where
   mPure_mBind x _ hf := Measure.dirac_bind hf x
   mBind_assoc _ _ _ hf hg := Measure.bind_bind hf.aemeasurable hg.aemeasurable
 
+instance {σ : Type*} [MeasurableSpace σ] [MeasurableSingletonClass σ] :
+    LawfulBindProd Measure σ where
+  mBind_mMap_prodMk x s k hk := by
+    simp only [mMap, Function.comp_def, mBind, Measure.bind_dirac_eq_map x measurable_prodMk_right]
+    apply Measure.bind_map measurable_prodMk_right.aemeasurable
+    exact (measurableEmbedding_prod_mk_right s).aemeasurable_map_iff.mpr (hk s).aemeasurable
+
 instance {α : Type*} [MeasurableSpace α] (a : α) : IsProbabilityMeasure (mPure a : Measure α) :=
   inferInstanceAs <| IsProbabilityMeasure (Measure.dirac a)
 

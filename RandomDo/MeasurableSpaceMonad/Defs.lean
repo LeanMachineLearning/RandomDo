@@ -40,6 +40,7 @@ instance.
 `MeasurableSpaceFunctor` satisfies the laws of a functor on measurable spaces.
 * `LawfulMeasurableSpaceMonad`: A `Prop`-valued typeclass which states that a given
 `MeasurableSpaceMonad` satisfies the laws of a monad on measurable spaces.
+* `LawfulBindProd`: a version of `mBind_mMap_left` for pairing with a fixed parameter.
 * `Monad.toMeasurableSpaceMonad`: transforms a core monad into a measurable space monad by
 forgetting the measurable space argument.
 * `MId`: the identity measurable space monad.
@@ -336,6 +337,29 @@ theorem mBind_mPure_unit {x : m PUnit} : (x >>=ₘ fun _ ↦ mPure ⟨⟩) = x :
     ((f <$>ₘ x) >>=ₘ fun b ↦ g b) = (x >>=ₘ fun a ↦ g (f a)) := by
   rw [← mBind_mPure_comp hf]
   simp (disch := fun_prop) only [mBind_assoc, mPure_mBind]
+
+/-- `LawfulBindProd m σ` asserts that `mBind_mMap_left` holds for the map `a ↦ (a, s)` even
+when the continuation is only known to be measurable in its first argument for each `s : σ`. -/
+class LawfulBindProd (m : (α : Type u) → [MeasurableSpace α] → Type v) [MeasurableSpaceMonad m]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] (σ : Type u) [MeasurableSpace σ] : Prop where
+  /-- Pairing results with `s` before binding `k` is equivalent to binding `fun a ↦ k (a, s)`. -/
+  mBind_mMap_prodMk {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+      (x : m α) (s : σ) (k : α × σ → m β) (hk : ∀ t, Measurable fun a ↦ k (a, t)) :
+      ((fun a ↦ (a, s)) <$>ₘ x) >>=ₘ k = x >>=ₘ fun a ↦ k (a, s)
+
+export LawfulBindProd (mBind_mMap_prodMk)
+
+instance {σ : Type u} [MeasurableSpace σ] [Countable σ] [MeasurableSingletonClass σ] :
+    LawfulBindProd m σ where
+  mBind_mMap_prodMk x _ _ hk :=
+    mBind_mMap_left measurable_prodMk_right x (measurable_from_prod_countable_left hk)
+
+instance {n : Type u → Type v} [Monad n] [LawfulMonad n]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad n α)]
+    {σ : Type u} [MeasurableSpace σ] : LawfulBindProd (Monad.toMeasurableSpaceMonad n) σ where
+  mBind_mMap_prodMk x s k _ :=
+    (congrArg (· >>= k) (bind_pure_comp (m := n) (fun a ↦ (a, s)) x)).trans
+      (bind_map_left _ _ _)
 
 end Lawful
 
