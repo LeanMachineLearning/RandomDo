@@ -38,7 +38,7 @@ universe u u₁ u₂ v w
 
 namespace MeasureTheory.WP
 
-section List
+section ForIn
 
 universe uₚ uₑ
 
@@ -96,7 +96,47 @@ variable {α : Type u₁} {β : Type u₂}
     Triple (mForIn xs init f) (inv [] xs init) (fun b ↦ inv xs [] b) epost :=
   Spec.mForIn'_list inv hf hinv step
 
-end List
+open MeasureTheory.Internal Std.Internal
+
+@[spec low + 10] theorem Spec.mForIn'_pure {ρ : Type w} {d : Membership α ρ}
+    [MeasurableSpaceForIn' m ρ α d] [ForIn Id ρ α] [LawfulMemForInId ρ α]
+    [PureMeasurableSpaceForIn' m ρ α]
+    {xs : ρ} {init : β} {f : (a : α) → a ∈ xs → β → m (ForInStep β)}
+    (inv : Invariant α β Pred) {epost : EPred}
+    (hf : ∀ a h, Measurable (f a h)) (hinv : Measurable (inv (ForIn.toList xs) []))
+    (step : ∀ pref cur suff (h : ForIn.toList xs = pref ++ cur :: suff) b,
+      Triple
+        (f cur (LawfulMemForInId.mem_toList_iff.mp (by simp [h])) b)
+        (inv pref (cur :: suff) b)
+        (fun r ↦ match r with
+          | .yield b' => inv (pref ++ [cur]) suff b'
+          | .done b' => inv (ForIn.toList xs) [] b')
+        epost) :
+    Triple (mForIn' xs init f) (inv [] (ForIn.toList xs) init)
+      (fun b ↦ inv (ForIn.toList xs) [] b) epost := by
+  rw [PureMeasurableSpaceForIn'.mForIn'_eq xs init f hf]
+  exact Spec.mForIn'_list inv (fun a _ ↦ hf a _) hinv step
+
+@[spec low + 10] theorem Spec.mForIn_pure {ρ : Type w} [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α]
+    [PureMeasurableSpaceForIn m ρ α]
+    {xs : ρ} {init : β} {f : α → β → m (ForInStep β)}
+    (inv : Invariant α β Pred) {epost : EPred}
+    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
+    (hinv : Measurable (inv (ForIn.toList xs) []))
+    (step : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) b,
+      Triple
+        (f cur b)
+        (inv pref (cur :: suff) b)
+        (fun r ↦ match r with
+          | .yield b' => inv (pref ++ [cur]) suff b'
+          | .done b' => inv (ForIn.toList xs) [] b')
+        epost) :
+    Triple (mForIn xs init f) (inv [] (ForIn.toList xs) init)
+      (fun b ↦ inv (ForIn.toList xs) [] b) epost := by
+  rw [PureMeasurableSpaceForIn.mForIn_eq xs init f hf]
+  exact Spec.mForIn_list inv hf hinv step
+
+end ForIn
 
 section MForInPure
 
@@ -147,15 +187,12 @@ variable {EPred : Type (max u₁ u₂)}
           inv pref (cur :: suff) b)
         (fun r ↦ match r with
           | .yield b' => inv (pref ++ [cur]) suff b'
-          | .done b' => inv (ForIn.toList xs) [] b')
-        epost) :
+          | .done b' => inv (ForIn.toList xs) [] b') epost) :
     Triple
       (mForInPureWithInvariant xs init f inv)
       (inv [] (ForIn.toList xs) init)
-      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
-      epost := by
-  rw [mForInPureWithInvariant, PureMeasurableSpaceForIn.mForIn_eq xs init f hf]
-  exact Spec.mForIn_list inv hf hinv step
+      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b) epost :=
+  Spec.mForIn_pure inv hf hinv step
 
 @[spec] theorem Spec.mForInPure' {ρ : Type w} {d : Membership α ρ}
     [MeasurableSpaceForIn' m ρ α d] [ForIn Id ρ α] [LawfulMemForInId ρ α]
@@ -171,15 +208,12 @@ variable {EPred : Type (max u₁ u₂)}
           inv pref (cur :: suff) b)
         (fun r ↦ match r with
           | .yield b' => inv (pref ++ [cur]) suff b'
-          | .done b' => inv (ForIn.toList xs) [] b')
-        epost) :
+          | .done b' => inv (ForIn.toList xs) [] b') epost) :
     Triple
       (mForInPureWithInvariant' xs init f inv)
       (inv [] (ForIn.toList xs) init)
-      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b)
-      epost := by
-  rw [mForInPureWithInvariant', PureMeasurableSpaceForIn'.mForIn'_eq xs init f hf]
-  exact Spec.mForIn'_list inv (fun a _ ↦ hf a _) hinv step
+      (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b) epost :=
+  Spec.mForIn'_pure inv hf hinv step
 
 end MForInPure
 
