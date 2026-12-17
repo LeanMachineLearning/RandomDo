@@ -6,11 +6,12 @@ Authors: Gaëtan Serré
 module
 
 public import Mathlib.Probability.Distributions.Gamma
+public import RandomDo.Utils.Analysis.SpecialFunctions.Gamma
 
 /-!
-# Measurability of the gamma distribution in its rate
+# Measurability of the gamma distribution
 
-For a fixed shape, the gamma distribution is a measurable function of its rate.
+The gamma distribution is a measurable function of its shape and rate.
 -/
 
 @[expose] public section
@@ -20,8 +21,8 @@ open MeasureTheory
 namespace ProbabilityTheory
 
 @[fun_prop]
-lemma measurable_gammaMeasure (a : ℝ) : Measurable (gammaMeasure a) :=
-  measurable_withDensity (f := gammaPDF a) <| Measurable.ennreal_ofReal <|
+lemma measurable_gammaMeasure : Measurable gammaMeasure.uncurry :=
+  measurable_withDensity (f := fun p : ℝ × ℝ ↦ gammaPDF p.1 p.2) <| Measurable.ennreal_ofReal <|
     Measurable.ite (measurableSet_le measurable_const measurable_snd) (by fun_prop) measurable_const
 
 end ProbabilityTheory

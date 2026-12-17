@@ -215,6 +215,47 @@ error: lam < 0 or lam is NaN
 #guard_msgs in
 run_cmd logPolymorphic (arrivals (m := VariatesIO) (-1 : Float))
 
+/-- Draws from the gamma, beta, Cauchy and Pareto distributions, whose parameters are earlier
+draws. -/
+def heavyTail [HasGamma m R R] [HasBeta m R R] [HasCauchy m R R] [HasPareto m R R] (c : R) :
+    m R := rdo
+  let g ← gamma (m := m) (R := R) c 1
+  let b ← beta (m := m) (R := R) c 2
+  let x ← cauchy (m := m) (R := R) b g
+  let y ← pareto (m := m) (R := R) 1 c
+  return x + y
+
+example : Measurable (heavyTail (m := Measure) (R := ℝ)) := by rdo_measurable [heavyTail]
+
+run_cmd logPolymorphic (heavyTail (m := VariatesIO) (2 : Float))
+
+example : (gamma (m := Measure) (R := ℝ) (0 : ℝ) 1 : Measure ℝ) = 0 := by simp
+
+-- Variates draws `0` for a zero shape, which the instance rejects.
+/--
+error: shape = 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (gamma (m := VariatesIO) (R := Float) (0 : Float) 1)
+
+/--
+error: a <= 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (beta (m := VariatesIO) (R := Float) (0 : Float) 1)
+
+/--
+error: scale < 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (cauchy (m := VariatesIO) (R := Float) (0 : Float) (-1))
+
+/--
+error: scale <= 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (pareto (m := VariatesIO) (R := Float) (0 : Float) 2)
+
 -- A program drawing from several distributions asks for them at once with `HasDistributions`.
 
 def mixture [HasDistributions m R] (p : R) : m R := rdo

@@ -24,6 +24,10 @@ exported in the namespace `Distributions` of this file.
 
 * `HasGaussian`: the Gaussian distribution of given mean and nonnegative variance.
 * `HasExponential`: the exponential distribution of given positive rate.
+* `HasGamma`: the gamma distribution of given positive shape and rate.
+* `HasBeta`: the beta distribution of given positive parameters.
+* `HasCauchy`: the Cauchy distribution of given location and nonnegative scale.
+* `HasPareto`: the Pareto distribution of given positive scale and shape.
 * `HasUniform`: the uniform distribution on a set.
 * `HasUniformInterval`: the uniform distribution on an interval `[a, b)`.
 * `HasBernoulli`: the Bernoulli distribution of given probability.
@@ -108,6 +112,38 @@ class HasExponential (α : Type*) (R : Type u) [MeasurableSpace R] where
   /-- Draw a sample from an exponential distribution of rate `r`. -/
   exponential (r : α) : m R
 
+/-- A typeclass for measurable space monads that can draw from a gamma distribution.
+
+`α` and `R` should each model the reals (`ℝ`, `Float`, etc.). The distribution should only be
+valid for `a ∈ (0, ∞)` and `r ∈ (0, ∞)`. -/
+class HasGamma (α : Type*) (R : Type u) [MeasurableSpace R] where
+  /-- Draw a sample from a gamma distribution of shape `a` and rate `r`. -/
+  gamma (a r : α) : m R
+
+/-- A typeclass for measurable space monads that can draw from a beta distribution.
+
+`α` and `R` should each model the reals (`ℝ`, `Float`, etc.). The distribution should only be
+valid for `a ∈ (0, ∞)` and `b ∈ (0, ∞)`. -/
+class HasBeta (α : Type*) (R : Type u) [MeasurableSpace R] where
+  /-- Draw a sample from a beta distribution of parameters `a` and `b`. -/
+  beta (a b : α) : m R
+
+/-- A typeclass for measurable space monads that can draw from a Cauchy distribution.
+
+`α` and `R` should each model the reals (`ℝ`, `Float`, etc.). The distribution should only be
+valid for `γ ∈ [0, ∞)`. For `γ = 0`, it corresponds to `dirac x₀`. -/
+class HasCauchy (α : Type*) (R : Type u) [MeasurableSpace R] where
+  /-- Draw a sample from a Cauchy distribution of location `x₀` and scale `γ`. -/
+  cauchy (x₀ γ : α) : m R
+
+/-- A typeclass for measurable space monads that can draw from a Pareto distribution.
+
+`α` and `R` should each model the reals (`ℝ`, `Float`, etc.). The distribution should only be
+valid for `t ∈ (0, ∞)` and `r ∈ (0, ∞)`. -/
+class HasPareto (α : Type*) (R : Type u) [MeasurableSpace R] where
+  /-- Draw a sample from a Pareto distribution of scale `t`, its minimum, and shape `r`. -/
+  pareto (t r : α) : m R
+
 /-- A typeclass for measurable space monads that can draw from a uniform distribution on a set.
 
 `R` should be a type with a canonical reference measure (such as `ℝ` or `Fin n → ℝ` with Lebesgue
@@ -150,8 +186,9 @@ class HasPoisson (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type
 `HasUniform`, which a sampler cannot provide on an arbitrary set. All parameters except the
 number of binomial trials are in `R`, so a draw can be used directly as a Gaussian variance. -/
 class HasDistributions (m : (α : Type) → [MeasurableSpace α] → Type v) (R : Type)
-    [MeasurableSpace R] extends HasGaussian m R R R, HasExponential m R R, HasUniformInterval m R,
-    HasBernoulli m R, HasBinomial m R, HasGeometric m R, HasPoisson m R
+    [MeasurableSpace R] extends HasGaussian m R R R, HasExponential m R R, HasGamma m R R,
+    HasBeta m R R, HasCauchy m R R, HasPareto m R R, HasUniformInterval m R, HasBernoulli m R,
+    HasBinomial m R, HasGeometric m R, HasPoisson m R
 
 namespace Distributions
 
@@ -162,6 +199,14 @@ export HasBinomial (binomial)
 export HasGaussian (gaussian)
 
 export HasExponential (exponential)
+
+export HasGamma (gamma)
+
+export HasBeta (beta)
+
+export HasCauchy (cauchy)
+
+export HasPareto (pareto)
 
 export HasUniform (uniform)
 
