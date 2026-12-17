@@ -193,6 +193,16 @@ instance {α : Type*} [MeasurableSpace α] : MeasurableSpace (MId α) :=
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} {α β : Type u}
   [MeasurableSpace α] [MeasurableSpace β]
 
+@[simp, grind =] theorem MId.run_mMap (x : MId α) (f : α → β) :
+    (f <$>ₘ x).run = f x.run := rfl
+
+@[simp, grind =] theorem MId.run_mBind (x : MId α) (f : α → MId β) :
+    (x >>=ₘ f).run = (f x.run).run := rfl
+
+@[simp, grind =] theorem MId.run_mPure (a : α) : (mPure a : MId α).run = a := rfl
+
+@[simp, grind =] theorem MId.mPure_run (x : MId α) : mPure x.run = x := rfl
+
 theorem MeasurableSpaceBind.bind_congr [MeasurableSpaceBind m] {x : m α} {f g : α → m β}
     (h : ∀ a, f a = g a) : x >>=ₘ f = x >>=ₘ g := by
   simp [funext h]

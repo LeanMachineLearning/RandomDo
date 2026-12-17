@@ -6,17 +6,14 @@ Authors: David Ledvinka, Gaëtan Serré
 module
 
 public import RandomDo.MeasurableSpaceMonad.Instances.State
-public import RandomDo.MeasurableSpaceMonad.ForIn
 
 /-!
 # Measurable space monads for pseudorandom sampling
 
-This file defines the `PseudoRandT` measurable space monad for specifying samplers for `rdo`
-programs. It is simply defined as a wrapper around a `MStateT` monad with a tag
-`PseudoRandT tag σ m := MStateT (ULift σ) m`, where the tag is used as an identifier for a specific
-implementation of samplers which are defined by providing instances such as `HasBernoulli`
-or `HasUniform`. The tag ensures that different samplers can share the same underlying state
-type but have different sampler instances.
+A `PseudoRandT tag σ m` wraps `StateT (ULift σ) m` as a measurable space monad using
+`MStateT.ofMonad`. This lets us run a sampler without a measurable space on the generator
+state. The tag selects instances such as `HasBernoulli` and `HasUniform`, so samplers with
+different implementations can share the same state type.
 
 ## Main definitions
 
@@ -37,9 +34,11 @@ namespace MeasureTheory
 
 universe u v w
 
+open MStateT (ofMonad)
+
 /-- A measurable space state monad transformer with sampling instances selected by `tag`. -/
 def PseudoRandT (_tag : Type) (σ : Type w) (m : Type (max u w) → Type v)
-    (α : Type (max u w)) [MeasurableSpace α] : Type (max u v w) := MStateT (ULift.{u} σ) m α
+    (α : Type (max u w)) [MeasurableSpace α] : Type (max u v w) := ofMonad (ULift.{u} σ) m α
 
 /-- A pure measurable space state monad with sampling instances selected by `tag`. -/
 abbrev PseudoRandM (tag : Type) (σ : Type w) := PseudoRandT tag σ Id
@@ -47,24 +46,24 @@ abbrev PseudoRandM (tag : Type) (σ : Type w) := PseudoRandT tag σ Id
 variable {tag : Type} {σ : Type w} {m : Type (max u w) → Type v}
 
 instance [Monad m] : MeasurableSpaceMonad (PseudoRandT tag σ m) :=
-  inferInstanceAs (MeasurableSpaceMonad (MStateT (ULift.{u} σ) m))
+  inferInstanceAs (MeasurableSpaceMonad (ofMonad (ULift.{u} σ) m))
 
-instance {α : Type (max u w)} [MeasurableSpace α] [MeasurableSpace (MStateT (ULift.{u} σ) m α)] :
+instance {α : Type (max u w)} [MeasurableSpace α] [MeasurableSpace (ofMonad (ULift.{u} σ) m α)] :
     MeasurableSpace (PseudoRandT tag σ m α) :=
-  inferInstanceAs (MeasurableSpace (MStateT (ULift.{u} σ) m α))
+  inferInstanceAs (MeasurableSpace (ofMonad (ULift.{u} σ) m α))
 
-instance [Monad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (MStateT (ULift.{u} σ) m α)]
-    [LawfulMeasurableSpaceMonad (MStateT (ULift.{u} σ) m)] :
+instance [Monad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (ofMonad (ULift.{u} σ) m α)]
+    [LawfulMeasurableSpaceMonad (ofMonad (ULift.{u} σ) m)] :
     LawfulMeasurableSpaceMonad (PseudoRandT tag σ m) :=
-  inferInstanceAs (LawfulMeasurableSpaceMonad (MStateT (ULift.{u} σ) m))
+  inferInstanceAs (LawfulMeasurableSpaceMonad (ofMonad (ULift.{u} σ) m))
 
 instance [Monad m] : MeasurableSpaceLoop (PseudoRandT tag σ m) :=
-  inferInstanceAs (MeasurableSpaceLoop (MStateT (ULift.{u} σ) m))
+  inferInstanceAs (MeasurableSpaceLoop (ofMonad (ULift.{u} σ) m))
 
-instance [Monad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (MStateT (ULift.{u} σ) m α)]
-    [LawfulMeasurableSpaceLoop (MStateT (ULift.{u} σ) m)] :
+instance [Monad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (ofMonad (ULift.{u} σ) m α)]
+    [LawfulMeasurableSpaceLoop (ofMonad (ULift.{u} σ) m)] :
     LawfulMeasurableSpaceLoop (PseudoRandT tag σ m) :=
-  inferInstanceAs (LawfulMeasurableSpaceLoop (MStateT (ULift.{u} σ) m))
+  inferInstanceAs (LawfulMeasurableSpaceLoop (ofMonad (ULift.{u} σ) m))
 
 namespace PseudoRandT
 
@@ -76,17 +75,17 @@ namespace Internal
 
 -- These conversions let existing `RandGT` implementations use the lifted state directly.
 /-- Wrap an action whose state already has the internal `ULift`. -/
-@[inline] def ofState (x : MStateT (ULift.{u} σ) m α) : PseudoRandT tag σ m α := x
+@[inline] def ofState (x : ofMonad (ULift.{u} σ) m α) : PseudoRandT tag σ m α := x
 
 /-- Return the underlying action with its lifted state. -/
-@[inline] def toState (x : PseudoRandT tag σ m α) : MStateT (ULift.{u} σ) m α := x
+@[inline] def toState (x : PseudoRandT tag σ m α) : ofMonad (ULift.{u} σ) m α := x
 
-@[fun_prop] theorem measurable_ofState [MeasurableSpace (MStateT (ULift.{u} σ) m α)] :
-    Measurable (ofState (tag := tag) : MStateT (ULift.{u} σ) m α → PseudoRandT tag σ m α) :=
+@[fun_prop] theorem measurable_ofState [MeasurableSpace (ofMonad (ULift.{u} σ) m α)] :
+    Measurable (ofState (tag := tag) : ofMonad (ULift.{u} σ) m α → PseudoRandT tag σ m α) :=
   measurable_id
 
-@[fun_prop] theorem measurable_toState [MeasurableSpace (MStateT (ULift.{u} σ) m α)] :
-    Measurable (toState : PseudoRandT tag σ m α → MStateT (ULift.{u} σ) m α) := measurable_id
+@[fun_prop] theorem measurable_toState [MeasurableSpace (ofMonad (ULift.{u} σ) m α)] :
+    Measurable (toState : PseudoRandT tag σ m α → ofMonad (ULift.{u} σ) m α) := measurable_id
 
 @[simp] theorem toState_mPure [Monad m] (a : α) :
     toState (mPure a : PseudoRandT tag σ m α) = mPure a := rfl
@@ -104,7 +103,7 @@ end Internal
 
 /-- Return the generator as a function of its ordinary state. -/
 @[inline] def toState [Functor m] (x : PseudoRandT tag σ m α) : σ → m (α × σ) :=
-  fun s ↦ (fun p ↦ (p.1, p.2.down)) <$> MStateT.run (Internal.toState x) ⟨s⟩
+  fun s ↦ (fun p ↦ (p.1, p.2.down)) <$> (Internal.toState x).run ⟨s⟩
 
 /-- Run a pseudorandom generator from an initial state, returning its result and final state. -/
 @[inline] def run [Functor m] (x : PseudoRandT tag σ m α) (s : σ) : m (α × σ) :=
@@ -112,7 +111,7 @@ end Internal
 
 /-- Run a pseudorandom generator from an initial state, returning only its result. -/
 @[inline] def run' [Functor m] (x : PseudoRandT tag σ m α) (s : σ) : m α :=
-  MStateT.run' (Internal.toState x) ⟨s⟩
+  (Internal.toState x).run' ⟨s⟩
 
 /-- Run a pseudorandom generator initialized by `mkState seed`, returning only its result. -/
 @[inline] def runWithSeed [Functor m] (mkState : Nat → σ) (seed : Nat)
@@ -121,13 +120,13 @@ end Internal
 @[simp] theorem toState_ofState [Functor m] [LawfulFunctor m] (x : σ → m (α × σ)) :
     (ofState (tag := tag) x).toState = x := by
   funext s
-  simp [ofState, toState, Internal.toState, Internal.ofState, MStateT.run, StateT.run,
+  simp [ofState, toState, Internal.toState, Internal.ofState, ofMonad.run, StateT.run,
     Functor.map_map]
 
 @[simp] theorem ofState_toState [Functor m] [LawfulFunctor m]
     (x : PseudoRandT tag σ m α) : ofState x.toState = x := by
   funext s
-  simp [ofState, toState, Internal.toState, Internal.ofState, MStateT.run, StateT.run,
+  simp [ofState, toState, Internal.toState, Internal.ofState, ofMonad.run, StateT.run,
     Functor.map_map]
 
 theorem toState_injective [Functor m] [LawfulFunctor m] :
@@ -136,8 +135,7 @@ theorem toState_injective [Functor m] [LawfulFunctor m] :
 
 @[simp, grind =] theorem run'_eq [Functor m] [LawfulFunctor m]
     (x : PseudoRandT tag σ m α) (s : σ) : x.run' s = (·.1) <$> x.run s := by
-  simp [run', run, toState, MStateT.run', StateT.run', Functor.map_map,
-    MStateT.run, StateT.run]
+  simp [run', run, toState, Functor.map_map]
 
 @[simp] theorem run_ofState [Functor m] [LawfulFunctor m] (x : σ → m (α × σ)) (s : σ) :
     (ofState (tag := tag) x).run s = x s := by
@@ -150,7 +148,7 @@ theorem toState_injective [Functor m] [LawfulFunctor m] :
 @[simp, grind =] theorem run_mBind [Monad m] [LawfulMonad m]
     (x : PseudoRandT tag σ m α) (f : α → PseudoRandT tag σ m β) (s : σ) :
     (x >>=ₘ f).run s = x.run s >>= fun p ↦ (f p.1).run p.2 := by
-  simp [run, toState, MStateT.run_mBind, ← bind_pure_comp]
+  simp [run, toState, ← bind_pure_comp]
 
 @[simp] theorem toState_mPure [Monad m] [LawfulMonad m] (a : α) :
     (mPure a : PseudoRandT tag σ m α).toState = fun s ↦ pure (a, s) := by
@@ -174,11 +172,11 @@ theorem toState_injective [Functor m] [LawfulFunctor m] :
   rw [← ofState_toState (ofState x >>=ₘ fun a ↦ ofState (f a)), toState_mBind]
   simp
 
-instance : MeasurableSpaceMonadLift (MStateT (ULift.{u} σ) m) (PseudoRandT tag σ m) where
+instance : MeasurableSpaceMonadLift (ofMonad (ULift.{u} σ) m) (PseudoRandT tag σ m) where
   mMonadLift := Internal.ofState
 
-instance [Monad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (MStateT (ULift.{u} σ) m α)] :
-    LawfulMeasurableSpaceMonadLift (MStateT (ULift.{u} σ) m) (PseudoRandT tag σ m) where
+instance [Monad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (ofMonad (ULift.{u} σ) m α)] :
+    LawfulMeasurableSpaceMonadLift (ofMonad (ULift.{u} σ) m) (PseudoRandT tag σ m) where
   measurable_mMonadLift := by
     intros
     exact Internal.measurable_ofState
@@ -218,7 +216,7 @@ variable [MeasurableSpace σ]
       (fun x : PseudoRandT tag σ m α ↦ x.run s) := by
   simp only [run, toState, map_eq_pure_bind]
   exact (measurable_mBind (measurable_mPure.comp (by fun_prop))).comp
-    ((MStateT.measurable_run_apply (ULift.up s)).comp Internal.measurable_toState)
+    ((ofMonad.measurable_run_apply (ULift.up s)).comp Internal.measurable_toState)
 
 @[fun_prop] theorem measurable_run [Countable σ] [MeasurableSingletonClass σ] :
     Measurable (β := Monad.toMeasurableSpaceMonad m (α × σ))
@@ -234,7 +232,7 @@ variable [MeasurableSpace σ]
 @[fun_prop] theorem measurable_run'_apply (s : σ) :
     Measurable (β := Monad.toMeasurableSpaceMonad m α)
       (fun x : PseudoRandT tag σ m α ↦ x.run' s) :=
-  (MStateT.measurable_run'_apply (ULift.up s)).comp Internal.measurable_toState
+  (ofMonad.measurable_run'_apply (ULift.up s)).comp Internal.measurable_toState
 
 @[fun_prop] theorem measurable_run' [Countable σ] [MeasurableSingletonClass σ] :
     Measurable (β := Monad.toMeasurableSpaceMonad m α)
@@ -253,16 +251,16 @@ variable [MeasurableSpace σ]
 
 end
 
--- Prefer the direct lift from `MStateT (ULift σ) m` above; use this conversion
+-- Prefer the direct lift from `ofMonad (ULift σ) m` above; use this conversion
 -- when the source uses ordinary state values.
 instance (priority := low) {σ : Type u} {m : Type u → Type v} [Functor m] :
-    MeasurableSpaceMonadLift (MStateT σ m) (PseudoRandT tag σ m) where
+    MeasurableSpaceMonadLift (ofMonad σ m) (PseudoRandT tag σ m) where
   mMonadLift := ofState
 
 instance {σ : Type u} [MeasurableSpace σ] {m : Type u → Type v} [Monad m] [LawfulMonad m]
     [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)]
     [LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m)] :
-    LawfulMeasurableSpaceMonadLift (MStateT σ m) (PseudoRandT tag σ m) where
+    LawfulMeasurableSpaceMonadLift (ofMonad σ m) (PseudoRandT tag σ m) where
   measurable_mMonadLift := by
     intros
     exact measurable_ofState
@@ -270,16 +268,16 @@ instance {σ : Type u} [MeasurableSpace σ] {m : Type u → Type v} [Monad m] [L
   mMonadLift_mBind x f _ := ofState_bind x f
 
 instance (priority := low) {σ τ : Type u} {m : Type u → Type v} {n : Type u → Type w}
-    [Functor m] [Functor n] [MeasurableSpaceMonadLiftT (MStateT σ m) (MStateT τ n)] :
+    [Functor m] [Functor n] [MeasurableSpaceMonadLiftT (ofMonad σ m) (ofMonad τ n)] :
     MeasurableSpaceMonadLiftT (PseudoRandT tag σ m) (PseudoRandT tag τ n) where
-  mMonadLift x := ofState (mMonadLift (m := MStateT σ m) (n := MStateT τ n) x.toState)
+  mMonadLift x := ofState (mMonadLift (m := ofMonad σ m) (n := ofMonad τ n) x.toState)
 
 theorem toState_mMonadLift {σ τ : Type u} {m : Type u → Type v} {n : Type u → Type w}
     [Functor m] [Functor n] [LawfulFunctor n]
-    [MeasurableSpaceMonadLiftT (MStateT σ m) (MStateT τ n)]
+    [MeasurableSpaceMonadLiftT (ofMonad σ m) (ofMonad τ n)]
     {α : Type u} [MeasurableSpace α] (x : PseudoRandT tag σ m α) :
     (mMonadLift x : PseudoRandT tag τ n α).toState =
-      (mMonadLift (m := MStateT σ m) x.toState : MStateT τ n α) :=
+      (mMonadLift (m := ofMonad σ m) x.toState : ofMonad τ n α) :=
   toState_ofState _
 
 instance (priority := low) {σ τ : Type u} [MeasurableSpace σ] [MeasurableSpace τ]
@@ -289,21 +287,21 @@ instance (priority := low) {σ τ : Type u} [MeasurableSpace σ] [MeasurableSpac
     [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad n α)]
     [LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m)]
     [LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad n)]
-    [MeasurableSpaceMonadLiftT (MStateT σ m) (MStateT τ n)]
-    [LawfulMeasurableSpaceMonadLiftT (MStateT σ m) (MStateT τ n)] :
+    [MeasurableSpaceMonadLiftT (ofMonad σ m) (ofMonad τ n)]
+    [LawfulMeasurableSpaceMonadLiftT (ofMonad σ m) (ofMonad τ n)] :
     LawfulMeasurableSpaceMonadLiftT (PseudoRandT tag σ m) (PseudoRandT tag τ n) where
   measurable_mMonadLift := by
     intros
     exact measurable_ofState.comp
-      ((measurable_mMonadLift (m := MStateT σ m) (n := MStateT τ n)).comp measurable_toState)
+      ((measurable_mMonadLift (m := ofMonad σ m) (n := ofMonad τ n)).comp measurable_toState)
   mMonadLift_mPure a := by
     apply toState_injective
     simp only [toState_mMonadLift, toState_mPure]
-    exact mMonadLift_mPure (m := MStateT σ m) (n := MStateT τ n) a
+    exact mMonadLift_mPure (m := ofMonad σ m) (n := ofMonad τ n) a
   mMonadLift_mBind x f hf := by
     apply toState_injective
     simp only [toState_mMonadLift, toState_mBind]
-    exact mMonadLift_mBind (m := MStateT σ m) (n := MStateT τ n) x.toState
+    exact mMonadLift_mBind (m := ofMonad σ m) (n := ofMonad τ n) x.toState
       (fun a ↦ (f a).toState) (measurable_toState.comp hf)
 
 end PseudoRandT

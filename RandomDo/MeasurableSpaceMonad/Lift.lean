@@ -7,6 +7,7 @@ This file contains code copied from Lean 4 (https://github.com/leanprover/lean4,
 modified to work with measurable space monads. The original code is in the following files of the
 `src` directory of Lean 4, with the notices below:
 * `Init/Prelude.lean`
+* `Init/Control/Lawful/Basic.lean`
 * `Init/Control/Lawful/MonadLift/Basic.lean`
 * `Init/Control/Lawful/MonadLift/Instances.lean`
 * `Init/Control/Lawful/MonadLift/Lemmas.lean`
@@ -15,6 +16,10 @@ modified to work with measurable space monads. The original code is in the follo
 Copyright (c) 2020 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Leonardo de Moura, Mario Carneiro
+
+Copyright (c) 2021 Microsoft Corporation. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sebastian Ullrich, Leonardo de Moura, Mario Carneiro
 
 Copyright (c) 2025 Quang Dao. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -107,6 +112,9 @@ instance (priority := low) {m : Type u → Type v} {n : Type u → Type w} [Mona
 instance {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpacePure m] :
     MeasurableSpaceMonadLiftT MId m where
   mMonadLift x := MeasurableSpacePure.mPure x.run
+
+@[simp] theorem mMonadLift_self {m : (α : Type u) → [MeasurableSpace α] → Type v}
+    {α : Type u} [MeasurableSpace α] (x : m α) : mMonadLift x = x := rfl
 
 section Lawful
 
