@@ -5,6 +5,7 @@ Authors: David Ledvinka, Gaëtan Serré
 -/
 module
 
+import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 import RandomDo.RDo.Loop
 import RandomDo.WP.ForIn
 import RandomDo.WP.Measure.WP
@@ -15,8 +16,8 @@ meta import RandomDo.WP.ForIn
 /-!
 # Verification annotations in `rdo`
 
-These tests check that `vcgen` uses assertions, loop invariants, and decreasing clauses written
-in `rdo` programs.
+These tests check how `vcgen` verifies assertions, loop invariants, and decreasing clauses in `rdo`.
+Loop invariants can be written in the program or supplied to `vcgen`.
 -/
 
 set_option linter.privateModule false
@@ -126,6 +127,74 @@ example {α : Type} (xs : List α) (weight : (a : α) → a ∈ xs → Nat)
   simp only [weightedCount, mBind_mPure]
   vcgen
   all_goals first | fun_prop | grind [List.length_append, List.length_cons]
+
+private def sumArray (xs : Array Nat) : m Nat := rdo
+  let mut total := 0
+  for x in xs invariant _ suff => total + suff.sum = xs.sum rdo
+    total := total + x
+  return total
+
+-- This checks that the suffix in an inline array invariant contains exactly the entries
+-- still to be added to the running sum.
+example (xs : Array Nat) :
+    Triple (sumArray (m := m) xs) True (fun r ↦ r = xs.sum) estack⟨⟩ := by
+  simp only [sumArray, mBind_mPure]
+  vcgen
+  all_goals first | fun_prop | grind
+
+private def lastMember {n : Nat} (xs : Vector Nat n) : m (Option {x // x ∈ xs}) := rdo
+  let mut last : Option {x // x ∈ xs} := none
+  for h : x in xs invariant pref _ => last.unattach = pref.getLast? rdo
+    last := some ⟨x, h⟩
+  return last
+
+-- This checks that the loop returns the last element together with a proof that it belongs
+-- to the original vector, and returns `none` for an empty vector.
+example {n : Nat} (xs : Vector Nat n) :
+    Triple (lastMember (m := m) xs) True
+      (fun r ↦ r.unattach = xs.toList.getLast?) estack⟨⟩ := by
+  simp only [lastMember, mBind_mPure]
+  vcgen
+  all_goals first
+    | fun_prop
+    | apply measurable_fun_forInStep <;> exact measurable_of_countable _
+    | simp_all
+
+private def sumAtIndices (xs indices : Array Nat)
+    (valid : ∀ i ∈ indices, i < xs.size) : m Nat := rdo
+  let mut total := 0
+  for h : i in indices rdo
+    total := total + xs[i]'(valid i h)
+  return total
+
+-- This checks that `vcgen` can verify a loop with a membership proof and no inline invariant.
+-- The body uses `h : i ∈ indices` to prove that `xs[i]` is in bounds.
+example (xs indices : Array Nat) (valid : ∀ i ∈ indices, i < xs.size) :
+    Triple (sumAtIndices (m := m) xs indices valid) True
+      (fun r ↦ r = (indices.toList.map (xs[·]!)).sum) estack⟨⟩ := by
+  simp only [sumAtIndices, mBind_mPure]
+  vcgen invariants
+  | inv1 => fun pref _ total ↦ total = (pref.map (xs[·]!)).sum
+  all_goals first | fun_prop | grind
+
+private def countVector {α : Type} {n : Nat} (xs : Vector α n) : m Nat := rdo
+  let mut count := 0
+  for _ in xs rdo
+    count := count + 1
+  return count
+
+-- This checks that an invariant supplied to `vcgen` proves the vector loop returns
+-- its length `n` with probability one.
+example {α : Type} {n : Nat} (xs : Vector α n) :
+    Triple (countVector (m := Measure) xs) (exactly 1)
+      (fun r ↦ exactly (if r = n then 1 else 0)) estack⟨⟩ := by
+  simp only [countVector, mBind_mPure]
+  vcgen invariants
+  | inv1 => fun pref _ count ↦ exactly (if count = pref.length then 1 else 0)
+  all_goals first
+    | fun_prop
+    | exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
+    | simp_all
 
 end
 
