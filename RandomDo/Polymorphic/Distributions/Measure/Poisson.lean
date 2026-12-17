@@ -8,6 +8,7 @@ module
 public import RandomDo.Polymorphic.Distributions.Defs
 import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.Probability.Distributions.Poisson
+public import RandomDo.WP.Measure.WP
 
 /-!
 # The Poisson distribution on `Measure`
@@ -18,7 +19,7 @@ This file gives the instance of `HasPoisson` on `Measure`. For a rate `r ≥ 0`,
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory Std.WP MeasureTheory.WP MeasureTheory.WP.ExpectationBounds
 
 open scoped NNReal
 
@@ -45,10 +46,13 @@ lemma Measurable.poisson_measure {r : γ → ℝ} (hr : Measurable r) :
     HasPoisson.poisson r = poissonMeasure r.toNNReal :=
   ite_eq_left hr
 
-lemma HasPoisson.isProbabilityMeasure {r : ℝ} (hr : 0 ≤ r) :
-    IsProbabilityMeasure (HasPoisson.poisson r : Measure ℕ) := by
+theorem HasPoisson.prob_spec {r : ℝ} (hr : 0 ≤ r) :
+    ⦃ exactly 1 ⦄ (HasPoisson.poisson r : Measure ℕ) ⦃ fun _ ↦ exactly 1 ⦄ := by
+  refine (Measure.isProbabilityMeasure_iff_triple_one _ _).1 ?_
   rw [poisson_measure_def hr]
   infer_instance
+
+scoped[RDo.Prob] attribute [spec 1100] HasPoisson.prob_spec
 
 @[spec] lemma HasPoisson.poisson_measure_def_coe (r : ℝ≥0) :
     HasPoisson.poisson (r : ℝ) = poissonMeasure r := by

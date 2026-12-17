@@ -7,6 +7,7 @@ module
 
 public import RandomDo.Polymorphic.Distributions.Defs
 public import RandomDo.Utils.Probability.Distributions.Exponential
+public import RandomDo.WP.Measure.WP
 
 /-!
 # The exponential distribution on `Measure`
@@ -17,7 +18,7 @@ This file gives the instance of `HasExponential` on `Measure`: it is
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory Std.WP MeasureTheory.WP MeasureTheory.WP.ExpectationBounds
 
 variable {γ : Type*} [MeasurableSpace γ]
 
@@ -27,9 +28,11 @@ noncomputable instance : HasExponential Measure ℝ ℝ where
 instance (r : ℝ) : IsZeroOrProbabilityMeasure (HasExponential.exponential r : Measure ℝ) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (expMeasure r)
 
-lemma HasExponential.isProbabilityMeasure {r : ℝ} (hr : 0 < r) :
-    IsProbabilityMeasure (HasExponential.exponential r : Measure ℝ) :=
-  isProbabilityMeasure_expMeasure hr
+theorem HasExponential.prob_spec {r : ℝ} (hr : 0 < r) :
+    ⦃ exactly 1 ⦄ (HasExponential.exponential r : Measure ℝ) ⦃ fun _ ↦ exactly 1 ⦄ :=
+  (Measure.isProbabilityMeasure_iff_triple_one _ _).1 (isProbabilityMeasure_expMeasure hr)
+
+scoped[RDo.Prob] attribute [spec 1100] HasExponential.prob_spec
 
 @[fun_prop]
 lemma Measurable.exponential_measure {r : γ → ℝ} (hr : Measurable r) :

@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 public import RandomDo.Polymorphic.Distributions.Measure.Uniform
+public import RandomDo.WP.Measure.WP
 
 /-!
 # The uniform distribution on an interval on `Measure`
@@ -18,7 +19,7 @@ locally finite order, it is a probability measure for `a < b`.
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory Std.WP MeasureTheory.WP MeasureTheory.WP.ExpectationBounds
 
 variable {γ : Type*} [MeasurableSpace γ] {α : Type*}
 
@@ -31,15 +32,17 @@ instance [MeasurableSpace α] [Preorder α] [HasUniform Measure α]
     IsZeroOrProbabilityMeasure (HasUniformInterval.uniformInterval a b : Measure α) :=
   inferInstanceAs <| IsZeroOrProbabilityMeasure (HasUniform.uniform (Set.Ico a b) : Measure α)
 
-lemma HasUniformInterval.isProbabilityMeasure_uniformInterval_real {a b : ℝ} (h : a < b) :
-    IsProbabilityMeasure (HasUniformInterval.uniformInterval a b : Measure ℝ) :=
-  HasUniform.isProbabilityMeasure (by simp [h]) (by simp)
+theorem HasUniformInterval.prob_spec_real {a b : ℝ} (h : a < b) :
+    ⦃ exactly 1 ⦄ (HasUniformInterval.uniformInterval a b : Measure ℝ) ⦃ fun _ ↦ exactly 1 ⦄ :=
+  HasUniform.prob_spec (by simp [h]) (by simp)
 
-lemma HasUniformInterval.isProbabilityMeasure_uniformInterval_of_countable [MeasurableSpace α]
-    [Countable α] [MeasurableSingletonClass α] [Preorder α] [LocallyFiniteOrder α] {a b : α}
-    (h : a < b) :
-    IsProbabilityMeasure (HasUniformInterval.uniformInterval a b : Measure α) :=
-  HasUniform.isProbabilityMeasure_of_countable (Set.finite_Ico a b) (Set.nonempty_Ico.2 h)
+theorem HasUniformInterval.prob_spec_of_countable [MeasurableSpace α] [Countable α]
+    [MeasurableSingletonClass α] [Preorder α] [LocallyFiniteOrder α] {a b : α} (h : a < b) :
+    ⦃ exactly 1 ⦄ (HasUniformInterval.uniformInterval a b : Measure α) ⦃ fun _ ↦ exactly 1 ⦄ :=
+  HasUniform.prob_spec_of_countable (Set.finite_Ico a b) (Set.nonempty_Ico.2 h)
+
+scoped[RDo.Prob] attribute [spec 1100] HasUniformInterval.prob_spec_real
+  HasUniformInterval.prob_spec_of_countable
 
 @[fun_prop]
 lemma Measurable.uniformInterval_measure [MeasureSpace α] [SFinite (volume : Measure α)]

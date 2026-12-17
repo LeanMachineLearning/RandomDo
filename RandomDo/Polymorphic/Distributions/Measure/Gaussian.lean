@@ -8,6 +8,7 @@ module
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import RandomDo.Polymorphic.Distributions.Defs
 import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
+public import RandomDo.WP.Measure.WP
 
 /-!
 # The Gaussian distribution on `Measure`
@@ -18,7 +19,7 @@ This file gives the instance of `HasGaussian` on `Measure`. For a variance `v �
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory Std.WP MeasureTheory.WP MeasureTheory.WP.ExpectationBounds
 
 open scoped NNReal
 
@@ -45,10 +46,13 @@ lemma Measurable.gaussian_measure {μ v : γ → ℝ} (hμ : Measurable μ) (hv 
     HasGaussian.gaussian μ v = gaussianReal μ v.toNNReal :=
   ite_eq_left hv
 
-lemma HasGaussian.isProbabilityMeasure {μ v : ℝ} (hv : 0 ≤ v) :
-    IsProbabilityMeasure (HasGaussian.gaussian μ v : Measure ℝ) := by
+theorem HasGaussian.prob_spec {μ v : ℝ} (hv : 0 ≤ v) :
+    ⦃ exactly 1 ⦄ (HasGaussian.gaussian μ v : Measure ℝ) ⦃ fun _ ↦ exactly 1 ⦄ := by
+  refine (Measure.isProbabilityMeasure_iff_triple_one _ _).1 ?_
   rw [gaussian_measure_def μ hv]
   infer_instance
+
+scoped[RDo.Prob] attribute [spec 1100] HasGaussian.prob_spec
 
 @[spec] lemma HasGaussian.gaussian_measure_def_coe (μ : ℝ) (v : ℝ≥0) :
     HasGaussian.gaussian μ (v : ℝ) = gaussianReal μ v := by

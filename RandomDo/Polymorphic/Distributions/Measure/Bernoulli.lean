@@ -8,6 +8,7 @@ module
 public import RandomDo.Polymorphic.Distributions.Defs
 import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.Probability.Distributions.Bernoulli
+public import RandomDo.WP.Measure.WP
 
 /-!
 # The Bernoulli distribution on `Measure`
@@ -18,7 +19,7 @@ This file gives the instance of `HasBernoulli` on `Measure`. For a probability `
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory Std.WP MeasureTheory.WP MeasureTheory.WP.ExpectationBounds
 
 variable {γ : Type*} [MeasurableSpace γ]
 
@@ -43,10 +44,13 @@ lemma Measurable.bernoulli_measure {p : γ → ℝ} (hp : Measurable p) :
     HasBernoulli.bernoulli p = bernoulliMeasure true false ⟨p, hp⟩ :=
   dite_eq_left hp
 
-lemma HasBernoulli.isProbabilityMeasure {p : ℝ} (hp : p ∈ unitInterval) :
-    IsProbabilityMeasure (HasBernoulli.bernoulli p : Measure Bool) := by
+theorem HasBernoulli.prob_spec {p : ℝ} (hp : p ∈ unitInterval) :
+    ⦃ exactly 1 ⦄ (HasBernoulli.bernoulli p : Measure Bool) ⦃ fun _ ↦ exactly 1 ⦄ := by
+  refine (Measure.isProbabilityMeasure_iff_triple_one _ _).1 ?_
   rw [bernoulli_measure_def hp]
   infer_instance
+
+scoped[RDo.Prob] attribute [spec 1100] HasBernoulli.prob_spec
 
 @[spec] lemma HasBernoulli.bernoulli_measure_def_coe (p : unitInterval) :
     HasBernoulli.bernoulli (p : ℝ) = bernoulliMeasure true false p :=

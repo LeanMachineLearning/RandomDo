@@ -37,6 +37,7 @@ public import RandomDo.Polymorphic.Numeric.UFunc
 public import RandomDo.RDo.Core
 public import RandomDo.RDo.Loop
 public import RandomDo.Tactic.RDoMeasurable
+public import RandomDo.Tactic.RDoProb
 public import RandomDo.Tactic.RDoSubprob.Backchain
 public import RandomDo.Tactic.RDoSubprob.Basic
 public import RandomDo.Utils.Float
