@@ -5,13 +5,10 @@ public import RandomDo
 set_option linter.style.header false
 
 /-!
-# The `rdo_subprob` tactic on `rdo` programs
+# The `rdo_subprob` tactic
 
-`rdo_subprob` proves that an `rdo` program has mass at most `1` with `vcgen`, and hands back the
-measurability of what follows each draw. The tests here close these goals with `rdo_measurable`,
-or show them with `#guard_msgs`. There is one test per construct of `rdo`, and tests of the
-hypotheses used, of the definitions looked through, of the names given to the tactic, of the
-programs that `rdo_subprob` does not prove, and of the scope of its specifications.
+These tests check that `rdo_subprob` proves the mass of `rdo` programs. The measurability goals it
+hands back are closed by `rdo_measurable`.
 -/
 
 open MeasureTheory ProbabilityTheory Distributions Std.WP MeasureTheory.WP ExpectationBounds

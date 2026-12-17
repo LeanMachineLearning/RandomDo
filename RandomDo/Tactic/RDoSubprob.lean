@@ -7,38 +7,118 @@ module
 
 public meta import Mathlib.Tactic.DefEqTransformations
 public meta import Mathlib.Tactic.FailIfNoProgress
-public import RandomDo.WP.Measure.Subprob
+public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
+public import RandomDo.WP.Measure.WP
 
 /-!
 # The `rdo_subprob` tactic
 
-`rdo_subprob` proves a goal `prog Set.univ ≤ 1` for an `rdo` program in the `Measure` monad. It
-states the goal as the triple `⦃ atMost 1 ⦄ prog ⦃ fun _ ↦ atMost 1 ⦄` and runs `vcgen` with the
-specifications of `RandomDo.WP.Measure.Subprob`. It hands back the measurability of what follows
-each draw and of the bodies of the loops.
-
-## Implementation notes
-
-`vcgen` leaves a goal `SubprobLeaf μ` for each draw `μ` that no specification takes apart, and the
-mass of the body of each loop. `rdo_subprob` closes a draw by `prob_le_one` or by a hypothesis.
-Otherwise, it unfolds the definition heading `μ`, such as `twoStep c` in `let x ← twoStep c`, and
-runs again on the program it gets. It also runs again on the bodies of the loops.
-
-The goals `SubprobLeaf μ` are told apart from the others so that `rdo_subprob` does not run `vcgen`
-on them again: the specification of the draws would apply to the same program. As `SubprobLeaf` is
-irreducible, `rdo_subprob` fails on them.
-
-The specifications of `RandomDo.WP.Measure.Subprob` are registered with `vcgen` in the scope
-`RDo.Subprob`, which `rdo_subprob` opens around `vcgen`. Global, they would replace
-`MeasureTheory.Measure.spec` and the specifications of the loops with an invariant in every call
-to `vcgen` on a measure. The specification of a draw has priority `1`, above
-`MeasureTheory.Measure.spec` and below every other specification. Those of the loops, annotated or
-not, and of the assertions have priority `1100`, above the specifications of `vcgen`: these ask for
-an invariant, or use the annotations, which do not bear on the mass.
+This file defines `rdo_subprob`, which proves `μ Set.univ ≤ 1` for an `rdo` program by running
+`vcgen` with specifications for the mass, stated as `⦃ atMost 1 ⦄ μ ⦃ fun _ ↦ atMost 1 ⦄`.
 -/
 
-public section
+@[expose] public section
 
+open Set Std.WP MeasureTheory.WP MeasureTheory.WP.ExpectationBounds MeasureTheory.Internal
+  Std.Internal
+
+namespace MeasureTheory.Measure
+
+universe u
+
+variable {α : Type*} [MeasurableSpace α]
+
+theorem apply_univ_le_one_iff_triple (μ : Measure α) :
+    μ univ ≤ 1 ↔ ⦃ atMost 1 ⦄ μ ⦃ fun _ ↦ atMost 1 ⦄ := by
+  simp [triple_iff]
+
+/-- `μ Set.univ ≤ 1`, irreducible so that `rdo_subprob` tells apart the draws left by
+`subprob_spec`. -/
+@[irreducible] def SubprobLeaf (μ : Measure α) : Prop := μ univ ≤ 1
+
+theorem subprob_spec (μ : Measure α) (hμ : SubprobLeaf μ) :
+    ⦃ atMost 1 ⦄ μ ⦃ fun _ ↦ atMost 1 ⦄ := by
+  unfold SubprobLeaf at hμ
+  exact (apply_univ_le_one_iff_triple μ).1 hμ
+
+variable {ι : Type*} {σ : Type u} [MeasurableSpace σ] {b : σ}
+
+theorem mForIn_subprob_spec {ρ : Type*} [MeasurableSpaceForIn Measure ρ ι] [ForIn Id ρ ι]
+    [PureMeasurableSpaceForIn Measure ρ ι] {xs : ρ} {f : ι → σ → Measure (ForInStep σ)}
+    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
+    (hsub : ∀ a ∈ ForIn.toList xs, ∀ s, f a s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForIn xs b f ⦃ fun _ ↦ atMost 1 ⦄ := by
+  rw [PureMeasurableSpaceForIn.mForIn_eq]
+  exact (apply_univ_le_one_iff_triple _).1 (mForIn_list_apply_univ_le_one hf hsub)
+
+theorem mForIn'_subprob_spec {ρ : Type*} {d : Membership ι ρ}
+    [MeasurableSpaceForIn' Measure ρ ι d] [ForIn Id ρ ι] [LawfulMemForInId ρ ι]
+    [PureMeasurableSpaceForIn' Measure ρ ι] {xs : ρ}
+    {f : (a : ι) → a ∈ xs → σ → Measure (ForInStep σ)}
+    (hf : ∀ a (ha : a ∈ xs), Measurable (f a ha))
+    (hsub : ∀ a (ha : a ∈ xs) s, f a ha s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForIn' xs b f ⦃ fun _ ↦ atMost 1 ⦄ := by
+  rw [PureMeasurableSpaceForIn'.mForIn'_eq]
+  exact (apply_univ_le_one_iff_triple _).1
+    (mForIn'_list_apply_univ_le_one (fun a _ ↦ hf a _) (fun a _ s ↦ hsub a _ s))
+
+theorem mForIn_loop_subprob_spec {l : Lean.Loop} {f : Unit → σ → Measure (ForInStep σ)}
+    (hf : Measurable (f ())) (hsub : ∀ s, f () s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForIn l b f ⦃ fun _ ↦ atMost 1 ⦄ :=
+  (apply_univ_le_one_iff_triple _).1 (mForIn_loop_apply_univ_le_one hf hsub)
+
+theorem mForInLoopWithInvariant_subprob_spec {Pred : Type*} {l : Lean.Loop}
+    {f : Unit → σ → Measure (ForInStep σ)} {inv : WhileInvariant σ Pred}
+    (hf : Measurable (f ())) (hsub : ∀ s, f () s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInLoopWithInvariant l b f inv ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn_loop_subprob_spec hf hsub
+
+theorem mForInLoopWithVariant_subprob_spec {Fun : Type} {l : Lean.Loop}
+    {f : Unit → σ → Measure (ForInStep σ)} {var : σ → Fun}
+    (hf : Measurable (f ())) (hsub : ∀ s, f () s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInLoopWithVariant l b f var ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn_loop_subprob_spec hf hsub
+
+theorem mForInLoopWithInvariantAndVariant_subprob_spec {Pred : Type*} {Fun : Type}
+    {l : Lean.Loop} {f : Unit → σ → Measure (ForInStep σ)} {inv : WhileInvariant σ Pred}
+    {var : σ → Fun} (hf : Measurable (f ())) (hsub : ∀ s, f () s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInLoopWithInvariantAndVariant l b f inv var ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn_loop_subprob_spec hf hsub
+
+theorem assertGadget_subprob_spec (as : ExpectationBounds) :
+    ⦃ atMost 1 ⦄ assertGadget (m := Measure) as ⦃ fun _ ↦ atMost 1 ⦄ :=
+  (apply_univ_le_one_iff_triple _).1 (by simp [assertGadget, mPure])
+
+section ForIn
+
+universe u₁ u₂
+
+variable {ι : Type u₁} {σ : Type (max u₁ u₂)} [MeasurableSpace σ] {b : σ}
+  {Pred : Type (max u₁ u₂)}
+
+theorem mForInPureWithInvariant_subprob_spec {ρ : Type*} [MeasurableSpaceForIn Measure ρ ι]
+    [ForIn Id ρ ι] [PureMeasurableSpaceForIn Measure ρ ι] {xs : ρ}
+    {f : ι → σ → Measure (ForInStep σ)} {inv : Invariant ι σ Pred}
+    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
+    (hsub : ∀ a ∈ ForIn.toList xs, ∀ s, f a s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInPureWithInvariant xs b f inv ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn_subprob_spec hf hsub
+
+theorem mForInPureWithInvariant'_subprob_spec {ρ : Type*} {d : Membership ι ρ}
+    [MeasurableSpaceForIn' Measure ρ ι d] [ForIn Id ρ ι] [LawfulMemForInId ρ ι]
+    [PureMeasurableSpaceForIn' Measure ρ ι] {xs : ρ}
+    {f : (a : ι) → a ∈ xs → σ → Measure (ForInStep σ)} {inv : Invariant ι σ Pred}
+    (hf : ∀ a (ha : a ∈ xs), Measurable (f a ha))
+    (hsub : ∀ a (ha : a ∈ xs) s, f a ha s univ ≤ 1) :
+    ⦃ atMost 1 ⦄ mForInPureWithInvariant' xs b f inv ⦃ fun _ ↦ atMost 1 ⦄ :=
+  mForIn'_subprob_spec hf hsub
+
+end ForIn
+
+end MeasureTheory.Measure
+
+-- Scoped to `rdo_subprob`. `subprob_spec` is tried last, just before `Measure.spec` (priority `0`),
+-- and the other ones before those of `vcgen` (priority `1000`), which ask for an invariant.
 scoped[RDo.Subprob] attribute [spec 1] MeasureTheory.Measure.subprob_spec
 scoped[RDo.Subprob] attribute [spec 1100] MeasureTheory.Measure.mForIn_subprob_spec
   MeasureTheory.Measure.mForIn'_subprob_spec MeasureTheory.Measure.mForIn_loop_subprob_spec
@@ -57,23 +137,13 @@ open Lean Meta Elab Tactic MeasureTheory
 
 namespace RDo.Tactic
 
-/-- `rdo_subprob` proves that an `rdo` program in the `Measure` monad has mass at most `1`, that
-is, a goal `prog Set.univ ≤ 1`, without asking its loops to terminate. It closes the draws with
-`prob_le_one` or with a hypothesis, unfolds the programs defined elsewhere, and hands back the goals
-it cannot prove, as the measurability of what follows each draw.
-
-It proves the `for` loops over lists, arrays and vectors, and the `while` and `repeat` loops,
-annotated or not.
-
-* `rdo_subprob [h₁, …, hₙ]` also uses the theorems and definitions `hᵢ`. `vcgen` uses the
-  specifications `⦃ atMost 1 ⦄ prog ⦃ fun _ ↦ atMost 1 ⦄` among them before its own, and unfolds
-  the definitions among them. The theorems `prog Set.univ ≤ 1` among them close the draws of
-  `prog`. -/
+/-- `rdo_subprob` proves `prog Set.univ ≤ 1` for an `rdo` program in the `Measure` monad, and hands
+back the measurability goals. `rdo_subprob [h₁, …, hₙ]` also uses the specifications, lemmas and
+definitions `hᵢ`. -/
 syntax (name := rdoSubprob) "rdo_subprob" (" [" ident,* "]")? : tactic
 
-/-- Unfold the definition heading the program `μ`. On the coercion `⇑κ x` of a kernel, or of
-another structure, unfold `κ` and reduce `⇑κ` to the function it gives. Do not unfold any other
-projection, such as `volume`, which would lead into the instances of Mathlib. -/
+/-- Unfold the definition heading `μ`, or the kernel `κ` of a coercion `⇑κ x`. Other projections,
+such as `volume`, are not unfolded. -/
 def unfoldProgram? (μ : Expr) : MetaM (Option Expr) := do
   let .const n _ := μ.getAppFn | return none
   if μ.isAppOfArity ``DFunLike.coe 6 then
@@ -85,8 +155,7 @@ def unfoldProgram? (μ : Expr) : MetaM (Option Expr) := do
   if ← isProjectionFn n then return none
   unfoldDefinition? μ
 
-/-- An auxiliary tactic of `rdo_subprob`: unfold the definition heading the program `μ` of a goal
-`μ Set.univ ≤ 1`, with `unfoldProgram?`. -/
+/-- Unfold the program `μ` of a goal `μ Set.univ ≤ 1` with `unfoldProgram?`. -/
 elab (name := rdoSubprobUnfold) "rdo_subprob_unfold" : tactic => liftMetaTactic1 fun g ↦ do
   let target ← instantiateMVars (← g.getType)
   let_expr LE.le _ _ lhs _ := target | throwError "not a goal `μ Set.univ ≤ 1`"
@@ -97,20 +166,22 @@ elab (name := rdoSubprobUnfold) "rdo_subprob_unfold" : tactic => liftMetaTactic1
 macro_rules
   | `(tactic| rdo_subprob) => `(tactic| rdo_subprob [])
   | `(tactic| rdo_subprob [$ids,*]) => do
-    let star ← `(Parser.Tactic.SolveByElim.arg| *)
-    let args := #[star] ++ (← ids.getElems.mapM fun h ↦ `(Parser.Tactic.SolveByElim.arg| $h:term))
+    let args ← ids.getElems.mapM fun h ↦ `(Parser.Tactic.SolveByElim.arg| $h:term)
     let specs ← ids.getElems.mapM fun h ↦ `(Parser.Tactic.simpLemma| $h:term)
+    let close ← `(tactic| first | exact prob_le_one | solve_by_elim only [*, $args,*])
     `(tactic| (intros; try beta_reduce); first
-      | exact prob_le_one
-      | solve_by_elim only [$args,*]
+      | $close:tactic
       | fail_if_no_progress (
           refine (Measure.apply_univ_le_one_iff_triple _).2 ?_
+          -- To avoid warning about `vcgen` being experimental.
           open RDo.Subprob in set_option experimental.vcgen true in vcgen [$specs,*]
+          -- A goal `SubprobLeaf μ` means that `vcgen` could not take `μ` apart: it comes from
+          -- `subprob_spec`, the fallback specification, which applies only when no other one takes
+          -- the program. These are thus the only goals on which `rdo_subprob_unfold` makes sense.
           all_goals try first
             | exact measurable_const
             | (unfold Measure.SubprobLeaf; first
-                | exact prob_le_one
-                | solve_by_elim only [$args,*]
+                | $close:tactic
                 | (rdo_subprob_unfold; rdo_subprob [$ids,*]))
             | rdo_subprob [$ids,*]
           all_goals try unfold Measure.SubprobLeaf)
