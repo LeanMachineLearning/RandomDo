@@ -166,8 +166,6 @@ instance : PureMeasurableSpaceForIn' m (Array α) α where
 instance : PureMeasurableSpaceForIn m (Array α) α where
   mForIn_eq xs init f _ := by rw [ForIn.toList_array, Array.mForIn_toList]
 
--- Lean core is currently missing the `PureForIn` and `PureForIn'` instances for `Vector`.
-
 instance : PureMeasurableSpaceForIn' m (Vector α n) α where
   mForIn'_eq xs init f hf :=
     PureMeasurableSpaceForIn'.mForIn'_eq xs.toArray init

@@ -451,8 +451,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
         if info.returnsEarly then
           let ret ← getFVarFromUserName returnVarName
           let ret ← if loopMutVars.isEmpty then mkAppM ``Prod.fst #[ret] else pure ret
-          -- Core uses the generated matcher `Break.runK.match_1`. Both branches here produce
-          -- `m γ`, so the public `Break.runK` suffices. It takes `none` before `some`.
+          -- Both branches return `m γ`, so we can use `Break.runK` with `none` before `some`.
           let none := mkSimpleThunk (← dec.continueWithUnit)
           let some ← withLocalDeclD (← mkFreshUserName `r) oldReturnCont.resultType fun r => do
             mkLambdaFVars #[r] (← oldReturnCont.k r)
