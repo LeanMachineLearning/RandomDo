@@ -9,7 +9,7 @@ public meta import Mathlib.Tactic.FunProp
 public meta import Mathlib.Tactic.Measurability
 public meta import Mathlib.Util.AddRelatedDecl
 public meta import RandomDo.Tactic.Core
-public meta import RandomDo.Tactic.RDoSubprob
+public meta import RandomDo.Tactic.RDoSubprob.Basic
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable
 
 /-!

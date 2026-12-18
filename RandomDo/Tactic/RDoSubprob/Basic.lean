@@ -7,6 +7,7 @@ module
 
 public meta import Mathlib.Tactic.DefEqTransformations
 public meta import Mathlib.Tactic.FailIfNoProgress
+public meta import RandomDo.Tactic.RDoSubprob.Backchain
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
 public import RandomDo.WP.Measure.WP
 
@@ -14,7 +15,9 @@ public import RandomDo.WP.Measure.WP
 # The `rdo_subprob` tactic
 
 This file defines `rdo_subprob`, which proves `μ Set.univ ≤ 1` for an `rdo` program by running
-`vcgen` with specifications for the mass, stated as `⦃ atMost 1 ⦄ μ ⦃ fun _ ↦ atMost 1 ⦄`.
+`vcgen` with specifications for the mass, stated as `⦃ atMost 1 ⦄ μ ⦃ fun _ ↦ atMost 1 ⦄`. The
+masses of the draws that `vcgen` cannot take apart are proved from the hypotheses by
+`backchain`, or after unfolding the program.
 -/
 
 @[expose] public section
@@ -138,7 +141,8 @@ open Lean Meta Elab Tactic MeasureTheory
 namespace RDo.Tactic
 
 /-- `rdo_subprob` proves `prog Set.univ ≤ 1` for an `rdo` program in the `Measure` monad, and hands
-back the measurability goals. `rdo_subprob [h₁, …, hₙ]` also uses the specifications, lemmas and
+back the measurability goals. The masses left by `vcgen` are proved by `backchain`, or after
+unfolding the program. `rdo_subprob [h₁, …, hₙ]` also uses the specifications, lemmas and
 definitions `hᵢ`. -/
 syntax (name := rdoSubprob) "rdo_subprob" (" [" ident,* "]")? : tactic
 
@@ -166,13 +170,10 @@ elab (name := rdoSubprobUnfold) "rdo_subprob_unfold" : tactic => liftMetaTactic1
 macro_rules
   | `(tactic| rdo_subprob) => `(tactic| rdo_subprob [])
   | `(tactic| rdo_subprob [$ids,*]) => do
-    let args ← ids.getElems.mapM fun h ↦ `(Parser.Tactic.SolveByElim.arg| $h:term)
     let specs ← ids.getElems.mapM fun h ↦ `(Parser.Tactic.simpLemma| $h:term)
-    -- At the default transparency, a hypothesis `∀ c, p c Set.univ ≤ 1` that does not match the
-    -- goal makes `solve_by_elim` unfold the programs on both sides, until it times out.
-    let close ← `(tactic| first
-      | exact prob_le_one
-      | solve_by_elim (transparency := .instances) only [*, $args,*])
+    -- The hypotheses, the lemmas given and `prob_le_one` prove a mass without unfolding it.
+    let lemmas := (ids.getElems.map fun id ↦ (id : Term)).push (← `(prob_le_one))
+    let close ← `(tactic| backchain [$lemmas,*])
     `(tactic| (intros; try beta_reduce); first
       | $close:tactic
       | fail_if_no_progress (
@@ -183,7 +184,6 @@ macro_rules
           -- `subprob_spec`, the fallback specification, which applies only when no other one takes
           -- the program. These are thus the only goals on which `rdo_subprob_unfold` makes sense.
           all_goals try first
-            | exact measurable_const
             | (unfold Measure.SubprobLeaf; first
                 | $close:tactic
                 | (rdo_subprob_unfold; rdo_subprob [$ids,*]))
