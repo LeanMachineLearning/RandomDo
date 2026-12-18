@@ -50,7 +50,7 @@ theorem HasPareto.prob_spec {t r : ℝ} (ht : 0 < t) (hr : 0 < r) :
   rw [pareto_measure_def ht hr]
   exact isProbabilityMeasure_paretoMeasure ht hr
 
-scoped[RDo.Prob] attribute [spec 1100] HasPareto.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasPareto.prob_spec
 
 @[fun_prop]
 lemma Measurable.pareto_measure {t r : γ → ℝ} (ht : Measurable t) (hr : Measurable r) :

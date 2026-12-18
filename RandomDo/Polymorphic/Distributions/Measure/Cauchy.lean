@@ -45,7 +45,7 @@ theorem HasCauchy.prob_spec {x₀ γ : ℝ} (hγ : 0 ≤ γ) :
   rw [cauchy_measure_def x₀ hγ]
   infer_instance
 
-scoped[RDo.Prob] attribute [spec 1100] HasCauchy.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasCauchy.prob_spec
 
 @[fun_prop]
 lemma Measurable.cauchy_measure {x₀ γ : β → ℝ} (hx₀ : Measurable x₀) (hγ : Measurable γ) :

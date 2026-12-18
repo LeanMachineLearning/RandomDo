@@ -50,7 +50,7 @@ theorem HasBeta.prob_spec {a b : ℝ} (ha : 0 < a) (hb : 0 < b) :
   rw [beta_measure_def ha hb]
   exact isProbabilityMeasureBeta ha hb
 
-scoped[RDo.Prob] attribute [spec 1100] HasBeta.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasBeta.prob_spec
 
 @[fun_prop]
 lemma Measurable.beta_measure {a b : γ → ℝ} (ha : Measurable a) (hb : Measurable b) :

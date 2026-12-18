@@ -50,7 +50,7 @@ theorem HasGamma.prob_spec {a r : ℝ} (ha : 0 < a) (hr : 0 < r) :
   rw [gamma_measure_def ha hr]
   exact isProbabilityMeasure_gammaMeasure ha hr
 
-scoped[RDo.Prob] attribute [spec 1100] HasGamma.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasGamma.prob_spec
 
 @[fun_prop]
 lemma Measurable.gamma_measure {a r : γ → ℝ} (ha : Measurable a) (hr : Measurable r) :
