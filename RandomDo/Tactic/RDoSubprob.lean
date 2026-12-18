@@ -168,7 +168,11 @@ macro_rules
   | `(tactic| rdo_subprob [$ids,*]) => do
     let args ← ids.getElems.mapM fun h ↦ `(Parser.Tactic.SolveByElim.arg| $h:term)
     let specs ← ids.getElems.mapM fun h ↦ `(Parser.Tactic.simpLemma| $h:term)
-    let close ← `(tactic| first | exact prob_le_one | solve_by_elim only [*, $args,*])
+    -- At the default transparency, a hypothesis `∀ c, p c Set.univ ≤ 1` that does not match the
+    -- goal makes `solve_by_elim` unfold the programs on both sides, until it times out.
+    let close ← `(tactic| first
+      | exact prob_le_one
+      | solve_by_elim (transparency := .instances) only [*, $args,*])
     `(tactic| (intros; try beta_reduce); first
       | $close:tactic
       | fail_if_no_progress (

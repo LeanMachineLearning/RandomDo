@@ -445,4 +445,10 @@ example (c : ℝ) : twoStep c Set.univ ≤ 1 := by
   rdo_subprob
   all_goals rdo_measurable
 
+-- A hypothesis that does not match the goal is set aside quickly, then used on the draw.
+example (h : ∀ c, twoStep c Set.univ ≤ 1) (c : ℝ) :
+    (twoStep c >>=ₘ fun y ↦ mPure (y + 1)) Set.univ ≤ 1 := by
+  rdo_subprob
+  rdo_measurable
+
 end Test.RDoSubprob
