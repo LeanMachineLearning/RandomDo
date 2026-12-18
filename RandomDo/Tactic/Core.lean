@@ -30,10 +30,10 @@ On a goal asking for the property of a program, the engine
   such as `⇑κ` for a kernel `κ`, until a rule applies or a leaf is proved;
 * otherwise, hands it back.
 
-The bind rules of `rdo_subprob` and `rdo_prob` ask what follows a draw `x ← μ` to have the
-property only almost everywhere, by a goal `∀ᵐ x ∂μ, P x`. On a goal `∀ᶠ x in l, P x`, the engine
-proves `P x` for a variable `x`, and hands back the goals left as `∀ᶠ x in l, Q x` when they
-mention `x`, and as they are otherwise. Such a goal is also closed by a hypothesis.
+The bind rules of `rdo_prob` ask what follows a draw `x ← μ` to have the property only almost
+everywhere, by a goal `∀ᵐ x ∂μ, P x`. On a goal `∀ᶠ x in l, P x`, the engine proves `P x` for a
+variable `x`, and hands back the goals left as `∀ᶠ x in l, Q x` when they mention `x`, and as they
+are otherwise. Such a goal is also closed by a hypothesis.
 
 A goal on which a step fails is handed back unchanged. Set `trace.Tactic.rdo` to see the rules
 the engine applies.
