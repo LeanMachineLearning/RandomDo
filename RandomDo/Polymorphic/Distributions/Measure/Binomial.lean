@@ -8,6 +8,7 @@ module
 public import RandomDo.Polymorphic.Distributions.Defs
 import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.Probability.Distributions.Binomial
+public import RandomDo.WP.Measure.WP
 
 /-!
 # The binomial distribution on `Measure`
@@ -18,7 +19,7 @@ This file gives the instance of `HasBinomial` on `Measure`. For a probability `p
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory Std.WP MeasureTheory.WP MeasureTheory.WP.ExpectationBounds
 
 variable {γ : Type*} [MeasurableSpace γ]
 
@@ -43,10 +44,13 @@ lemma Measurable.binomial_measure {n : γ → ℕ} {p : γ → ℝ} (hn : Measur
     HasBinomial.binomial n p = ProbabilityTheory.binomial n ⟨p, hp⟩ :=
   dite_eq_left hp
 
-lemma HasBinomial.isProbabilityMeasure {n : ℕ} {p : ℝ} (hp : p ∈ unitInterval) :
-    IsProbabilityMeasure (HasBinomial.binomial n p : Measure ℕ) := by
+theorem HasBinomial.prob_spec {n : ℕ} {p : ℝ} (hp : p ∈ unitInterval) :
+    ⦃ exactly 1 ⦄ (HasBinomial.binomial n p : Measure ℕ) ⦃ fun _ ↦ exactly 1 ⦄ := by
+  refine (Measure.isProbabilityMeasure_iff_triple_one _ _).1 ?_
   rw [binomial_measure_def n hp]
   infer_instance
+
+scoped[RDo.Prob] attribute [spec default + 100] HasBinomial.prob_spec
 
 @[spec] lemma HasBinomial.binomial_measure_def_coe (n : ℕ) (p : unitInterval) :
     HasBinomial.binomial n (p : ℝ) = ProbabilityTheory.binomial n p :=

@@ -96,6 +96,10 @@ instance instMeasurableSpaceForInStep {β : Type u} [mβ : MeasurableSpace β] :
     MeasurableSpace (ForInStep β) :=
   mβ.map ForInStep.yield ⊓ mβ.map ForInStep.done
 
+instance {β : Type u} [MeasurableSpace β] [DiscreteMeasurableSpace β] :
+    DiscreteMeasurableSpace (ForInStep β) where
+  forall_measurableSet _ := ⟨.of_discrete, .of_discrete⟩
+
 section Measurable
 
 variable {α β γ : Type*} [MeasurableSpace α] [MeasurableSpace β] [MeasurableSpace γ]

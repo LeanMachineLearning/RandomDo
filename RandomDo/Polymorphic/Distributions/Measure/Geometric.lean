@@ -8,6 +8,7 @@ module
 public import RandomDo.Polymorphic.Distributions.Defs
 import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.Probability.Distributions.Geometric
+public import RandomDo.WP.Measure.WP
 
 /-!
 # The geometric distribution on `Measure`
@@ -19,7 +20,7 @@ success. Otherwise, it is the zero measure.
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory Std.WP MeasureTheory.WP MeasureTheory.WP.ExpectationBounds
 
 variable {γ : Type*} [MeasurableSpace γ]
 
@@ -47,10 +48,13 @@ lemma Measurable.geometric_measure {p : γ → ℝ} (hp : Measurable p) :
     HasGeometric.geometric p = geometricMeasure ⟨p, Set.Ioc_subset_Icc_self hp⟩ :=
   dite_eq_left hp
 
-lemma HasGeometric.isProbabilityMeasure {p : ℝ} (hp : p ∈ Set.Ioc 0 1) :
-    IsProbabilityMeasure (HasGeometric.geometric p : Measure ℕ) := by
+theorem HasGeometric.prob_spec {p : ℝ} (hp : p ∈ Set.Ioc 0 1) :
+    ⦃ exactly 1 ⦄ (HasGeometric.geometric p : Measure ℕ) ⦃ fun _ ↦ exactly 1 ⦄ := by
+  refine (Measure.isProbabilityMeasure_iff_triple_one _ _).1 ?_
   rw [geometric_measure_def hp]
   infer_instance
+
+scoped[RDo.Prob] attribute [spec default + 100] HasGeometric.prob_spec
 
 @[spec] lemma HasGeometric.geometric_measure_def_coe (p : Set.Ioc (0 : ℝ) 1) :
     HasGeometric.geometric (p : ℝ) = geometricMeasure ⟨p, Set.Ioc_subset_Icc_self p.property⟩ :=

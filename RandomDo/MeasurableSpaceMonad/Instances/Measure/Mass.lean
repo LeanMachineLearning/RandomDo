@@ -13,8 +13,8 @@ import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 /-!
 # The mass of `rdo` programs
 
-This file proves that the loops of `rdo` in the `Measure` monad preserve subprobability and
-probability measures. `rdo_subprob` uses the ones on subprobability measures.
+This file proves induction principles for the `for` loops of `rdo` in the `Measure` monad, and that
+the loops preserve subprobability measures. `rdo_subprob` and `rdo_prob` build on these lemmas.
 -/
 
 @[expose] public section
@@ -125,49 +125,6 @@ theorem mForIn_vector_apply_univ_le_one {n : ℕ} {xs : Vector ι n}
     (hf : ∀ a ∈ xs, Measurable (f a)) (hsub : ∀ a ∈ xs, ∀ s, f a s univ ≤ 1) :
     (mForIn xs b f) univ ≤ 1 :=
   mForIn'_vector_apply_univ_le_one (f := fun a _ ↦ f a) hf hsub
-
-/-- A `for` loop over a list whose body is measurable in the state and a probability measure is a
-probability measure. The body may read the membership of the element. -/
-theorem isProbabilityMeasure_mForIn'_list {xs : List ι}
-    {f : (a : ι) → a ∈ xs → σ → Measure (ForInStep σ)}
-    (hf : ∀ a (ha : a ∈ xs), Measurable (f a ha))
-    (hprob : ∀ a (ha : a ∈ xs) s, IsProbabilityMeasure (f a ha s)) :
-    IsProbabilityMeasure (mForIn' xs b f) :=
-  mForIn'_list_induction (IsProbabilityMeasure ·) (fun _ ↦ inferInstance)
-    (fun _ hη h ↦ isProbabilityMeasure_bind hη.aemeasurable (.of_forall h)) hf hprob
-
-theorem isProbabilityMeasure_mForIn'_array {xs : Array ι}
-    {f : (a : ι) → a ∈ xs → σ → Measure (ForInStep σ)}
-    (hf : ∀ a (ha : a ∈ xs), Measurable (f a ha))
-    (hprob : ∀ a (ha : a ∈ xs) s, IsProbabilityMeasure (f a ha s)) :
-    IsProbabilityMeasure (mForIn' xs b f) :=
-  mForIn'_array_induction (IsProbabilityMeasure ·) (fun _ ↦ inferInstance)
-    (fun _ hη h ↦ isProbabilityMeasure_bind hη.aemeasurable (.of_forall h)) hf hprob
-
-theorem isProbabilityMeasure_mForIn'_vector {n : ℕ} {xs : Vector ι n}
-    {f : (a : ι) → a ∈ xs → σ → Measure (ForInStep σ)}
-    (hf : ∀ a (ha : a ∈ xs), Measurable (f a ha))
-    (hprob : ∀ a (ha : a ∈ xs) s, IsProbabilityMeasure (f a ha s)) :
-    IsProbabilityMeasure (mForIn' xs b f) :=
-  mForIn'_vector_induction (IsProbabilityMeasure ·) (fun _ ↦ inferInstance)
-    (fun _ hη h ↦ isProbabilityMeasure_bind hη.aemeasurable (.of_forall h)) hf hprob
-
-/-- A `for` loop over a list whose body is measurable in the state and a probability measure is a
-probability measure. -/
-theorem isProbabilityMeasure_mForIn_list {xs : List ι} (hf : ∀ a ∈ xs, Measurable (f a))
-    (hprob : ∀ a ∈ xs, ∀ s, IsProbabilityMeasure (f a s)) :
-    IsProbabilityMeasure (mForIn xs b f) :=
-  isProbabilityMeasure_mForIn'_list (f := fun a _ ↦ f a) hf hprob
-
-theorem isProbabilityMeasure_mForIn_array {xs : Array ι} (hf : ∀ a ∈ xs, Measurable (f a))
-    (hprob : ∀ a ∈ xs, ∀ s, IsProbabilityMeasure (f a s)) :
-    IsProbabilityMeasure (mForIn xs b f) :=
-  isProbabilityMeasure_mForIn'_array (f := fun a _ ↦ f a) hf hprob
-
-theorem isProbabilityMeasure_mForIn_vector {n : ℕ} {xs : Vector ι n}
-    (hf : ∀ a ∈ xs, Measurable (f a)) (hprob : ∀ a ∈ xs, ∀ s, IsProbabilityMeasure (f a s)) :
-    IsProbabilityMeasure (mForIn xs b f) :=
-  isProbabilityMeasure_mForIn'_vector (f := fun a _ ↦ f a) hf hprob
 
 end ForIn
 
