@@ -91,6 +91,7 @@ This class does not require its instances to be lawful. Proofs of lawful instanc
 provided via the `Prop`-valued class `LawfulMeasurableSpaceFunctor`.
 
 Lawful instances of this class correspond to functors on the category of measurable spaces.
+Analogue of core's `Functor`.
 -/
 class MeasurableSpaceFunctor (f : (α : Type u) → [MeasurableSpace α] → Type v) :
     Type (max (u+1) v) where
@@ -120,6 +121,7 @@ export MeasurableSpaceFunctor (mMap mMapConst)
 The `mPure` function is overloaded via `MeasurableSpacePure` instances.
 
 `MeasurableSpacePure` is typically accessed via `MeasurableSpaceMonad` instances, which extend it.
+Analogue of core's `Pure`.
 -/
 class MeasurableSpacePure (f : (α : Type u) → [MeasurableSpace α] → Type v) where
   /-- Given `a : α` where `α` has a `MeasurableSpace` instance, `mPure a : f α` represents an
@@ -132,6 +134,7 @@ export MeasurableSpacePure (mPure)
 The `>>=ₘ` operator is overloaded via instances of `MeasurableSpaceBind`.
 
 `MeasurableSpaceBind` is typically used via `MeasurableSpaceMonad`, which extends it.
+Analogue of core's `Bind`.
 -/
 class MeasurableSpaceBind (m : (α : Type u) → [MeasurableSpace α] → Type v) where
   /--
@@ -159,7 +162,7 @@ the measurable-space analogue of `do` notation, for specifying these programs.
 A lawful instance of this class should satisfy various properties so that the instance corresponds
 to a monad on the category of measurable spaces. These are specified precisely in the `Prop`-valued
 class `LawfulMeasurableSpaceMonad` and proofs of lawfulness can be given by defining an instance
-of that class.
+of that class. Analogue of core's `Monad`.
 -/
 class MeasurableSpaceMonad (m : (α : Type u) → [MeasurableSpace α] → Type v) :
     Type (max (u+1) v)
@@ -205,7 +208,8 @@ end MeasurableSpaceMonad
 
 section Lawful
 
-/-- A `MeasurableSpaceFunctor` satisfies the measurable space functor laws. -/
+/-- A `MeasurableSpaceFunctor` satisfies the measurable space functor laws.
+Analogue of core's `LawfulFunctor`. -/
 class LawfulMeasurableSpaceFunctor
     (f : (α : Type u) → [MeasurableSpace α] → Type v) [MeasurableSpaceFunctor f]
     [∀ α, [MeasurableSpace α] → MeasurableSpace (f α)] : Prop where
@@ -238,7 +242,8 @@ variable {f : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpac
     g₁ <$>ₘ g₀ <$>ₘ x = (fun a ↦ g₁ (g₀ a)) <$>ₘ x :=
   (comp_mMap x hg₀ hg₁).symm
 
-/-- A `MeasurableSpaceMonad` satisfies the measurable space monad laws. -/
+/-- A `MeasurableSpaceMonad` satisfies the measurable space monad laws.
+Analogue of core's `LawfulMonad`. -/
 class LawfulMeasurableSpaceMonad
     (m : (α : Type u) → [MeasurableSpace α] → Type v) [MeasurableSpaceMonad m]
     [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] : Prop
@@ -326,6 +331,32 @@ theorem mBind_mPure_unit {x : m PUnit} : (x >>=ₘ fun _ ↦ mPure ⟨⟩) = x :
     ((f <$>ₘ x) >>=ₘ fun b ↦ g b) = (x >>=ₘ fun a ↦ g (f a)) := by
   rw [← mBind_mPure_comp hf]
   simp (disch := fun_prop) only [mBind_assoc, mPure_mBind]
+
+/--
+`LawfulBindProd m σ` asserts that `mBind_mMap_left` holds for the map `a ↦ (a, s)` assuming
+only that `a ↦ k (a, t)` is measurable for each fixed `t : σ`, rather than assuming
+`k : α × σ → m β` is jointly measurable (which would be needed to apply `mBind_mMap_left`
+directly).
+-/
+class LawfulBindProd (m : (α : Type u) → [MeasurableSpace α] → Type v) [MeasurableSpaceMonad m]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] (σ : Type u) [MeasurableSpace σ] : Prop where
+  /-- Pairing results with `s` before binding `k` is equivalent to binding `fun a ↦ k (a, s)`. -/
+  mBind_mMap_prodMk {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+      (x : m α) (s : σ) (k : α × σ → m β) (hk : ∀ t, Measurable fun a ↦ k (a, t)) :
+      ((fun a ↦ (a, s)) <$>ₘ x) >>=ₘ k = x >>=ₘ fun a ↦ k (a, s)
+
+export LawfulBindProd (mBind_mMap_prodMk)
+
+instance {σ : Type u} [MeasurableSpace σ] [Countable σ] [MeasurableSingletonClass σ] :
+    LawfulBindProd m σ where
+  mBind_mMap_prodMk x _ _ hk :=
+    mBind_mMap_left measurable_prodMk_right x (measurable_from_prod_countable_left hk)
+
+instance {n : Type u → Type v} [Monad n] [LawfulMonad n]
+    [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad n α)]
+    {σ : Type u} [MeasurableSpace σ] : LawfulBindProd (Monad.toMeasurableSpaceMonad n) σ where
+  mBind_mMap_prodMk x s k _ :=
+    (congrArg (· >>= k) (bind_pure_comp (fun a ↦ (a, s)) x)).trans (bind_map_left _ _ _)
 
 end Lawful
 
