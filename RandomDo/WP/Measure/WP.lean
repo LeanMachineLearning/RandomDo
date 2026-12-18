@@ -68,6 +68,56 @@ theorem triple_iff (μ : Measure α) (p : ExpectationBounds)
     ⦃ p ⦄ μ ⦃ Q; E ⦄ ↔ p.lb ≤ ∫⁻ x, (Q x).lb ∂μ ∧ ∫⁻ x, (Q x).ub ∂μ ≤ p.ub := by
   simp [Triple.iff]
 
+section
+
+variable {μ : Measure α} {p : ExpectationBounds} {Q : α → ExpectationBounds} {E : EStack⟨⟩}
+
+theorem triple_mono_ae {R : α → ExpectationBounds} (h : ⦃ p ⦄ μ ⦃ Q; E ⦄)
+    (hQR : ∀ᵐ x ∂μ, Q x ⊑ R x) : ⦃ p ⦄ μ ⦃ R; E ⦄ := by
+  rw [triple_iff] at h ⊢
+  exact ⟨h.1.trans (lintegral_mono_ae (hQR.mono fun _ hx ↦ hx.1)),
+    (lintegral_mono_ae (hQR.mono fun _ hx ↦ hx.2)).trans h.2⟩
+
+theorem triple_of_ae (hμ : μ Set.univ = 1) (h : ∀ᵐ x ∂μ, p ⊑ Q x) :
+    ⦃ p ⦄ μ ⦃ Q; E ⦄ := by
+  apply triple_mono_ae _ h
+  simp [triple_iff, hμ]
+
+/-- A property of a draw that holds almost surely, supplied to `vcgen` via `invariants`. -/
+@[spec_invariant_type] def AEInvariant (α : Type*) := α → Prop
+
+/--
+To verify a program that draws `x` from a probability measure `μ`, prove that `P x` holds
+almost surely and verify the rest of the program assuming `P x`.
+
+For example, `κ x` only needs to be a probability measure for almost every `x` drawn from `μ`.
+
+```lean
+import RandomDo.WP.Measure.WP
+import Lean.Elab.Tactic.VCGen
+
+open MeasureTheory Std.WP
+
+set_option experimental.vcgen true in
+example {μ : Measure ℝ} [IsProbabilityMeasure μ] {κ : ℝ → Measure ℝ}
+    (hκ : Measurable κ) (h : ∀ᵐ x ∂μ, IsProbabilityMeasure (κ x)) :
+    IsProbabilityMeasure (μ >>=ₘ κ) := by
+  apply (Measure.isProbabilityMeasure_iff_triple_one _ estack⟨⟩).2
+  vcgen [Measure.triple_of_ae_invariant (μ := μ)] invariants
+  | inv1 => fun x ↦ IsProbabilityMeasure (κ x)
+  case vc1 => exact h
+  all_goals first | fun_prop | simp
+```
+
+When `h : ∀ᵐ x ∂μ, P x` is already available, `vcgen [Measure.triple_of_ae_invariant h]`
+infers the invariant from `h`.
+-/
+theorem triple_of_ae_invariant {P : AEInvariant α} (h : ∀ᵐ x ∂μ, P x) (hμ : μ Set.univ = 1)
+    (hQ : ∀ x, P x → p ⊑ Q x) : ⦃ p ⦄ μ ⦃ Q; E ⦄ :=
+  triple_of_ae hμ (h.mono hQ)
+
+end
+
 /--
 The default specification for a measure, expressing both expectation bounds as integrals.
 
