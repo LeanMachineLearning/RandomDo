@@ -177,20 +177,18 @@ macro_rules
     let close ← `(tactic| backchain [$lemmas,*])
     `(tactic| (intros; try beta_reduce); first
       | $close:tactic
-      | fail_if_no_progress (
-          refine (Measure.apply_univ_le_one_iff_triple _).2 ?_
-          -- To avoid warning about `vcgen` being experimental.
-          open RDo.Subprob in set_option experimental.vcgen true in vcgen [$specs,*]
-          -- A goal `SubprobLeaf μ` means that `vcgen` could not take `μ` apart: it comes from
-          -- `subprob_spec`, the fallback specification, which applies only when no other one takes
-          -- the program. These are thus the only goals on which `rdo_subprob_unfold` makes sense.
-          all_goals try first
-            | (unfold Measure.SubprobLeaf; first
-                | $close:tactic
-                | (rdo_subprob_unfold; rdo_subprob [$ids,*]))
-            | rdo_subprob [$ids,*]
-          all_goals try unfold Measure.SubprobLeaf)
-      | fail "`rdo_subprob` made no progress")
+      | refine (Measure.apply_univ_le_one_iff_triple _).2 ?_
+        -- To avoid warning about `vcgen` being experimental.
+        open RDo.Subprob in set_option experimental.vcgen true in vcgen [$specs,*]
+        -- A goal `SubprobLeaf μ` means that `vcgen` could not take `μ` apart: it comes from
+        -- `subprob_spec`, the fallback specification, which applies only when no other one takes
+        -- the program. These are thus the only goals on which `rdo_subprob_unfold` makes sense.
+        all_goals try first
+          | (unfold Measure.SubprobLeaf; first
+              | $close:tactic
+              | (rdo_subprob_unfold; rdo_subprob [$ids,*]))
+          | rdo_subprob [$ids,*]
+        all_goals try unfold Measure.SubprobLeaf)
 
 end RDo.Tactic
 

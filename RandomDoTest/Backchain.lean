@@ -8,7 +8,7 @@ set_option linter.style.header false
 # The `backchain` tactic
 
 These tests check the search of `backchain`: the candidates it tries, its backtracking, its
-failure cache and its limits.
+failure cache and its recursion limit.
 -/
 
 @[expose] public section
@@ -169,21 +169,14 @@ example (p : Prop) (h : False) : p := by backchain
 
 /-! ## Limits -/
 
--- Six premises are nested.
-example (p : ℕ → Prop) (h0 : p 0) (h : ∀ n, p n → p (n + 1)) : p 6 := by backchain
+-- Premises are nested without a limit of their own.
+example (p : ℕ → Prop) (h0 : p 0) (h : ∀ n, p n → p (n + 1)) : p 100 := by backchain
 
--- A seventh one is not.
+-- Hypotheses that prove each other: the search stops at `maxRecDepth`.
 /--
-error: no hypothesis or lemma proves
-  p 7
--/
-#guard_msgs in
-example (p : ℕ → Prop) (h0 : p 0) (h : ∀ n, p n → p (n + 1)) : p 7 := by backchain
-
--- Hypotheses that prove each other.
-/--
-error: no hypothesis or lemma proves
-  p
+error: maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic information
 -/
 #guard_msgs in
 example (p q : Prop) (hpq : p → q) (hqp : q → p) : p := by backchain
@@ -198,17 +191,6 @@ example (p t : Prop) (q : ℕ → Prop)
     (h1 : q 1) (h2 : q 2) (h3 : q 3) (h4 : q 4) (h5 : q 5) (h6 : q 6) (h7 : q 7) (h8 : q 8)
     (h9 : q 9) (h10 : q 10) (h11 : q 11) (h12 : q 12)
     (h : ∀ a b c, q a → q b → q c → t → p) : p := by
-  backchain
-
--- The `12 ^ 4` values of `a`, `b`, `c` and `d` are too many to try.
-/--
-error: `backchain` gave up after 2000 candidates
--/
-#guard_msgs in
-example (p : Prop) (q : ℕ → Prop) (r : ℕ → ℕ → ℕ → ℕ → Prop)
-    (h1 : q 1) (h2 : q 2) (h3 : q 3) (h4 : q 4) (h5 : q 5) (h6 : q 6) (h7 : q 7) (h8 : q 8)
-    (h9 : q 9) (h10 : q 10) (h11 : q 11) (h12 : q 12)
-    (h : ∀ a b c d, q a → q b → q c → q d → r a b c d → p) : p := by
   backchain
 
 end Test.Backchain

@@ -45,11 +45,10 @@ A goal without holes is proved alone, and only once: none of its proofs changes 
 agenda. When it fails, the failure is recorded: the same goal, with the same hypotheses, then fails
 at once wherever the search meets it again.
 
-## Limits
+## Termination
 
-* The search tries at most `maxSteps` candidates.
-* It nests at most `maxDepth` premises: a candidate proves the goal, other candidates prove its
-  premises, and so on `maxDepth` times. The premises of one candidate are not limited in number.
+The search fails at the recursion limit `maxRecDepth`, so that it stops on hypotheses such as
+`p → q` and `q → p`.
 -/
 
 public meta section
@@ -58,17 +57,10 @@ open Lean Meta Elab Tactic
 
 namespace RDo.Tactic.Backchain
 
-/-- The number of candidates the search tries before it gives up. -/
-def maxSteps : Nat := 2000
-
-/-- The number of premises the search nests: the premises of the candidate proving the goal, the
-premises of the candidates proving them, and so on. -/
-def maxDepth : Nat := 6
-
 /-- A hole of the agenda, and how it is filled. -/
 inductive Hole where
-  /-- A proposition, proved by a candidate with at most `depth` nested premises. -/
-  | prop (goal : MVarId) (depth : Nat)
+  /-- A proposition, proved by a candidate. -/
+  | prop (goal : MVarId)
   /-- An instance argument `[C]`, found by instance synthesis. -/
   | inst (hole : MVarId)
   /-- Another argument, such as `c : ℝ`, that the propositions before it must fill. -/
@@ -85,10 +77,8 @@ structure HoleFreeGoal where
 
 /-- What the search keeps when it backtracks. -/
 structure State where
-  /-- The number of candidates tried. -/
-  steps : Nat := 0
-  /-- The goals without holes that failed, with the number of nested premises allowed then. -/
-  failed : Std.HashMap HoleFreeGoal Nat := {}
+  /-- The goals without holes that failed. -/
+  failed : Std.HashSet HoleFreeGoal := {}
 
 /-- The monad of the search, which reads the lemmas given to the tactic. Emptying the holes with
 `SavedState.restore` leaves its `State` as it is. -/
@@ -120,8 +110,8 @@ def holeFree? (goal : MVarId) : MetaM (Option HoleFreeGoal) := do
   return some { type, hyps }
 
 /-- Fill `goal` with the candidate `e`, and return the arguments of `e` left to find. Fail when the
-conclusion of `e` is not the goal, or when `e` has premises and `depth` is `0`. -/
-def applyCandidate (goal : MVarId) (depth : Nat) (e : Expr) : MetaM (List Hole) :=
+conclusion of `e` is not the goal. -/
+def applyCandidate (goal : MVarId) (e : Expr) : MetaM (List Hole) :=
   -- `withContext` gives access to the hypotheses of `goal`.
   goal.withContext do
     let e ← withFreshLevels e
@@ -152,14 +142,13 @@ def applyCandidate (goal : MVarId) (depth : Nat) (e : Expr) : MetaM (List Hole) 
         else
           hole.assign (← synthInstance type)
       else if ← isProp (← hole.getType) then
-        if depth = 0 then throwError "too many nested premises"
         -- A premise `∀ x, q x` is proved under its binders: `intros` fills it with `fun x ↦ ?h`
         -- and returns `?h`.
         let (_, premise) ← hole.intros
         if (← holeFree? premise).isSome then
-          holeFreeProps := holeFreeProps.push (.prop premise (depth - 1))
+          holeFreeProps := holeFreeProps.push (.prop premise)
         else
-          propsWithHoles := propsWithHoles.push (.prop premise (depth - 1))
+          propsWithHoles := propsWithHoles.push (.prop premise)
       else
         others := others.push (.data hole)
     -- A proposition without holes does not depend on the other ones: it goes first, to fail
@@ -197,25 +186,20 @@ def candidates (goal : MVarId) : SearchM (Array Expr) := goal.withContext do
 
 /-! ### The agenda -/
 
-/-- Run `proof`, which proves `goal` with at most `depth` nested premises, and record its failure.
-Fail at once when `goal` has already failed with as many nested premises allowed. -/
-def unlessFailed (goal : HoleFreeGoal) (depth : Nat) (proof : SearchM Unit) : SearchM Unit := do
-  -- A goal that failed with more nested premises allowed fails with fewer.
-  if (← get).failed[goal]?.any (depth ≤ ·) then throwError "the goal has already failed"
+/-- Run `proof`, which proves `goal`, and record its failure. Fail at once when `goal` has already
+failed. -/
+def unlessFailed (goal : HoleFreeGoal) (proof : SearchM Unit) : SearchM Unit := do
+  if (← get).failed.contains goal then throwError "the goal has already failed"
   try proof
   catch ex =>
-    modify fun s ↦ { s with failed := s.failed.insert goal depth }
+    modify fun s ↦ { s with failed := s.failed.insert goal }
     throw ex
-
-/-- Count a candidate, and fail once `maxSteps` of them have been tried. -/
-def countStep : SearchM Unit := do
-  if (← get).steps ≥ maxSteps then throwError "too many candidates"
-  modify fun s ↦ { s with steps := s.steps + 1 }
 
 mutual
 
 /-- Fill the holes of the agenda, in order. -/
-partial def search (agenda : List Hole) : SearchM Unit :=
+partial def search (agenda : List Hole) : SearchM Unit := withIncRecDepth do
+  -- `withIncRecDepth` fails at `maxRecDepth`, on a search that never ends.
   match agenda with
   | [] => pure ()
   | .inst hole :: rest => do
@@ -226,33 +210,32 @@ partial def search (agenda : List Hole) : SearchM Unit :=
   | .data hole :: rest => do
     unless ← hole.isAssigned do throwError "an argument is left undetermined"
     search rest
-  | .prop goal depth :: rest => do
+  | .prop goal :: rest => do
     -- Unifying another hole may have filled this one.
     if ← goal.isAssigned then return ← search rest
     match ← holeFree? goal with
     | none =>
       -- The candidate chosen fills holes that `rest` may share: `tryCandidates` keeps a
       -- candidate only if `rest` succeeds after it.
-      tryCandidates goal depth rest
+      tryCandidates goal rest
     | some holeFree =>
       -- None of the proofs of `goal` changes `rest`: `goal` is proved alone, once.
-      unlessFailed holeFree depth (tryCandidates goal depth [])
+      unlessFailed holeFree (tryCandidates goal [])
       search rest
 
 /-- Prove `goal`, then fill the holes of `rest`, with the first candidate that allows both. -/
-partial def tryCandidates (goal : MVarId) (depth : Nat) (rest : List Hole) : SearchM Unit := do
+partial def tryCandidates (goal : MVarId) (rest : List Hole) : SearchM Unit := do
   let candidates ← candidates goal
   -- The candidates are tried on `a = b`, then on `b = a`.
   let swaps := if ← isSymmetric goal then [false, true] else [false]
   for swap in swaps do
     for e in candidates do
-      countStep
       -- A snapshot of the holes, to empty those that a failed attempt has filled.
       let saved ← Meta.saveState
       try
         -- `applySymm` fills the goal `a = b` with `Eq.symm ?h`, and returns `?h : b = a`.
         let target ← if swap then goal.withContext goal.applySymm else pure goal
-        let holes ← applyCandidate target depth e
+        let holes ← applyCandidate target e
         search (holes ++ rest)
         return
       catch _ =>
@@ -265,14 +248,8 @@ end
 def prove (goal : MVarId) (lemmas : Array Expr) : MetaM Unit := do
   -- A goal `∀ x, q x` is proved under its binders.
   let (_, goal) ← goal.intros
-  let attempt : SearchM Unit := do
-    try search [.prop goal maxDepth]
-    catch ex =>
-      if (← get).steps ≥ maxSteps then
-        throwError "`backchain` gave up after {maxSteps} candidates"
-      throw ex
-  -- The search reads `lemmas`, and starts with no candidate tried and no failure.
-  (attempt.run lemmas).run' {}
+  -- The search reads `lemmas`, and starts with no failure.
+  ((search [.prop goal]).run lemmas).run' {}
 
 /-! ### The tactic -/
 
@@ -283,8 +260,7 @@ lemma. `backchain [t₁, …, tₙ]` also uses the proofs `tᵢ`, and ignores th
 proofs.
 
 It unifies up to the reducible definitions and the instances, and does not reason by
-contradiction. It nests at most `Backchain.maxDepth` premises, and tries at most
-`Backchain.maxSteps` hypotheses or lemmas. -/
+contradiction. -/
 syntax (name := backchain) "backchain" (" [" term,* "]")? : tactic
 
 /-- Elaborate a lemma given to `backchain`. -/

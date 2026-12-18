@@ -125,9 +125,10 @@ example (h : ∀ c, twoStep c Set.univ ≤ 1) (c : ℝ) :
   rdo_subprob
   all_goals rdo_measurable
 
--- A bound other than `1` is not used.
+-- A bound other than `1` is not used: the goal is handed back.
 /--
-error: `rdo_subprob` made no progress
+error: unsolved goals
+case vc1
 μ : Measure ℝ
 h : ∀ (ν : Measure ℝ), ν Set.univ ≤ 2
 ⊢ μ Set.univ ≤ 1
@@ -509,9 +510,10 @@ example (c : ℝ) : layerTwo c Set.univ ≤ 1 := by
 
 /-! ## Programs that `rdo_subprob` does not prove -/
 
--- `rdo_subprob` fails when it makes no progress, as on a measure that is not an `rdo` program.
+-- On a measure that is not an `rdo` program, `rdo_subprob` hands the goal back.
 /--
-error: `rdo_subprob` made no progress
+error: unsolved goals
+case vc1
 ⊢ ℙ Set.univ ≤ 1
 -/
 #guard_msgs in
@@ -523,7 +525,8 @@ noncomputable def recWalk : ℕ → Measure ℝ
   | n + 1 => recWalk n >>=ₘ fun x ↦ gaussianReal x 1
 
 /--
-error: `rdo_subprob` made no progress
+error: unsolved goals
+case vc1
 n : ℕ
 ⊢ (recWalk n) Set.univ ≤ 1
 -/
