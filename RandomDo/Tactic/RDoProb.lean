@@ -17,6 +17,10 @@ public import RandomDo.WP.Measure.WP
 This file defines `rdo_prob`, which proves `IsProbabilityMeasure prog` for an `rdo` program by
 running `vcgen` with specifications stated as `⦃ exactly 1 ⦄ μ ⦃ fun _ ↦ exactly 1 ⦄`. The
 specifications of the distributions are in their files.
+
+A draw `μ >>=ₘ f` only needs `f a` to be a probability measure for almost every `a`. `vcgen` thus
+hands back the goal `∀ᵐ a ∂μ, ⦃ exactly 1 ⦄ f a ⦃ fun _ ↦ exactly 1 ⦄`, and `rdo_prob` proves it
+at a new point `a`, with the hypotheses that hold almost everywhere for `μ`.
 -/
 
 @[expose] public section
@@ -44,6 +48,14 @@ theorem assertGadget_prob_spec (as : ExpectationBounds) :
     ⦃ exactly 1 ⦄ assertGadget (m := Measure) as ⦃ fun _ ↦ exactly 1 ⦄ :=
   (isProbabilityMeasure_iff_triple_one _ _).1
     (inferInstanceAs (IsProbabilityMeasure (mPure ⟨⟩ : Measure PUnit)))
+
+/-- A draw followed by a continuation that gives probability measures almost everywhere. -/
+theorem mBind_prob_spec {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] {μ : Measure α}
+    {f : α → Measure β} (hμ : ⦃ exactly 1 ⦄ μ ⦃ fun _ ↦ exactly 1 ⦄) (hf : Measurable f)
+    (hprob : ∀ᵐ a ∂μ, ⦃ exactly 1 ⦄ f a ⦃ fun _ ↦ exactly 1 ⦄) :
+    ⦃ exactly 1 ⦄ μ >>=ₘ f ⦃ fun _ ↦ exactly 1 ⦄ := by
+  simp_rw [← isProbabilityMeasure_iff_triple_one] at hμ hprob ⊢
+  exact isProbabilityMeasure_bind hf.aemeasurable hprob
 
 end Draws
 
@@ -99,38 +111,76 @@ end ForIn
 
 end MeasureTheory.Measure
 
--- Scoped to `rdo_prob`. `prob_spec` and `prob_spec_of_univ_eq_one` are tried last, just before
--- `Measure.spec` (priority `0`), and the other ones before those of `vcgen` (priority `1000`).
-scoped[RDo.Prob] attribute [spec 2] MeasureTheory.Measure.prob_spec
-scoped[RDo.Prob] attribute [spec 1] MeasureTheory.Measure.prob_spec_of_univ_eq_one
-scoped[RDo.Prob] attribute [spec 1100] MeasureTheory.Measure.mForIn_prob_spec
+-- Scoped to `rdo_prob`. `prob_spec` and `prob_spec_of_univ_eq_one` are tried after the other
+-- specifications, whose priority is at least `low`, and before `Measure.spec` (priority `0`). The
+-- other ones are tried before the specifications of `vcgen`, whose priority is `default`.
+scoped[RDo.Prob] attribute [spec low - 2] MeasureTheory.Measure.prob_spec_of_univ_eq_one
+scoped[RDo.Prob] attribute [spec low - 1] MeasureTheory.Measure.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] MeasureTheory.Measure.mForIn_prob_spec
   MeasureTheory.Measure.mForIn'_prob_spec MeasureTheory.Measure.mForInPureWithInvariant_prob_spec
   MeasureTheory.Measure.mForInPureWithInvariant'_prob_spec
-  MeasureTheory.Measure.assertGadget_prob_spec
+  MeasureTheory.Measure.assertGadget_prob_spec MeasureTheory.Measure.mBind_prob_spec
 
 end
 
 public meta section
 
-open Lean Elab Tactic
+open Lean Meta Elab Tactic
 
 namespace RDo.Tactic
 
 /-- `rdo_prob` proves `IsProbabilityMeasure prog` for an `rdo` program in the `Measure` monad. It
 closes the side goals with `assumption`, `rdo_measurable` or `norm_num`, and leaves the others.
-`rdo_prob [h₁, …, hₙ]` also uses the specifications and definitions `hᵢ`. -/
+After a draw from `μ`, it uses the hypotheses `∀ᵐ a ∂μ, q a`. `rdo_prob [h₁, …, hₙ]` also uses
+the specifications and definitions `hᵢ`. -/
 syntax (name := rdoProb) "rdo_prob" (" [" ident,* "]")? : tactic
+
+/-- `rdo_prob_ae_intro` turns a goal `∀ᵐ a ∂μ, p a` into `p a` for a new point `a`, with the
+facts `q a` of the hypotheses `∀ᵐ a ∂μ, q a`. -/
+syntax (name := rdoProbAEIntro) "rdo_prob_ae_intro" : tactic
+
+elab_rules : tactic
+  | `(tactic| rdo_prob_ae_intro) => withMainContext do
+    let some (_, _, l) := (← whnfR (← getMainTarget)).app3? ``Filter.Eventually
+      | throwError "the goal does not hold almost everywhere"
+    let mut facts := #[]
+    for h in ← getLCtx do
+      if h.isImplementationDetail then continue
+      -- A hypothesis `∀ x, ∀ᵐ a ∂μ x, q x a` is taken at the `x` that gives the filter of the goal.
+      let saved ← saveState
+      let (xs, _, type) ← forallMetaTelescopeReducing (← instantiateMVars h.type)
+      if let some (_, _, l') := (← whnfR type).app3? ``Filter.Eventually then
+        if ← withReducible (isDefEq l l') then
+          let fact ← instantiateMVars (mkAppN h.toExpr xs)
+          if !fact.hasExprMVar then
+            facts := facts.push (← Term.exprToSyntax fact)
+            continue
+      saved.restore
+    evalTactic (← `(tactic| filter_upwards [$facts,*]))
+    evalTactic (← `(tactic| intros))
+
+/-- `rdo_prob_vcgen [h₁, …, hₙ]` runs `vcgen` with the specifications of `rdo_prob` and the `hᵢ`,
+then deals with the side goals as `rdo_prob` does. -/
+syntax (name := rdoProbVCGen) "rdo_prob_vcgen" " [" ident,* "]" : tactic
+
+macro_rules
+  | `(tactic| rdo_prob_vcgen [$ids,*]) => do
+    let specs ← ids.getElems.mapM fun h ↦ `(Parser.Tactic.simpLemma| $h:term)
+    `(tactic| (
+      -- To avoid warning about `vcgen` being experimental.
+      open RDo.Prob in set_option experimental.vcgen true in vcgen [$specs,*]
+      all_goals try first
+        | assumption
+        | (rdo_prob_ae_intro; rdo_prob_vcgen [$ids,*])
+        | rdo_measurable [$ids,*]
+        | norm_num))
 
 macro_rules
   | `(tactic| rdo_prob) => `(tactic| rdo_prob [])
-  | `(tactic| rdo_prob [$ids,*]) => do
-    let specs ← ids.getElems.mapM fun h ↦ `(Parser.Tactic.simpLemma| $h:term)
-    `(tactic| (
+  | `(tactic| rdo_prob [$ids,*]) => `(tactic| (
       intros
       refine (MeasureTheory.Measure.isProbabilityMeasure_iff_triple_one _ Lean.Order.bot).2 ?_
-      -- To avoid warning about `vcgen` being experimental.
-      open RDo.Prob in set_option experimental.vcgen true in vcgen [$specs,*]
-      all_goals try first | assumption | rdo_measurable [$ids,*] | norm_num))
+      rdo_prob_vcgen [$ids,*]))
 
 end RDo.Tactic
 

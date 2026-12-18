@@ -197,6 +197,39 @@ example (c : ℝ) : IsProbabilityMeasure (outer c) := by
 example {κ : Kernel ℝ ℝ} [IsMarkovKernel κ] (c : ℝ) :
     IsProbabilityMeasure (κ c >>=ₘ fun x ↦ gaussianReal x 1) := by rdo_prob
 
+/-! ## Hypotheses that hold almost everywhere -/
+
+example {κ : ℝ → Measure ℝ} (hκ : Measurable κ)
+    (hprob : ∀ᵐ x ∂gaussianReal 0 1, IsProbabilityMeasure (κ x)) :
+    IsProbabilityMeasure (gaussianReal 0 1 >>=ₘ κ) := by rdo_prob
+
+example {κ : ℝ → Measure ℝ} (hκ : Measurable κ) (hprob : ∀ᵐ x ∂gaussianReal 0 1, κ x Set.univ = 1) :
+    IsProbabilityMeasure (gaussianReal 0 1 >>=ₘ κ) := by rdo_prob
+
+/-- A hypothesis on a draw that depends on an earlier one is taken at the value of this draw. -/
+example {κ : ℝ → ℝ → Measure ℝ} (hκ : Measurable (Function.uncurry κ)) (c : ℝ)
+    (hprob : ∀ x, ∀ᵐ y ∂gaussianReal x 1, IsProbabilityMeasure (κ x y)) :
+    IsProbabilityMeasure (rdo
+      let x ← gaussianReal c 1
+      let y ← gaussianReal x 1
+      κ x y : Measure ℝ) := by
+  rdo_prob
+
+-- A hypothesis on another measure is not used: the goal is handed back at the point.
+/--
+error: unsolved goals
+case vc1
+κ : ℝ → Measure ℝ
+hκ : Measurable κ
+hprob : ∀ᵐ (x : ℝ) ∂gaussianReal 1 1, IsProbabilityMeasure (κ x)
+a✝ : ℝ
+⊢ (κ a✝) Set.univ = 1
+-/
+#guard_msgs in
+example {κ : ℝ → Measure ℝ} (hκ : Measurable κ)
+    (hprob : ∀ᵐ x ∂gaussianReal 1 1, IsProbabilityMeasure (κ x)) :
+    IsProbabilityMeasure (gaussianReal 0 1 >>=ₘ κ) := by rdo_prob
+
 /-! ## The scope of the specifications -/
 
 /-- Outside `rdo_prob`, `vcgen` keeps `MeasureTheory.Measure.spec`, which gives the integral. -/
