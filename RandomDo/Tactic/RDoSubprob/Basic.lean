@@ -120,10 +120,11 @@ end ForIn
 
 end MeasureTheory.Measure
 
--- Scoped to `rdo_subprob`. `subprob_spec` is tried last, just before `Measure.spec` (priority `0`),
--- and the other ones before those of `vcgen` (priority `1000`), which ask for an invariant.
-scoped[RDo.Subprob] attribute [spec 1] MeasureTheory.Measure.subprob_spec
-scoped[RDo.Subprob] attribute [spec 1100] MeasureTheory.Measure.mForIn_subprob_spec
+-- Scoped to `rdo_subprob`. `subprob_spec` is tried after the other specifications, whose priority
+-- is at least `low`, and before `Measure.spec` (priority `0`). The other ones are tried before the
+-- specifications of `vcgen`, whose priority is `default` and which ask for an invariant.
+scoped[RDo.Subprob] attribute [spec low - 1] MeasureTheory.Measure.subprob_spec
+scoped[RDo.Subprob] attribute [spec default + 100] MeasureTheory.Measure.mForIn_subprob_spec
   MeasureTheory.Measure.mForIn'_subprob_spec MeasureTheory.Measure.mForIn_loop_subprob_spec
   MeasureTheory.Measure.mForInPureWithInvariant_subprob_spec
   MeasureTheory.Measure.mForInPureWithInvariant'_subprob_spec
