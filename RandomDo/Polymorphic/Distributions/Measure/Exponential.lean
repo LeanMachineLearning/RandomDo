@@ -32,7 +32,7 @@ theorem HasExponential.prob_spec {r : ℝ} (hr : 0 < r) :
     ⦃ exactly 1 ⦄ (HasExponential.exponential r : Measure ℝ) ⦃ fun _ ↦ exactly 1 ⦄ :=
   (Measure.isProbabilityMeasure_iff_triple_one _ _).1 (isProbabilityMeasure_expMeasure hr)
 
-scoped[RDo.Prob] attribute [spec 1100] HasExponential.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasExponential.prob_spec
 
 @[fun_prop]
 lemma Measurable.exponential_measure {r : γ → ℝ} (hr : Measurable r) :

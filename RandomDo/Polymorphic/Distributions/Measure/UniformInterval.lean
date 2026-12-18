@@ -41,7 +41,7 @@ theorem HasUniformInterval.prob_spec_of_countable [MeasurableSpace α] [Countabl
     ⦃ exactly 1 ⦄ (HasUniformInterval.uniformInterval a b : Measure α) ⦃ fun _ ↦ exactly 1 ⦄ :=
   HasUniform.prob_spec_of_countable (Set.finite_Ico a b) (Set.nonempty_Ico.2 h)
 
-scoped[RDo.Prob] attribute [spec 1100] HasUniformInterval.prob_spec_real
+scoped[RDo.Prob] attribute [spec default + 100] HasUniformInterval.prob_spec_real
   HasUniformInterval.prob_spec_of_countable
 
 @[fun_prop]

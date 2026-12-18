@@ -50,7 +50,7 @@ theorem HasBernoulli.prob_spec {p : ℝ} (hp : p ∈ unitInterval) :
   rw [bernoulli_measure_def hp]
   infer_instance
 
-scoped[RDo.Prob] attribute [spec 1100] HasBernoulli.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasBernoulli.prob_spec
 
 @[spec] lemma HasBernoulli.bernoulli_measure_def_coe (p : unitInterval) :
     HasBernoulli.bernoulli (p : ℝ) = bernoulliMeasure true false p :=

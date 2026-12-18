@@ -54,7 +54,7 @@ theorem HasGeometric.prob_spec {p : ℝ} (hp : p ∈ Set.Ioc 0 1) :
   rw [geometric_measure_def hp]
   infer_instance
 
-scoped[RDo.Prob] attribute [spec 1100] HasGeometric.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasGeometric.prob_spec
 
 @[spec] lemma HasGeometric.geometric_measure_def_coe (p : Set.Ioc (0 : ℝ) 1) :
     HasGeometric.geometric (p : ℝ) = geometricMeasure ⟨p, Set.Ioc_subset_Icc_self p.property⟩ :=

@@ -52,7 +52,7 @@ theorem HasPoisson.prob_spec {r : ℝ} (hr : 0 ≤ r) :
   rw [poisson_measure_def hr]
   infer_instance
 
-scoped[RDo.Prob] attribute [spec 1100] HasPoisson.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasPoisson.prob_spec
 
 @[spec] lemma HasPoisson.poisson_measure_def_coe (r : ℝ≥0) :
     HasPoisson.poisson (r : ℝ) = poissonMeasure r := by

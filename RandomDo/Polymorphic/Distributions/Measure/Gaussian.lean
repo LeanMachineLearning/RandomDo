@@ -52,7 +52,7 @@ theorem HasGaussian.prob_spec {μ v : ℝ} (hv : 0 ≤ v) :
   rw [gaussian_measure_def μ hv]
   infer_instance
 
-scoped[RDo.Prob] attribute [spec 1100] HasGaussian.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasGaussian.prob_spec
 
 @[spec] lemma HasGaussian.gaussian_measure_def_coe (μ : ℝ) (v : ℝ≥0) :
     HasGaussian.gaussian μ (v : ℝ) = gaussianReal μ v := by

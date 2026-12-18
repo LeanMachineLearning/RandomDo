@@ -50,7 +50,7 @@ theorem HasBinomial.prob_spec {n : ℕ} {p : ℝ} (hp : p ∈ unitInterval) :
   rw [binomial_measure_def n hp]
   infer_instance
 
-scoped[RDo.Prob] attribute [spec 1100] HasBinomial.prob_spec
+scoped[RDo.Prob] attribute [spec default + 100] HasBinomial.prob_spec
 
 @[spec] lemma HasBinomial.binomial_measure_def_coe (n : ℕ) (p : unitInterval) :
     HasBinomial.binomial n (p : ℝ) = ProbabilityTheory.binomial n p :=

@@ -54,7 +54,8 @@ theorem HasUniform.prob_spec_of_countable [Countable α] [MeasurableSpace α]
     ⦃ exactly 1 ⦄ (HasUniform.uniform s : Measure α) ⦃ fun _ ↦ exactly 1 ⦄ :=
   (Measure.isProbabilityMeasure_iff_triple_one _ _).1 (isProbabilityMeasure_uniformOn hsf hsne)
 
-scoped[RDo.Prob] attribute [spec 1100] HasUniform.prob_spec HasUniform.prob_spec_of_countable
+scoped[RDo.Prob] attribute [spec default + 100] HasUniform.prob_spec
+  HasUniform.prob_spec_of_countable
 
 @[simp, spec] lemma HasUniform.uniform_measure_def [MeasureSpace α] (s : Set α) :
     HasUniform.uniform s = volume[|s] := rfl
