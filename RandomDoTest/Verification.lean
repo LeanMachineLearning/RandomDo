@@ -156,7 +156,6 @@ example {n : Nat} (xs : Vector Nat n) :
   vcgen
   all_goals first
     | fun_prop
-    | apply measurable_fun_forInStep <;> exact measurable_of_countable _
     | simp_all
 
 private def sumAtIndices (xs indices : Array Nat)
@@ -192,7 +191,6 @@ example {α : Type} {n : Nat} (xs : Vector α n) :
   | inv1 => fun pref _ count ↦ exactly (if count = pref.length then 1 else 0)
   all_goals first
     | fun_prop
-    | exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
     | simp_all
 
 end
