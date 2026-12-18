@@ -8,6 +8,7 @@ module
 public import RandomDo.Polymorphic.Distributions.Defs
 public import RandomDo.MeasurableSpaceMonad.Instances.VariatesIO
 public import Variates.Discrete.Binomial
+import RandomDo.RDo.Core
 
 /-!
 # The Bernoulli distribution on `VariatesIO`
@@ -20,6 +21,7 @@ imitating NumPy's `Generator.binomial(1, p)`, and reads the draw `1` as `true`. 
 @[expose] public section
 
 open Variates
+open scoped MeasureTheory
 
 instance : HasBernoulli VariatesIO Float where
-  bernoulli p := return (← bernoulli p) == 1
+  bernoulli p := rdo return (← (bernoulli p).sample) == 1
