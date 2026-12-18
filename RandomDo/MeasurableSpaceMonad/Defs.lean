@@ -2,7 +2,9 @@
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: David Ledvinka, Gaëtan Serré
+-/
 
+/-
 This file contains code copied from Lean 4 (https://github.com/leanprover/lean4, v4.37.0-rc1) and
 modified to work with measurable space monads. The original code is in the following files of the
 `src` directory of Lean 4, with the notices below:
@@ -182,8 +184,14 @@ forgetting the measurable space argument. -/
 def _root_.Monad.toMeasurableSpaceMonad (m : Type u → Type v) (α : Type u)
     [_mα : MeasurableSpace α] : Type v := m α
 
+instance {m : Type u → Type v} [Functor m] :
+    MeasurableSpaceFunctor (Monad.toMeasurableSpaceMonad m) where
+  mMap := Functor.map
+  mMapConst := Functor.mapConst
+
 instance {m : Type u → Type v} [Monad m] :
     MeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m) where
+  toMeasurableSpaceFunctor := inferInstance
   mPure := pure
   mBind := bind
 
@@ -195,6 +203,18 @@ instance {α : Type*} [MeasurableSpace α] : MeasurableSpace (MId α) :=
 
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} {α β : Type u}
   [MeasurableSpace α] [MeasurableSpace β]
+
+@[fun_prop] theorem MId.measurable_run : Measurable (fun x : MId α ↦ x.run) := measurable_id
+
+@[simp, grind =] theorem MId.run_mMap (x : MId α) (f : α → β) :
+    (f <$>ₘ x).run = f x.run := rfl
+
+@[simp, grind =] theorem MId.run_mBind (x : MId α) (f : α → MId β) :
+    (x >>=ₘ f).run = (f x.run).run := rfl
+
+@[simp, grind =] theorem MId.run_mPure (a : α) : (mPure a : MId α).run = a := rfl
+
+@[simp, grind =] theorem MId.mPure_run (x : MId α) : mPure x.run = x := rfl
 
 theorem MeasurableSpaceBind.bind_congr [MeasurableSpaceBind m] {x : m α} {f g : α → m β}
     (h : ∀ a, f a = g a) : x >>=ₘ f = x >>=ₘ g := by
@@ -230,6 +250,16 @@ export LawfulMeasurableSpaceFunctor (measurable_mMap mMap_const id_mMap comp_mMa
 
 attribute [fun_prop] measurable_mMap
 attribute [simp] id_mMap
+
+open Monad (toMeasurableSpaceMonad) in
+@[fun_prop] theorem _root_.Monad.toMeasurableSpaceMonad.measurable_map
+    {m : Type u → Type v} [Functor m]
+    [∀ γ, [MeasurableSpace γ] → MeasurableSpace (toMeasurableSpaceMonad m γ)]
+    [LawfulMeasurableSpaceFunctor (toMeasurableSpaceMonad m)]
+    {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] {g : α → β} (hg : Measurable g) :
+    Measurable (β := toMeasurableSpaceMonad m β)
+      (fun x : toMeasurableSpaceMonad m α ↦ g <$> x) :=
+  measurable_mMap hg
 
 variable {f : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceFunctor f]
   [∀ α, [MeasurableSpace α] → MeasurableSpace (f α)] [LawfulMeasurableSpaceFunctor f]
@@ -291,11 +321,11 @@ theorem LawfulMeasurableSpaceMonad.ofLawfulMonad (m : Type u → Type v)
       {f : α → Monad.toMeasurableSpaceMonad m β}, Measurable f →
         Measurable (fun x : Monad.toMeasurableSpaceMonad m α ↦ x >>=ₘ f)) :
     LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m) where
-  mMap_const := rfl
-  id_mMap x := bind_pure x
+  mMap_const := LawfulFunctor.map_const
+  id_mMap x := id_map x
   measurable_mPure := @hpure
   measurable_mBind := @hbind
-  mBind_mPure_comp _ _ := rfl
+  mBind_mPure_comp _ x := bind_pure_comp _ x
   mPure_mBind x f _ := pure_bind x f
   mBind_assoc x f g _ _ := bind_assoc x f g
 
@@ -355,8 +385,7 @@ instance {σ : Type u} [MeasurableSpace σ] [Countable σ] [MeasurableSingletonC
 instance {n : Type u → Type v} [Monad n] [LawfulMonad n]
     [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad n α)]
     {σ : Type u} [MeasurableSpace σ] : LawfulBindProd (Monad.toMeasurableSpaceMonad n) σ where
-  mBind_mMap_prodMk x s k _ :=
-    (congrArg (· >>= k) (bind_pure_comp (fun a ↦ (a, s)) x)).trans (bind_map_left _ _ _)
+  mBind_mMap_prodMk x s k _ := bind_map_left (fun a ↦ (a, s)) x k
 
 end Lawful
 

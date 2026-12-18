@@ -2,11 +2,14 @@
 Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: David Ledvinka
+-/
 
+/-
 This file contains code copied from Lean 4 (https://github.com/leanprover/lean4, v4.37.0-rc1) and
 modified to work with measurable space monads. The original code is in the following files of the
 `src` directory of Lean 4, with the notices below:
 * `Init/Prelude.lean`
+* `Init/Control/Lawful/Basic.lean`
 * `Init/Control/Lawful/MonadLift/Basic.lean`
 * `Init/Control/Lawful/MonadLift/Instances.lean`
 * `Init/Control/Lawful/MonadLift/Lemmas.lean`
@@ -15,6 +18,10 @@ modified to work with measurable space monads. The original code is in the follo
 Copyright (c) 2020 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Leonardo de Moura, Mario Carneiro
+
+Copyright (c) 2021 Microsoft Corporation. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sebastian Ullrich, Leonardo de Moura, Mario Carneiro
 
 Copyright (c) 2025 Quang Dao. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -63,7 +70,8 @@ namespace MeasureTheory
 
 universe u v w
 
-/-- Computations in the measurable space monad `m` can be run in the measurable space monad `n`. -/
+/-- Computations in the measurable space monad `m` can be run in the measurable space monad `n`.
+Analogue of core's `MonadLift`. -/
 class MeasurableSpaceMonadLift
     (m : semiOutParam ((α : Type u) → [MeasurableSpace α] → Type v))
     (n : (α : Type u) → [MeasurableSpace α] → Type w) where
@@ -76,7 +84,7 @@ Unlike `do` notation, `rdo` notation can't currently automatically insert these 
 This is the reflexive, transitive closure of `MeasurableSpaceMonadLift`. Clients that require one
 measurable space monad to be liftable into another should request an instance of
 `MeasurableSpaceMonadLiftT`. New instances should instead be defined for `MeasurableSpaceMonadLift`
-itself. -/
+itself. Analogue of core's `MonadLiftT`. -/
 class MeasurableSpaceMonadLiftT
     (m : (α : Type u) → [MeasurableSpace α] → Type v)
     (n : (α : Type u) → [MeasurableSpace α] → Type w) where
@@ -108,10 +116,13 @@ instance {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpac
     MeasurableSpaceMonadLiftT MId m where
   mMonadLift x := MeasurableSpacePure.mPure x.run
 
+@[simp] theorem mMonadLift_self {m : (α : Type u) → [MeasurableSpace α] → Type v}
+    {α : Type u} [MeasurableSpace α] (x : m α) : mMonadLift x = x := rfl
+
 section Lawful
 
 /-- Asserts that the `mMonadLift` of a `MeasurableSpaceMonadLift` is measurable and preserves
-`mPure` and `mBind` of measurable functions. -/
+`mPure` and `mBind` of measurable functions. Analogue of core's `LawfulMonadLift`. -/
 class LawfulMeasurableSpaceMonadLift
     (m : semiOutParam ((α : Type u) → [MeasurableSpace α] → Type v))
     (n : (α : Type u) → [MeasurableSpace α] → Type w)
@@ -131,7 +142,7 @@ class LawfulMeasurableSpaceMonadLift
     inst.mMonadLift (ma >>=ₘ f) = inst.mMonadLift ma >>=ₘ (fun a ↦ inst.mMonadLift (f a))
 
 /-- Asserts that the `mMonadLift` of a `MeasurableSpaceMonadLiftT` is measurable and preserves
-`mPure` and `mBind` of measurable functions. -/
+`mPure` and `mBind` of measurable functions. Analogue of core's `LawfulMonadLiftT`. -/
 class LawfulMeasurableSpaceMonadLiftT
     (m : (α : Type u) → [MeasurableSpace α] → Type v)
     (n : (α : Type u) → [MeasurableSpace α] → Type w)
@@ -238,7 +249,8 @@ namespace Internal
 universe w' w'' x x'
 
 /-- Asserts that `liftBind` takes measurable functions to measurable functions and satisfies
-the `mPure` and `mBind` laws for measurable functions. -/
+the `mPure` and `mBind` laws for measurable functions.
+Analogue of core's `Std.Internal.LawfulMonadLiftBindFunction`. -/
 class LawfulMeasurableSpaceMonadLiftBindFunction
     {m : (γ : Type w) → [MeasurableSpace γ] → Type w'}
     {n : (δ : Type x) → [MeasurableSpace δ] → Type x'}
@@ -260,7 +272,7 @@ class LawfulMeasurableSpaceMonadLiftBindFunction
     liftBind γ δ f (x >>=ₘ g) = liftBind β δ (fun b ↦ liftBind γ δ f (g b)) x
 
 /-- Asserts that the lifting function `lift` is measurable and preserves `mPure` and `mBind`
-of measurable functions. -/
+of measurable functions. Analogue of core's `Std.Internal.LawfulMonadLiftFunction`. -/
 class LawfulMeasurableSpaceMonadLiftFunction
     {m : (α : Type u) → [MeasurableSpace α] → Type v}
     {n : (α : Type u) → [MeasurableSpace α] → Type w}
