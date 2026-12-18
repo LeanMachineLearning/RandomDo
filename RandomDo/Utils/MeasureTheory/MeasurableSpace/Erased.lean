@@ -20,8 +20,7 @@ structure. This supports the state carried by `erased mut` variables in `rdo` lo
 
 namespace Erased
 
--- Proof-valued erased variables also occur in core's loop state. They have at most one
--- value, hence a unique measurable space.
+-- Proof-valued erased variables have at most one value, hence a unique measurable space.
 instance instMeasurableSpaceProp {p : Prop} : MeasurableSpace (Erased p) := ⊤
 
 variable {α : Type*} [mα : MeasurableSpace α]
