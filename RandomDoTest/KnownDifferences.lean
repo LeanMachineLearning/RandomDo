@@ -5,7 +5,6 @@ Authors: David Ledvinka
 -/
 module
 
-import RandomDo.MeasurableSpaceMonad.Except
 import RandomDo.MeasurableSpaceMonad.Lift
 import RandomDo.RDo.Core
 
@@ -136,9 +135,8 @@ example [MeasurableSpace (Except Nat Unit)]
 /-! ## Exception handling and finalization
 
 Core uses `MonadExceptOf`/`MonadExcept` for exception handling and `MonadFinally` for cleanup.
-For measurable space monads, use `mTryCatch` or `mTryCatchThe` directly. Core's `elabDoTry`
-in `Lean/Elab/BuiltinDo/TryCatch.lean` still expects a core monad. We have no measurable
-counterpart to `MonadFinally`.
+We have not defined measurable counterparts to these classes. The elaborator is `elabDoTry`
+in `Lean/Elab/BuiltinDo/TryCatch.lean`.
 -/
 
 -- This checks that ordinary `do` accepts `try ... catch` with a `MonadExceptOf` instance.
@@ -149,7 +147,7 @@ example [MonadExceptOf Nat n] (x fallback : n Nat) : n Nat := do
 /-- error: failed to synthesize instance of type class
   Monad m -/
 #guard_msgs (substring := true) in
-example [MeasurableSpaceMonadExceptOf Nat m] (x fallback : m Nat) : m Nat := rdo
+example (x fallback : m Nat) : m Nat := rdo
   try x catch _e : Nat => fallback
 
 -- This checks that ordinary `do` accepts `try ... finally` with a `MonadFinally` instance.
