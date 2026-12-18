@@ -118,7 +118,6 @@ noncomputable instance : MeasurableSpaceLoop Measure where
 theorem mForIn_eq_loop (l : Lean.Loop) (b : α) (f : Unit → α → Measure (ForInStep α)) :
     mForIn l b f = loop (f ()) b := rfl
 
--- No core analogue: a countable sum of measurable finite-exit approximations is measurable.
 @[fun_prop] theorem measurable_loop {f : α → Measure (ForInStep α)} (hf : Measurable f) :
     Measurable (loop f) := by
   fun_prop [loop]

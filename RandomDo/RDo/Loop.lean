@@ -451,7 +451,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
     let withMuts (k : DoElabM Expr) : DoElabM Expr := do
       bindMutVarsFromTupleExpr (loopMutVars.map (·.getId)).toList muts mutsTy
         (← postS.fvarId!.getUserName) k
-    -- Our measurability and WP lemmas use the public `Break.runK`. It takes `none` before `some`.
+    -- Both branches return `m γ`, so we can use `Break.runK` with `none` before `some`.
     let none := mkSimpleThunk (← withMuts dec.continueWithUnit)
     let some ← withLocalDeclD (← mkFreshUserName `r) oldReturnCont.resultType fun r => do
       mkLambdaFVars #[r] (← withMuts (oldReturnCont.k r))
