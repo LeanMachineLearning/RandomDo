@@ -6,10 +6,14 @@ Authors: Gaëtan Serré
 module
 
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Bernoulli
+public import RandomDo.Polymorphic.Distributions.VariatesIO.Beta
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Binomial
+public import RandomDo.Polymorphic.Distributions.VariatesIO.Cauchy
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Exponential
+public import RandomDo.Polymorphic.Distributions.VariatesIO.Gamma
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Gaussian
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Geometric
+public import RandomDo.Polymorphic.Distributions.VariatesIO.Pareto
 public import RandomDo.Polymorphic.Distributions.VariatesIO.Poisson
 public import RandomDo.Polymorphic.Distributions.VariatesIO.UniformInterval
 

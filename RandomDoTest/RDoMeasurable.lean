@@ -100,6 +100,22 @@ example : Measurable fun s : ℝ ↦ exponential (m := Measure) s >>=ₘ
     fun x ↦ gaussianReal (x + s) 1 := by
   rdo_measurable
 
+example : Measurable fun s : ℝ ↦ gamma (m := Measure) (R := ℝ) s (s + 1) >>=ₘ
+    fun x ↦ gaussianReal (x + s) 1 := by
+  rdo_measurable
+
+example : Measurable fun s : ℝ ↦ beta (m := Measure) (R := ℝ) s (s + 1) >>=ₘ
+    fun x ↦ gaussianReal (x + s) 1 := by
+  rdo_measurable
+
+example : Measurable fun c : ℝ ↦ cauchy (m := Measure) (R := ℝ) c (c ^ 2) >>=ₘ
+    fun x ↦ gaussianReal (x + c) 1 := by
+  rdo_measurable
+
+example : Measurable fun s : ℝ ↦ pareto (m := Measure) (R := ℝ) s (s + 1) >>=ₘ
+    fun x ↦ gaussianReal (x + s) 1 := by
+  rdo_measurable
+
 example : Measurable fun c : ℝ ↦ uniformInterval (m := Measure) c (c + 1) >>=ₘ
     fun x ↦ gaussianReal (x + c) 1 := by
   rdo_measurable

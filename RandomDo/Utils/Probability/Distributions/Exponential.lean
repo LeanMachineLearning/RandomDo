@@ -22,8 +22,9 @@ open MeasureTheory
 namespace ProbabilityTheory
 
 @[fun_prop]
-lemma measurable_expMeasure : Measurable expMeasure :=
-  measurable_gammaMeasure 1
+lemma measurable_expMeasure : Measurable expMeasure := by
+  unfold expMeasure
+  fun_prop
 
 @[simp] lemma expMeasure_of_nonpos {r : ℝ} (hr : r ≤ 0) : expMeasure r = 0 := by
   have : gammaPDF 1 r = 0 := by

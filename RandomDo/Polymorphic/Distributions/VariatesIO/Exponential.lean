@@ -12,14 +12,18 @@ public import Variates.Continuous.Exponential
 /-!
 # The exponential distribution on `VariatesIO`
 
-This file gives the instance of `HasExponential` on `VariatesIO`. It samples
-`Variates.exponential` of mean `1 / r`, imitating NumPy's `Generator.exponential`.
+This file gives the instance of `HasExponential` on `VariatesIO`. It draws `x / r` for `x` drawn
+from `Variates.standardExponential`, imitating NumPy's `Generator.standard_exponential`. It throws
+for a nonpositive, NaN or infinite rate.
 -/
 
 @[expose] public section
 
 open Variates
 
-/-- `Variates.exponential` takes the mean `1 / r`. Its check rejects a rate that is not positive. -/
 instance : HasExponential VariatesIO Float Float where
-  exponential r := (exponential (1 / r)).sample
+  exponential r := Distribution.sample {
+    check := do
+      if r ≤ 0 then throw "rate <= 0"
+      checkFinite "rate" r
+    draw := do return (← standardExponential.draw) / r }

@@ -59,6 +59,19 @@ example (r : ℝ) (hr : 0 < r) : IsProbabilityMeasure (exponential (m := Measure
 
 example : IsProbabilityMeasure (gaussian (0 : ℝ) (1 : ℝ) : Measure ℝ) := by rdo_prob
 
+example : IsProbabilityMeasure (gamma (m := Measure) (R := ℝ) (2 : ℝ) 3) := by rdo_prob
+
+example (a r : ℝ) (ha : 0 < a) (hr : 0 < r) :
+    IsProbabilityMeasure (gamma (m := Measure) (R := ℝ) a r) := by
+  rdo_prob
+
+example : IsProbabilityMeasure (beta (m := Measure) (R := ℝ) (2 : ℝ) 3) := by rdo_prob
+
+/-- The scale `0` gives `dirac x₀`. -/
+example (x₀ : ℝ) : IsProbabilityMeasure (cauchy (m := Measure) (R := ℝ) x₀ 0) := by rdo_prob
+
+example : IsProbabilityMeasure (pareto (m := Measure) (R := ℝ) (1 : ℝ) 2) := by rdo_prob
+
 example : IsProbabilityMeasure (uniformInterval (m := Measure) (0 : ℝ) 1) := by rdo_prob
 
 /-- `vcgen` evaluates the condition `1 < 7` itself. -/

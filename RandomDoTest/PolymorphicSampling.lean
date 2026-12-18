@@ -135,18 +135,24 @@ example : Measurable (waitingTime (m := Measure) (R := ℝ)) := by rdo_measurabl
 
 run_cmd logPolymorphic (waitingTime (m := VariatesIO) (2 : Float))
 
--- The mean `1 / r` is infinite at `r = 0` and negative at `r < 0`, which Variates rejects.
 /--
-error: scale is NaN or infinite
+error: rate <= 0
 -/
 #guard_msgs in
 run_cmd logPolymorphic (waitingTime (m := VariatesIO) (0 : Float))
 
 /--
-error: scale < 0
+error: rate <= 0
 -/
 #guard_msgs in
 run_cmd logPolymorphic (waitingTime (m := VariatesIO) (-1 : Float))
+
+-- The mean `1 / r` of NumPy would be `0` here, and the draw `0`.
+/--
+error: rate is NaN or infinite
+-/
+#guard_msgs in
+run_cmd logPolymorphic (waitingTime (m := VariatesIO) (1 / 0 : Float))
 
 def uniformUnit [HasUniformInterval m R] : m R := rdo
   let x ← uniformInterval (m := m) (0 : R) 1
@@ -214,6 +220,63 @@ error: lam < 0 or lam is NaN
 -/
 #guard_msgs in
 run_cmd logPolymorphic (arrivals (m := VariatesIO) (-1 : Float))
+
+/-- Draws from the gamma, beta, Cauchy and Pareto distributions. The location and scale of the
+Cauchy draw are earlier draws. -/
+def heavyTail [HasGamma m R R] [HasBeta m R R] [HasCauchy m R R] [HasPareto m R R] (c : R) :
+    m R := rdo
+  let g ← gamma (m := m) (R := R) c 1
+  let b ← beta (m := m) (R := R) c 2
+  let x ← cauchy (m := m) (R := R) b g
+  let y ← pareto (m := m) (R := R) 1 c
+  return x + y
+
+example : Measurable (heavyTail (m := Measure) (R := ℝ)) := by rdo_measurable [heavyTail]
+
+run_cmd logPolymorphic (heavyTail (m := VariatesIO) (2 : Float))
+
+example : (gamma (m := Measure) (R := ℝ) (0 : ℝ) 1 : Measure ℝ) = 0 := by simp
+
+example (r : ℝ) (hr : r < 0) : (gamma (m := Measure) (R := ℝ) (2 : ℝ) r : Measure ℝ) = 0 := by
+  simp [hr.le]
+
+-- Variates draws `0` for a zero shape, which the instance rejects.
+/--
+error: shape <= 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (gamma (m := VariatesIO) (R := Float) (0 : Float) 1)
+
+/--
+error: rate <= 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (gamma (m := VariatesIO) (R := Float) (2 : Float) 0)
+
+-- The scale `1 / r` of NumPy would be `0` here, and the draw `0`.
+/--
+error: rate is NaN or infinite
+-/
+#guard_msgs in
+run_cmd logPolymorphic (gamma (m := VariatesIO) (R := Float) (2 : Float) (1 / 0))
+
+/--
+error: a <= 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (beta (m := VariatesIO) (R := Float) (0 : Float) 1)
+
+/--
+error: scale < 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (cauchy (m := VariatesIO) (R := Float) (0 : Float) (-1))
+
+/--
+error: scale <= 0
+-/
+#guard_msgs in
+run_cmd logPolymorphic (pareto (m := VariatesIO) (R := Float) (0 : Float) 2)
 
 -- A program drawing from several distributions asks for them at once with `HasDistributions`.
 
