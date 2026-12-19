@@ -14,7 +14,7 @@ import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 # The mass of `rdo` programs
 
 This file proves that the loops of `rdo` in the `Measure` monad preserve subprobability and
-probability measures. `rdo_subprob` and `rdo_prob` use these lemmas.
+probability measures. `rdo_subprob` uses the ones on subprobability measures.
 -/
 
 @[expose] public section

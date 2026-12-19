@@ -44,6 +44,12 @@ lemma measurable_finCons {n : ℕ} :
   · simp only [Fin.cons_zero]; fun_prop
   · simp only [Fin.cons_succ]; fun_prop
 
+/-- Deciding a measurable predicate is measurable. -/
+@[fun_prop]
+theorem Measurable.decide {p : α → Prop} [DecidablePred p] (hp : MeasurableSet {a | p a}) :
+    Measurable fun a ↦ decide (p a) :=
+  measurable_to_bool (by simpa [Set.preimage] using hp)
+
 variable {β γ : Type*} [MeasurableSpace β] [MeasurableSpace γ]
 
 /-- A measurable function-valued map is jointly measurable when its second argument ranges over

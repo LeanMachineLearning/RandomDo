@@ -8,64 +8,41 @@ module
 public meta import Mathlib.Tactic.FunProp
 public meta import Mathlib.Tactic.Measurability
 public meta import Mathlib.Util.AddRelatedDecl
-public meta import RandomDo.Tactic.Core
 public meta import RandomDo.Tactic.RDoSubprob.Basic
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable
 
 /-!
 # The `rdo_measurable` tactic
 
-`rdo_measurable` proves a goal `Measurable prog` for an `rdo` program in the `Measure` monad. It
-runs the engine of `RandomDo.Tactic.Core` with the lemmas of
-`RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable`, and hands back the goals it cannot
-prove. The leaves are proved by `fun_prop`.
-
-`rdo_measurable` needs the finiteness of the measures a program binds. It proves that their mass is
-at most `1` with `rdo_subprob`, then proves the measurability goals that `rdo_subprob` hands back.
-
-The attribute `@[rdo_measurable]` adds the lemma `measurable_prog` for a program `prog`, and
-registers it with `fun_prop`.
+This file defines `rdo_measurable`, which proves `Measurable prog` for an `rdo` program with
+`fun_prop`. Its discharger proves the finiteness of the draws with `rdo_subprob`, and splits the
+`match`. The attribute `@[rdo_measurable]` adds the lemma `measurable_prog` for a program `prog`.
 -/
+
+@[expose] public section
+
+namespace RDo
+
+/-- `Measurable f`, under a name that `fun_prop` does not know, so that it hands the measurability
+of a `match`, which it cannot split, to the discharger of `rdo_measurable`. -/
+@[irreducible] def MeasurableByCases {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
+    (f : α → β) : Prop := Measurable f
+
+@[fun_prop]
+theorem measurable_of_byCases {α β : Type*} [MeasurableSpace α] [MeasurableSpace β] {f : α → β}
+    (h : MeasurableByCases f) : Measurable f := by
+  unfold MeasurableByCases at h
+  exact h
+
+end RDo
+
+end
 
 public meta section
 
 open Lean Meta Elab Tactic Mathlib.Tactic MeasureTheory
 
 namespace RDo.Tactic
-
-/-- `rdo_measurable` proves that an `rdo` program in the `Measure` monad depends measurably on its
-parameter, that is, a goal `Measurable prog`.
-
-It walks through the constructs of the program, proves the leaves with `fun_prop`, or with
-`measurable_of_countable` when the parameter has a countable type, and looks through the
-definitions it meets. It hands back the goals it cannot prove, such as the
-measurability of the set where the condition of an `if` holds.
-
-It splits a `match` on a value computed from the last values drawn, whatever its type, when these
-values have countable types such as `Bool` or `ℕ`. It also splits a `match` on a value of a
-countable type with measurable singletons, such as `Bool`, `ℕ` or `Option ℕ`, and then hands back
-the measurability of this value when it cannot prove it.
-
-* `rdo_measurable [f, g]` also unfolds the definitions `f` and `g` in the leaves, as
-  `fun_prop [f, g]` does.
-* `rdo_measurable (fuel := n)` looks through up to `n` definitions heading each program, `8` by
-  default.
-
-Example:
-
-```
-noncomputable def prog (c : ℝ) : Measure ℝ := rdo
-  let x ← gaussianReal c 1
-  let y ← gaussianReal (x + c) 1
-  return x + y
-
-example : Measurable prog := by
-  rdo_measurable
-```
--/
-syntax (name := rdoMeasurable) "rdo_measurable" optConfig (" [" ident,* "]")? : tactic
-
-/-! ### The rules -/
 
 /-- Take apart a goal `Measurable fun a ↦ match d a, … with …`, where the value `d a` matched on
 depends on `a`, by `measurable_bind_of_countable`. Return the goals that the function is measurable
@@ -94,104 +71,55 @@ def abstractMatch (g : MVarId) : MetaM (List MVarId) := g.withContext do
   g.assign proof
   return [hF.mvarId!, hd.mvarId!]
 
-/-- The spec of `rdo_measurable`, whose calls to the `rdo` tactics take the options `cfg`, and
-whose leaves unfold the definitions `ids`. -/
-def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) : MetaM Spec := do
-  let self ← `(tactic| rdo_measurable $cfg [$ids,*])
-  let finite ← `(tactic| (intros; first
-    | exact measure_ne_top _ _
-    | solve_by_elim only [*]
-    | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob [$ids,*]
-       all_goals $self:tactic
-       done)))
-  let setOf ← `(tactic| (apply Measurable.setOf; fun_prop))
-  /- A `match` on a value that varies is split once this value is fixed. The rules first fix the
-  second or the first component of the pair the program reads, when it has a countable type: the
-  value matched on may be computed from it, whatever its type. `dsimp +instances only` then reduces
-  the projections of the pair, and fails when there are none: the `match` then reads the whole
-  pair. It reduces them also in the `Decidable` instance of an `if`: `split` checks only the
-  condition of the `if`, and builds an ill-typed proof when its instance reads the pair. Otherwise,
-  `abstractMatch` fixes the value matched on itself, when it has a countable type. -/
-  let reduce ← `(tactic| dsimp +instances only)
-  let splitMatch : List Step := [← `(tactic| split),
-    ← `(tactic| (refine measurable_from_prod_countable_left fun _ ↦ ?_; $reduce:tactic)),
-    ← `(tactic| (refine measurable_from_prod_countable_right fun _ ↦ ?_; $reduce:tactic)),
-    abstractMatch]
-  return {
-    name := "rdo_measurable"
-    program? := fun e ↦ do
-      let_expr Measurable _ _ _ _ f := e | return none
-      return some f
-    rules := [
-      { appliesTo := Rule.headIs ``MeasurableSpacePure.mPure
-        step := ← `(tactic| refine LawfulMeasurableSpaceMonad.measurable_mPure.comp ?_)
-        goals := [self] }] ++
-      (← Rule.ofLemmas ``MeasurableSpaceBind.mBind [``Measurable.mBind] [self, finite, self]) ++
-      (← Rule.ofLemmas ``ite [``Measurable.ite]
-        [← `(tactic| first | $setOf:tactic | measurability), self, self]) ++
-      (← Rule.ofLemmas ``dite [``Measurable.dite_setOf]
-        [← `(tactic| first | $setOf:tactic | measurability), self, self]) ++
-      (← Rule.ofLemmas ``Break.runK [``Measurable.breakRunK] [self, self, self]) ++
-      splitMatch.map ({ appliesTo := isMatcher, step := ·, rest := self }) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.forInList,
-        ``Measurable.forInArray, ``Measurable.forInVector, ``Measurable.forInLoop]
-        [self, self, finite]) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.forInList_comp,
-        ``Measurable.forInArray_comp, ``Measurable.forInVector_comp] [self, self, self, finite]) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' [``Measurable.forInList',
-        ``Measurable.forInArray', ``Measurable.forInVector'] [self, self, finite])
-    leaf := ← `(tactic| first
-      | fun_prop (disch := first | $setOf:tactic | ($finite:tactic; done) | measurability) [$ids,*]
-      | exact measurable_of_countable _) }
+/-- Take apart a goal `Measurable fun a ↦ match d a, … with …` with `abstractMatch`. -/
+elab (name := rdoMeasurableMatch) "rdo_measurable_match" : tactic =>
+  liftMetaTactic abstractMatch
 
-elab_rules : tactic
-  | `(tactic| rdo_measurable $cfg:optConfig $[[$ids?,*]]?) => do
-    evalRDo (← measurableSpec cfg (ids?.map (·.getElems) |>.getD #[])) (← elabRDoConfig cfg)
-
-/-! ### Adding the lemma of an attribute on a program -/
-
-/-- Run `k` on the arguments of the program `declName` and on `declName` applied to them, after
-checking that it is valued in `Measure`. The error names the attribute `attr`. -/
-def withProgram {α : Type} (attr : String) (declName : Name) (k : Array Expr → Expr → MetaM α) :
-    MetaM α := do
-  let info ← getConstInfo declName
-  forallTelescope info.type fun args body ↦ do
-    unless body.isAppOfArity ``Measure 2 do
-      throwError "`@[{attr}]` applies to a program valued in `Measure`, but \
-        `{.ofConstName declName}` is valued in{indentExpr body}"
-    k args (mkAppN (mkConst declName (info.levelParams.map .param)) args)
-
-/-- Prove `goal` with the tactic `tac`. Fail, rather than give a proof with `sorry`, when `tac`
-fails or leaves goals, which are reported. The tactic runs on the goal itself, rather than in a
-`by` block whose proof a module would move to an auxiliary lemma, out of the sight of
-`Expr.hasSyntheticSorry`. -/
-def proveWith (goal : Expr) (tac : TSyntax `tactic) : MetaM Expr := withoutExporting do
-  let g ← mkFreshExprSyntheticOpaqueMVar goal
-  let left ← Term.TermElabM.run' <| Term.withoutErrToSorry <| Tactic.run g.mvarId! (evalTactic tac)
-  unless left.isEmpty do
-    Term.reportUnsolvedGoals left
-    throwAbortCommand
-  let proof ← instantiateMVars g
-  if proof.hasSyntheticSorry then throwAbortCommand
-  return proof
-
-/-- Add the lemma `pref ++ src` about the program `src`, proved by `prove`, and register it with
-`register`. This is the attribute `@[attr]`. -/
-def addProgramLemma (attr pref : String) (prove : Name → MetaM Expr)
-    (register : Name → MetaM Unit) (src : Name) (ref : Syntax) (optAttr : TSyntax ``optAttrArg)
-    (kind : AttributeKind) : AttrM Unit := MetaM.run' do
-  unless kind == AttributeKind.global do
-    throwError "`@[{attr}]` must be global"
-  let tgt := src.appendBefore pref
-  addRelatedDecl src tgt ref optAttr fun _ levels ↦ return (← prove src, levels)
-  register tgt
+macro_rules
+  | `(tactic| rdo_measurable) => `(tactic| rdo_measurable [])
+  | `(tactic| rdo_measurable [$ids,*]) => do
+    let defs ← ids.getElems.mapM fun h ↦ `(Parser.Tactic.simpLemma| $h:term)
+    /- A `match` reading a value that varies is split once this value is fixed: either the
+    countable component of a pair that the value is computed from, or the value itself, when it has
+    a countable type. `dsimp +instances only` reduces the projections of the pair also in the
+    `Decidable` instance of an `if`, which `split` does not check. -/
+    let byCases ← `(tactic| (unfold MeasurableByCases; first
+      | (split <;> rdo_measurable [$ids,*])
+      | (refine measurable_from_prod_countable_right fun _ ↦ ?_; try dsimp +instances only
+         rdo_measurable [$ids,*])
+      | (refine measurable_from_prod_countable_left fun _ ↦ ?_; try dsimp +instances only
+         rdo_measurable [$ids,*])
+      | (rdo_measurable_match <;> rdo_measurable [$ids,*])))
+    let disch ← `(tactic| first
+      | assumption
+      | $byCases:tactic
+      | apply Measurable.setOf; fun_prop
+      | intros; refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob [$ids,*]; done
+      | measurability)
+    -- A countable component of the parameter is fixed first, for the `match` reading it. `vcgen`
+    -- wraps the continuations in `binderNameHint`, which `fun_prop` does not know.
+    `(tactic| first
+      | exact measurable_of_countable _
+      | (refine measurable_from_prod_countable_right fun _ ↦ ?_
+         try dsimp +instances only [$defs,*]
+         rdo_measurable [$ids,*])
+      | (refine measurable_from_prod_countable_left fun _ ↦ ?_
+         try dsimp +instances only [$defs,*]
+         rdo_measurable [$ids,*])
+      | fun_prop (disch := $disch:tactic) [binderNameHint, $ids,*])
 
 /-! ### The `@[rdo_measurable]` attribute -/
 
 /-- Prove with `rdo_measurable` that the program `declName` is measurable in its last argument,
-for all values of the arguments before it. -/
-def proveMeasurable (declName : Name) : MetaM Expr :=
-  withProgram "rdo_measurable" declName fun args prog ↦ do
+for all values of the arguments before it. The tactic runs without turning errors into `sorry`, so
+that the attribute fails rather than adding a lemma proved with `sorry`. -/
+def proveMeasurable (declName : Name) : MetaM Expr := withoutExporting do
+  let info ← getConstInfo declName
+  forallTelescope info.type fun args body ↦ do
+    unless body.isAppOfArity ``Measure 2 do
+      throwError "`@[rdo_measurable]` applies to a program valued in `Measure`, but \
+        `{.ofConstName declName}` is valued in{indentExpr body}"
+    let prog := mkAppN (mkConst declName (info.levelParams.map .param)) args
     let some last := args.back? |
       throwError "`@[rdo_measurable]` needs a program with a parameter, but \
         `{.ofConstName declName}` has none"
@@ -199,7 +127,13 @@ def proveMeasurable (declName : Name) : MetaM Expr :=
       throwError "`@[rdo_measurable]` reads the last argument of `{.ofConstName declName}` as \
         its parameter, so this argument must be explicit"
     let goal ← mkAppM ``Measurable #[(← mkLambdaFVars #[last] prog).eta]
-    mkLambdaFVars args.pop (← proveWith goal (← `(tactic| rdo_measurable)))
+    let g ← mkFreshExprSyntheticOpaqueMVar goal
+    let tac ← `(tactic| rdo_measurable [$(mkIdent declName)])
+    _ ← Term.TermElabM.run' <| Term.withoutErrToSorry <| Tactic.run g.mvarId! (evalTactic tac)
+    let proof ← instantiateMVars g
+    if proof.hasSyntheticSorry then throwAbortCommand
+    -- The lemma is about `prog`, rather than about the definitions that `fun_prop` unfolded.
+    mkLambdaFVars args.pop (← mkExpectedTypeHint proof goal)
 
 /-- `@[rdo_measurable]` on a program `prog` valued in `Measure` proves, with `rdo_measurable`, that
 `prog` is measurable in its last argument, which must be explicit. It adds this lemma as
@@ -222,8 +156,12 @@ initialize registerBuiltinAttribute {
     with `fun_prop`"
   applicationTime := .afterCompilation
   add := fun src ref kind ↦ match ref with
-    | `(attr| rdo_measurable $optAttr) => addProgramLemma "rdo_measurable" "measurable_"
-      proveMeasurable (Mathlib.Meta.FunProp.addTheorem ·) src ref optAttr kind
+    | `(attr| rdo_measurable $optAttr) => MetaM.run' do
+      unless kind == AttributeKind.global do
+        throwError "`@[rdo_measurable]` must be global"
+      let tgt := src.appendBefore "measurable_"
+      addRelatedDecl src tgt ref optAttr fun _ levels ↦ return (← proveMeasurable src, levels)
+      Mathlib.Meta.FunProp.addTheorem tgt
     | _ => throwUnsupportedSyntax
 }
 
