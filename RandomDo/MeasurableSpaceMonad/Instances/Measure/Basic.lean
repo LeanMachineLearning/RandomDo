@@ -47,6 +47,8 @@ probability that the loop does not terminate.
 open Filter
 open scoped ENNReal Topology
 
+universe u
+
 namespace MeasureTheory
 
 @[simps]
@@ -62,6 +64,18 @@ instance : LawfulMeasurableSpaceMonad Measure where
   mBind_mPure_comp _ _ := rfl
   mPure_mBind x _ hf := Measure.dirac_bind hf x
   mBind_assoc _ _ _ hf hg := Measure.bind_bind hf.aemeasurable hg.aemeasurable
+
+theorem Measure.mMap_eq_map {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+    {f : α → β} (hf : Measurable f) (μ : Measure α) :
+    f <$>ₘ μ = μ.map f :=
+  Measure.bind_dirac_eq_map μ hf
+
+instance {σ : Type*} [MeasurableSpace σ] [MeasurableSingletonClass σ] :
+    LawfulBindProd Measure σ where
+  mBind_mMap_prodMk x s k hk := by
+    rw [Measure.mMap_eq_map (by fun_prop)]
+    apply Measure.bind_map (by fun_prop)
+    exact (measurableEmbedding_prod_mk_right s).aemeasurable_map_iff.mpr (hk s).aemeasurable
 
 instance {α : Type*} [MeasurableSpace α] (a : α) : IsProbabilityMeasure (mPure a : Measure α) :=
   inferInstanceAs <| IsProbabilityMeasure (Measure.dirac a)

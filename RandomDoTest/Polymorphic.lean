@@ -20,6 +20,7 @@ These tests check that polymorphic `rdo` programs can be used with `Measure`, `M
 -/
 
 open MeasureTheory
+open Monad (toMeasurableSpaceMonad)
 
 namespace Test.Polymorphic
 
@@ -43,36 +44,38 @@ example (μ : Measure Nat) : twice μ =
 #guard (twice (m := MId) (3 : Nat)).run == (3, 3)
 
 -- We use an incrementing counter as the source of draws for the `PseudoRandM` tests.
-private def next : PseudoRandM TestTag Nat Nat := PseudoRandT.ofState fun s ↦ (s, s + 1)
+private def next : PseudoRandM TestTag Nat Nat := .mk fun s ↦ (s, s + 1)
 
 -- This checks that `twice` passes the updated state to the second draw: starting at 4 gives
 -- results 4 and 5, with final state 6.
 #guard (twice next).run 4 == ((4, 5), 6)
 
 -- This draw increments the counter while it is below `limit`, then fails in the `Option` base.
-private def nextOrFail (limit : Nat) : PseudoRandT TestTag Nat Option Nat :=
-  PseudoRandT.ofState fun s ↦
+private def nextOrFail (limit : Nat) :
+    PseudoRandT TestTag Nat (toMeasurableSpaceMonad Option) Nat :=
+  .mk fun s ↦
     if s < limit then some (s, s + 1) else none
 
 -- This checks that the same polymorphic program works with an `Option` base, passing the
 -- updated state between draws and returning the result and final state inside `some`.
-#guard (twice (nextOrFail 6)).run 4 == some ((4, 5), 6)
+#guard some ((4, 5), 6) == (twice (nextOrFail 6)).run 4
 
 -- This checks that failure on the second draw propagates through `PseudoRandT`:
 -- the successful first draw must not turn the whole program into a success.
-#guard (twice (nextOrFail 5)).run 4 == none
+#guard Option.isNone ((twice (nextOrFail 5)).run 4)
 
 -- This checks that the transformed program agrees with ordinary `do` for any base monad,
 -- including both returned values and the final generator state.
-example {σ : Type} [RandomGen σ] {n : Type → Type v} [Monad n] (s : σ) :
-    (twice (m := PseudoRandT TestTag σ n) (PseudoRandT.Internal.ofState Rand.next)).run s =
+example {σ : Type} [MeasurableSpace σ] [RandomGen σ] {n : Type → Type v} [Monad n] (s : σ) :
+    (twice (m := PseudoRandT TestTag σ (toMeasurableSpaceMonad n)) Rand.next).run s =
       (fun p ↦ (p.1, p.2.down)) <$> (do
         let a ← Rand.next
         let b ← Rand.next
         return (a, b) : RandGT σ n (Nat × Nat)).run ⟨s⟩ := rfl
 
 -- This checks that the lawful instance is inferred when the base is itself a state transformer.
-example : LawfulMeasurableSpaceMonad (PseudoRandT TestTag Nat (RandGT Bool Id)) := inferInstance
+example : LawfulMeasurableSpaceMonad
+    (PseudoRandT TestTag Nat (toMeasurableSpaceMonad (RandGT Bool Id))) := inferInstance
 
 private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
   let mut s := 0
