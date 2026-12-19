@@ -1,5 +1,6 @@
 module -- shake: keep-all -- deprecated_module: ignore
 
+public import RandomDo.MeasurableSpaceMonad.Attach
 public import RandomDo.MeasurableSpaceMonad.Defs
 public import RandomDo.MeasurableSpaceMonad.Except
 public import RandomDo.MeasurableSpaceMonad.ForIn
