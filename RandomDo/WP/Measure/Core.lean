@@ -107,12 +107,18 @@ Use `vcgen [f]` to unfold `f` or `vcgen [f_spec]` to supply a specification for 
   · simpa using lintegral_bind hf.aemeasurable (measurable_lb.comp hQ).aemeasurable
   · simpa using lintegral_bind hf.aemeasurable (measurable_ub.comp hQ).aemeasurable
 
-noncomputable instance :
-    WPMeasurableSpaceMonad Measure ExpectationBounds EStack⟨⟩ where
+noncomputable instance : MeasurableSpaceMonadicWP Measure ExpectationBounds EStack⟨⟩ where
   toWP _ := instWPMeasure
+
+open Lean.Order (PredTrans) in
+instance : MeasurableSpaceMonadicWP.IsDistrib Measure where
   measurable_wp hQ _ := by simp only [wp_eq_between_lintegrals]; fun_prop
-  mPure_le_wp_mPure a _ E hQ := (wp_dirac a hQ E).symm.le
-  mBind_le_wp_mBind μ f _ E hf hQ := (wp_bind μ f hf hQ E).symm.le
+  trans_mPure a := by
+    funext ⟨Q, hQ⟩ E
+    simp [PredTrans.apply_Pure_pure, mPure, hQ]
+  trans_mBind μ f hf := by
+    funext ⟨Q, hQ⟩ E
+    simp [PredTrans.apply_Bind_bind, mBind, hf, hQ]
 
 theorem wp_indicator (μ : Measure α) {s : Set α} (hs : MeasurableSet s) (E : EStack⟨⟩) :
     wp μ (fun a ↦ exactly (s.indicator 1 a)) E = exactly (μ s) := by
@@ -316,7 +322,7 @@ theorem le_wp_loop_of_tendsto (I Q : α → ExpectationBounds) (C : ℝ≥0) (E 
     ⦃ inv false b ⦄ mForIn l b f ⦃ fun a ↦ inv true a; E ⦄ :=
   loop_spec (f ()) b inv E hf hpost hinv htail step
 
-@[spec] theorem mForInLoop_invariant_spec (l : Lean.Loop) (b : α)
+@[spec] theorem mForInLoopWithInvariant_spec (l : Lean.Loop) (b : α)
     (f : Unit → α → Measure (ForInStep α)) (inv : Bool → α → ExpectationBounds)
     (E : EStack⟨⟩) (hf : Measurable (f ()))
     (hpost : Measurable (inv true)) (hinv : Measurable (fun a ↦ (inv false a).lb))
@@ -356,7 +362,7 @@ theorem mForIn_loop_spec_of_bounded (l : Lean.Loop) (b : α)
     ⦃ inv false b ⦄ mForIn l b f ⦃ fun a ↦ inv true a; E ⦄ :=
   loop_spec_of_bounded (f ()) b inv E hf hpost hbound htail step
 
-theorem mForInLoop_invariant_spec_of_bounded (l : Lean.Loop) (b : α)
+theorem mForInLoopWithInvariant_spec_of_bounded (l : Lean.Loop) (b : α)
     (f : Unit → α → Measure (ForInStep α)) (inv : Bool → α → ExpectationBounds)
     (E : EStack⟨⟩) (hf : Measurable (f ())) (hpost : Measurable (inv true))
     (hbound : ∃ C : ℝ≥0, ∀ a, (inv false a).lb ≤ C)
@@ -369,6 +375,117 @@ theorem mForInLoop_invariant_spec_of_bounded (l : Lean.Loop) (b : α)
       MeasureTheory.WP.mForInLoopWithInvariant l b f (WhileInvariant.mk inv)
       ⦃ fun a ↦ binderNameHint a (inv true) <| inv true a; E ⦄ :=
   loop_spec_of_bounded (f ()) b (WhileInvariant.mk inv) E hf hpost hbound htail step
+
+universe u
+
+variable {ω δ σ : Type u} [MeasurableSpace ω] [MeasurableSpace δ] [MeasurableSpace σ]
+  {l : Lean.Loop} {init : σ} {f : Unit → Option ω × σ → Measure (ForInStep (Option ω × σ))}
+  {kRet : Option ω × σ → ω → Measure δ} {k : Option ω × σ → Measure δ}
+  {post : δ → ExpectationBounds}
+
+@[spec high] theorem mForIn_loop_earlyReturn_spec
+    (inv : WhileInvariant σ ExpectationBounds) (E : EStack⟨⟩)
+    (hf : Measurable (f ())) (hinv : Measurable (inv true))
+    (hkRet : Measurable fun p : ω × σ ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (hlb : Measurable fun b ↦ (inv false b).lb)
+    (htail : Tendsto (fun n ↦ ∫⁻ s, if s.1.isSome then 0 else (inv false s.2).lb
+      ∂loopContinue (f ()) n (none, init)) atTop (𝓝 0))
+    (step : ∀ b, ⦃ inv false b ⦄ f () (none, b)
+      ⦃ fun r ↦ match r with
+        | .yield (none, b') => inv false b'
+        | .done (none, b') => inv true b'
+        | .done (some x, b') => wp (kRet (some x, b') x) post E
+        | .yield (some _, _) => Lean.Order.bot; E ⦄)
+    (exit : ∀ b, ⦃ inv true b ⦄ k (none, b) ⦃ post; E ⦄) :
+    ⦃ inv false init ⦄
+      (mForIn l (none, init) f >>=ₘ fun s ↦
+        Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; E ⦄ := by
+  refine Triple.mForIn_loop_earlyReturn inv hinv hkRet hk hpost exit ?_
+  intro inv' hinv'
+  refine mForIn_loop_spec l _ f inv' E hf hinv'
+    (measurable_fun_option_prod hlb (by simp [inv'])) ?_ ?_
+  · refine htail.congr' (Eventually.of_forall fun n ↦ lintegral_congr ?_)
+    rintro ⟨_ | x, b⟩ <;> simp [inv']
+  · rintro ⟨_ | x, b⟩
+    · refine ⟨Triple.entails_wp_of_post (step b) ?_⟩
+      rintro (⟨_ | x, b'⟩ | ⟨_ | x, b'⟩) <;> exact Lean.Order.PartialOrder.rel_refl
+    · exact ⟨Lean.Order.bot_le _⟩
+
+@[spec high] theorem mForInLoopWithInvariant_earlyReturn_spec
+    (inv : Bool → Option ω × σ → ExpectationBounds) (E : EStack⟨⟩)
+    (hf : Measurable (f ())) (hinv : Measurable fun b ↦ inv true (none, b))
+    (hkRet : Measurable fun p : ω × σ ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (hlb : Measurable fun b ↦ (inv false (none, b)).lb)
+    (htail : Tendsto (fun n ↦ ∫⁻ s, if s.1.isSome then 0 else (inv false (none, s.2)).lb
+      ∂loopContinue (f ()) n (none, init)) atTop (𝓝 0))
+    (step : ∀ b, ⦃ inv false (none, b) ⦄ f () (none, b)
+      ⦃ fun r ↦ match r with
+        | .yield (none, b') => inv false (none, b')
+        | .done (none, b') => inv true (none, b')
+        | .done (some x, b') => wp (kRet (some x, b') x) post E
+        | .yield (some _, _) => Lean.Order.bot; E ⦄)
+    (exit : ∀ b, ⦃ inv true (none, b) ⦄ k (none, b) ⦃ post; E ⦄) :
+    ⦃ inv false (none, init) ⦄
+      (mForInLoopWithInvariant l (none, init) f (WhileInvariant.mk inv) >>=ₘ fun s ↦
+        Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; E ⦄ :=
+  mForIn_loop_earlyReturn_spec (WhileInvariant.mk fun exit b ↦ inv exit (none, b)) E
+    hf hinv hkRet hk hpost hlb htail step exit
+
+theorem mForIn_loop_earlyReturn_spec_of_bounded
+    (inv : WhileInvariant σ ExpectationBounds) (E : EStack⟨⟩)
+    (hf : Measurable (f ())) (hinv : Measurable (inv true))
+    (hkRet : Measurable fun p : ω × σ ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (hbound : ∃ C : ℝ≥0, ∀ b, (inv false b).lb ≤ C)
+    (htail : Tendsto (fun n ↦ loopContinue (f ()) n (none, init) Set.univ) atTop (𝓝 0))
+    (step : ∀ b, ⦃ inv false b ⦄ f () (none, b)
+      ⦃ fun r ↦ match r with
+        | .yield (none, b') => inv false b'
+        | .done (none, b') => inv true b'
+        | .done (some x, b') => wp (kRet (some x, b') x) post E
+        | .yield (some _, _) => Lean.Order.bot; E ⦄)
+    (exit : ∀ b, ⦃ inv true b ⦄ k (none, b) ⦃ post; E ⦄) :
+    ⦃ inv false init ⦄
+      (mForIn l (none, init) f >>=ₘ fun s ↦
+        Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; E ⦄ := by
+  refine Triple.mForIn_loop_earlyReturn inv hinv hkRet hk hpost exit ?_
+  intro inv' hinv'
+  refine mForIn_loop_spec_of_bounded l _ f inv' E hf hinv' ?_ htail ?_
+  · obtain ⟨C, hC⟩ := hbound
+    refine ⟨C, ?_⟩
+    rintro ⟨_ | x, b⟩
+    · exact hC b
+    · simp [inv']
+  · rintro ⟨_ | x, b⟩
+    · refine ⟨Triple.entails_wp_of_post (step b) ?_⟩
+      rintro (⟨_ | x, b'⟩ | ⟨_ | x, b'⟩) <;> exact Lean.Order.PartialOrder.rel_refl
+    · exact ⟨Lean.Order.bot_le _⟩
+
+theorem mForInLoopWithInvariant_earlyReturn_spec_of_bounded
+    (inv : Bool → Option ω × σ → ExpectationBounds) (E : EStack⟨⟩)
+    (hf : Measurable (f ())) (hinv : Measurable fun b ↦ inv true (none, b))
+    (hkRet : Measurable fun p : ω × σ ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (hbound : ∃ C : ℝ≥0, ∀ b, (inv false (none, b)).lb ≤ C)
+    (htail : Tendsto (fun n ↦ loopContinue (f ()) n (none, init) Set.univ) atTop (𝓝 0))
+    (step : ∀ b, ⦃ inv false (none, b) ⦄ f () (none, b)
+      ⦃ fun r ↦ match r with
+        | .yield (none, b') => inv false (none, b')
+        | .done (none, b') => inv true (none, b')
+        | .done (some x, b') => wp (kRet (some x, b') x) post E
+        | .yield (some _, _) => Lean.Order.bot; E ⦄)
+    (exit : ∀ b, ⦃ inv true (none, b) ⦄ k (none, b) ⦃ post; E ⦄) :
+    ⦃ inv false (none, init) ⦄
+      (mForInLoopWithInvariant l (none, init) f (WhileInvariant.mk inv) >>=ₘ fun s ↦
+        Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; E ⦄ :=
+  mForIn_loop_earlyReturn_spec_of_bounded (WhileInvariant.mk fun exit b ↦ inv exit (none, b)) E
+    hf hinv hkRet hk hpost hbound htail step exit
 
 end Loop
 

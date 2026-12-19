@@ -203,8 +203,8 @@ private def checkPureForIn (invClause : Syntax) (h? : Option Syntax) (xs α : Ex
     (extraErrorMsg? := m!"The `invariant` clause is stated over this class, which says that \
       iterating the container produces its elements without effects.")
 
-/-- The assertion language of the `rdo` block's monad, which `WPMeasurableSpaceMonad` computes as an
-output parameter: synthesizing `WPMeasurableSpaceMonad Measure _ _` assigns `ExpectationBounds`
+/-- The assertion language of the `rdo` block's monad, which `MeasurableSpaceMonadicWP` computes as
+an output parameter. Synthesizing `MeasurableSpaceMonadicWP Measure _ _` assigns `ExpectationBounds`
 for the assertions of `Measure`. The result is what the monad's assertions are known to be
 right here, so a monad whose instance is not available reports nothing. The class's arguments are
 fresh natural metavariables that the found instance assigns, so the query registers no pending
@@ -213,8 +213,8 @@ instance goals. Analogue of `do` notation's `Lean.Elab.Do.assertionLanguage?`.
 Compared to core, aliases along the assertion type's function arguments are unfolded so the
 shared helpers correctly count and type assertion binders. -/
 private def assertionLanguage? : DoElabM (Option Expr) := do
-  unless (← getEnv).contains ``MeasureTheory.WPMeasurableSpaceMonad do return none
-  let wpMonad ← mkConstWithFreshMVarLevels ``MeasureTheory.WPMeasurableSpaceMonad
+  unless (← getEnv).contains ``MeasureTheory.MeasurableSpaceMonadicWP do return none
+  let wpMonad ← mkConstWithFreshMVarLevels ``MeasureTheory.MeasurableSpaceMonadicWP
   let (args, _, _) ← forallMetaTelescope (← inferType wpMonad)
   let some m := args[0]? | return none
   unless ← isDefEq m (← read).monadInfo.m do return none

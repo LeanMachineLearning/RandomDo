@@ -27,7 +27,11 @@ public import Std.WP.Gadget.ForIn
 # Loop verification for measurable space monads
 
 This file provides specifications for `rdo` loops and wrappers for the `invariant` and `decreasing`
-annotations used by `vcgen`. Where possible, it follows core Lean's loop verification API.
+annotations used by `vcgen`.
+
+In a loop with an early `return`, the invariant ranges over the mutable variables.
+The return branch must establish the postcondition of the enclosing program. A `break` instead
+establishes the exit invariant and execution continues after the loop.
 -/
 
 @[expose] public section
@@ -38,7 +42,11 @@ universe u u₁ u₂ v w
 
 namespace MeasureTheory.WP
 
+open MeasurableSpaceMonadicWP (measurable_wp)
+
 section ForIn
+
+open MeasureTheory.Internal Std.Internal
 
 universe uₚ uₑ
 
@@ -46,9 +54,12 @@ variable {α : Type u₁} {β : Type u₂}
   {m : (α : Type u₂) → [MeasurableSpace α] → Type v}
   {Pred : Type uₚ} {EPred : Type uₑ}
   [MeasurableSpaceMonad m] [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
-  [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.CompleteLattice EPred]
-  [WPMeasurableSpaceMonad m Pred EPred]
-  [MeasurableSpace β]
+  [Lean.Order.PartialOrder EPred] [MeasurableSpace β]
+
+section
+
+variable [LawfulMeasurableSpaceMonad m] [Lean.Order.PartialOrder Pred] [MeasurableSpace Pred]
+  [MeasurableSpaceMonadicWP m Pred EPred] [MeasurableSpaceMonadicWP.IsLaxDistrib m]
 
 @[spec] theorem Spec.mForIn'_list
     {xs : List α} {init : β} {f : (a : α) → a ∈ xs → β → m (ForInStep β)}
@@ -97,8 +108,6 @@ variable {α : Type u₁} {β : Type u₂}
     Triple (mForIn xs init f) (inv [] xs init) (fun b ↦ inv xs [] b) epost :=
   Spec.mForIn'_list inv hf hinv step
 
-open MeasureTheory.Internal Std.Internal
-
 @[spec low + 10] theorem Spec.mForIn'_pure {ρ : Type w} {d : Membership α ρ}
     [MeasurableSpaceForIn' m ρ α d] [ForIn Id ρ α] [LawfulMemForInId ρ α]
     [PureMeasurableSpaceForIn' m ρ α]
@@ -137,13 +146,156 @@ open MeasureTheory.Internal Std.Internal
   rw [PureMeasurableSpaceForIn.mForIn_eq xs init f hf]
   exact Spec.mForIn_list inv hf hinv step
 
+end
+
+variable {γ δ : Type u₂} [MeasurableSpace γ] [MeasurableSpace δ]
+  {kRet : Option γ × β → γ → m δ} {k : Option γ × β → m δ}
+  {post : δ → Pred} {epost : EPred}
+
+theorem _root_.Std.WP.Triple.mBind_earlyReturn
+    [Lean.Order.PartialOrder Pred] [MeasurableSpace Pred]
+    [MeasurableSpaceMonadicWP m Pred EPred] [MeasurableSpaceMonadicWP.IsLaxDistrib m]
+    {x : m (Option γ × β)} {pre : Pred} {mid : Option γ × β → Pred}
+    (hx : ⦃ pre ⦄ x ⦃ mid; epost ⦄)
+    (hRet : ∀ r b, mid (some r, b) ⊑ wp (kRet (some r, b) r) post epost)
+    (hk : ∀ b, ⦃ mid (none, b) ⦄ k (none, b) ⦃ post; epost ⦄)
+    (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
+    (hcont : Measurable fun b ↦ k (none, b)) (hpost : Measurable post) :
+    ⦃ pre ⦄
+      (x >>=ₘ fun s ↦ Break.runK s.1 (fun _ ↦ k s) (fun r ↦ kRet s r))
+    ⦃ post; epost ⦄ := by
+  refine Triple.mBind _ _ mid hx ?_ (measurable_fun_option_prod hcont hkRet) hpost
+  rintro ⟨_ | r, b⟩
+  · exact hk b
+  · exact ⟨hRet r b⟩
+
+theorem _root_.Std.WP.Triple.mForIn_loop_earlyReturn
+    [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [MeasurableSpaceLoop m]
+    [MeasurableSpaceMonadicWP m Pred EPred] [MeasurableSpaceMonadicWP.IsLaxDistrib m]
+    {l : Lean.Loop} {init : β} {f : Unit → Option γ × β → m (ForInStep (Option γ × β))}
+    (inv : WhileInvariant β Pred) (hinv : Measurable (inv true))
+    (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (exit : ∀ b, ⦃ inv true b ⦄ k (none, b) ⦃ post; epost ⦄)
+    (loop :
+      let inv' : WhileInvariant (Option γ × β) Pred := WhileInvariant.mk fun exit s ↦
+        match s.1, exit with
+        | none, _ => inv exit s.2
+        | some x, true => wp (kRet s x) post epost
+        | some _, false => ⊥
+      Measurable (inv' true) →
+        ⦃ inv' false (none, init) ⦄ mForIn l (none, init) f ⦃ inv' true; epost ⦄) :
+    ⦃ inv false init ⦄
+      (mForIn l (none, init) f >>=ₘ fun s ↦
+        Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; epost ⦄ := by
+  refine Triple.mBind_earlyReturn (loop ?_) (fun _ _ ↦ PartialOrder.rel_refl) exit hkRet hk hpost
+  exact measurable_fun_option_prod hinv ((measurable_wp hpost _).comp hkRet)
+
+@[spec default + 10]
+theorem Spec.mBind_earlyReturn [LawfulMeasurableSpaceMonad m]
+    [Lean.Order.PartialOrder Pred] [MeasurableSpaceMonadicWP m Pred EPred]
+    {ε : Type u₂} [MeasurableSpace ε] {x : m (Option γ × β)} {g : δ → m ε} {post : ε → Pred}
+    (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hg : Measurable g) :
+    ⦃ wp (have __do_jp := fun v ↦ g v
+          x >>=ₘ fun s ↦ Break.runK s.1
+            (fun _ ↦ k s >>=ₘ __do_jp) (fun r ↦ kRet s r >>=ₘ __do_jp)) post epost ⦄
+      ((x >>=ₘ fun s ↦ Break.runK s.1 (fun _ ↦ k s) (fun r ↦ kRet s r)) >>=ₘ g)
+    ⦃ post; epost ⦄ := by
+  constructor
+  apply PartialOrder.rel_of_eq
+  rw [mBind_assoc _ ?_ hg]
+  · refine congrArg (wp · post epost) (congrArg _ (funext fun s ↦ ?_))
+    rcases s with ⟨_ | r, b⟩ <;> rfl
+  · exact measurable_fun_option_prod hk hkRet
+
+variable [LawfulMeasurableSpaceMonad m] [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred]
+  [MeasurableSpaceMonadicWP m Pred EPred] [MeasurableSpaceMonadicWP.IsLaxDistrib m]
+
+@[spec default + 10]
+theorem Spec.mForIn_pure_earlyReturn {ρ : Type w}
+    [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α] [PureMeasurableSpaceForIn m ρ α]
+    {xs : ρ} {init : β} {f : α → Option γ × β → m (ForInStep (Option γ × β))}
+    (inv : Invariant α β Pred)
+    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
+    (hinv : Measurable (inv (ForIn.toList xs) []))
+    (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (step : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) b,
+      ⦃ inv pref (cur :: suff) b ⦄ f cur (none, b)
+      ⦃ fun r ↦ match r with
+          | .yield (none, b') => inv (pref ++ [cur]) suff b'
+          | .done (none, b') => inv (ForIn.toList xs) [] b'
+          | .done (some x, b') => wp (kRet (some x, b') x) post epost
+          | .yield (some _, _) => ⊥; epost ⦄)
+    (exit : ∀ b, ⦃ inv (ForIn.toList xs) [] b ⦄ k (none, b) ⦃ post; epost ⦄) :
+    ⦃ inv [] (ForIn.toList xs) init ⦄
+    (mForIn xs (none, init) f >>=ₘ fun s ↦
+      Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; epost ⦄ := by
+  let inv' : Invariant α (Option γ × β) Pred := fun pref suff s ↦
+    match s.1, suff with
+    | none, _ => inv pref suff s.2
+    | some x, [] => wp (kRet s x) post epost
+    | some _, _ :: _ => ⊥
+  refine Triple.mBind_earlyReturn (mid := inv' (ForIn.toList xs) [])
+    (Spec.mForIn_pure inv' hf
+      (measurable_fun_option_prod hinv ((measurable_wp hpost _).comp hkRet))
+      ?_) (fun _ _ ↦ PartialOrder.rel_refl) exit hkRet hk hpost
+  rintro pref cur suff h ⟨_ | x, b⟩
+  · refine ⟨Triple.entails_wp_of_post (step pref cur suff h b) ?_⟩
+    rintro (⟨_ | x, b'⟩ | ⟨_ | x, b'⟩) <;> first | exact PartialOrder.rel_refl | exact bot_le _
+  · exact ⟨bot_le _⟩
+
+@[spec default + 10]
+theorem Spec.mForIn'_pure_earlyReturn {ρ : Type w}
+    {d : Membership α ρ} [MeasurableSpaceForIn' m ρ α d]
+    [ForIn Id ρ α] [LawfulMemForInId ρ α] [PureMeasurableSpaceForIn' m ρ α]
+    {xs : ρ} {init : β}
+    {f : (a : α) → a ∈ xs → Option γ × β → m (ForInStep (Option γ × β))}
+    (inv : Invariant α β Pred)
+    (hf : ∀ a h, Measurable (f a h))
+    (hinv : Measurable (inv (ForIn.toList xs) []))
+    (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (step : ∀ pref cur suff (h : ForIn.toList xs = pref ++ cur :: suff) b,
+      ⦃ inv pref (cur :: suff) b ⦄
+      f cur ((LawfulMemForInId.mem_toList_iff).mp (by simp [h])) (none, b)
+      ⦃ fun r ↦ match r with
+          | .yield (none, b') => inv (pref ++ [cur]) suff b'
+          | .done (none, b') => inv (ForIn.toList xs) [] b'
+          | .done (some x, b') => wp (kRet (some x, b') x) post epost
+          | .yield (some _, _) => ⊥; epost ⦄)
+    (exit : ∀ b, ⦃ inv (ForIn.toList xs) [] b ⦄ k (none, b) ⦃ post; epost ⦄) :
+    ⦃ inv [] (ForIn.toList xs) init ⦄
+    (mForIn' xs (none, init) f >>=ₘ fun s ↦
+      Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; epost ⦄ := by
+  let inv' : Invariant α (Option γ × β) Pred := fun pref suff s ↦
+    match s.1, suff with
+    | none, _ => inv pref suff s.2
+    | some x, [] => wp (kRet s x) post epost
+    | some _, _ :: _ => ⊥
+  refine Triple.mBind_earlyReturn (mid := inv' (ForIn.toList xs) [])
+    (Spec.mForIn'_pure inv' hf
+      (measurable_fun_option_prod hinv ((measurable_wp hpost _).comp hkRet))
+      ?_) (fun _ _ ↦ PartialOrder.rel_refl) exit hkRet hk hpost
+  rintro pref cur suff h ⟨_ | x, b⟩
+  · refine ⟨Triple.entails_wp_of_post (step pref cur suff h b) ?_⟩
+    rintro (⟨_ | x, b'⟩ | ⟨_ | x, b'⟩) <;> first | exact PartialOrder.rel_refl | exact bot_le _
+  · exact ⟨bot_le _⟩
+
 end ForIn
 
 section MForInPure
 
-variable {α : Type u₁} {β : Type (max u₁ u₂)}
-  {m : (α : Type (max u₁ u₂)) → [MeasurableSpace α] → Type v}
-  {Pred : Type (max u₁ u₂)} [MeasurableSpace β]
+universe uₚ uₑ
+
+open MeasureTheory.Internal Std.Internal
+
+variable {α : Type u₁} {β : Type u₂} {m : (α : Type u₂) → [MeasurableSpace α] → Type v}
+  {Pred : Type uₚ} {EPred : Type uₑ} [MeasurableSpace β]
 
 set_option linter.unusedVariables false in
 /-- An `mForIn` loop annotated with its loop invariant, which `vcgen` reads from the `inv`
@@ -168,15 +320,16 @@ def mForInPureWithInvariant' {ρ : Type w} {d : Membership α ρ}
     (inv : Invariant α β Pred) : m β :=
   mForIn' xs init f
 
-open MeasureTheory.Internal Std.Internal
+variable [MeasurableSpaceMonad m] [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
+  [LawfulMeasurableSpaceMonad m] [MeasurableSpace Pred] [Lean.Order.PartialOrder EPred]
 
-variable {EPred : Type (max u₁ u₂)}
-  [MeasurableSpaceMonad m] [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
-  [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.CompleteLattice EPred]
-  [WPMeasurableSpaceMonad m Pred EPred]
+section
 
-@[spec] theorem Spec.mForInPure {ρ : Type w} [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α]
-    [PureMeasurableSpaceForIn m ρ α]
+variable [Lean.Order.PartialOrder Pred] [MeasurableSpaceMonadicWP m Pred EPred]
+  [MeasurableSpaceMonadicWP.IsLaxDistrib m]
+
+@[spec] theorem Spec.mForInPureWithInvariant {ρ : Type w}
+    [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α] [PureMeasurableSpaceForIn m ρ α]
     {xs : ρ} {init : β} {f : α → β → m (ForInStep β)}
     (inv : Invariant α β Pred) {epost : EPred}
     (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
@@ -191,12 +344,12 @@ variable {EPred : Type (max u₁ u₂)}
           | .yield b' => inv (pref ++ [cur]) suff b'
           | .done b' => inv (ForIn.toList xs) [] b') epost) :
     Triple
-      (mForInPureWithInvariant xs init f inv)
+      (WP.mForInPureWithInvariant xs init f inv)
       (inv [] (ForIn.toList xs) init)
       (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b) epost :=
   Spec.mForIn_pure inv hf hinv step
 
-@[spec] theorem Spec.mForInPure' {ρ : Type w} {d : Membership α ρ}
+@[spec] theorem Spec.mForInPureWithInvariant' {ρ : Type w} {d : Membership α ρ}
     [MeasurableSpaceForIn' m ρ α d] [ForIn Id ρ α] [LawfulMemForInId ρ α]
     [PureMeasurableSpaceForIn' m ρ α]
     {xs : ρ} {init : β} {f : (a : α) → a ∈ xs → β → m (ForInStep β)}
@@ -212,49 +365,75 @@ variable {EPred : Type (max u₁ u₂)}
           | .yield b' => inv (pref ++ [cur]) suff b'
           | .done b' => inv (ForIn.toList xs) [] b') epost) :
     Triple
-      (mForInPureWithInvariant' xs init f inv)
+      (WP.mForInPureWithInvariant' xs init f inv)
       (inv [] (ForIn.toList xs) init)
       (fun b ↦ binderNameHint b (inv (ForIn.toList xs) []) <| inv (ForIn.toList xs) [] b) epost :=
   Spec.mForIn'_pure inv hf hinv step
 
+end
+
+variable [Lean.Order.CompleteLattice Pred] [MeasurableSpaceMonadicWP m Pred EPred]
+  [MeasurableSpaceMonadicWP.IsLaxDistrib m]
+  {γ δ : Type u₂} [MeasurableSpace γ] [MeasurableSpace δ]
+  {kRet : Option γ × β → γ → m δ} {k : Option γ × β → m δ}
+  {post : δ → Pred} {epost : EPred}
+
+@[spec default + 10]
+theorem Spec.mForInPureWithInvariant_earlyReturn
+    {ρ : Type w} [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α] [PureMeasurableSpaceForIn m ρ α]
+    {xs : ρ} {init : β}
+    {f : α → Option γ × β → m (ForInStep (Option γ × β))}
+    (inv : List α → List α → Option γ × β → Pred)
+    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
+    (hinv : Measurable fun b ↦ inv (ForIn.toList xs) [] (none, b))
+    (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (step : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) b,
+      ⦃ inv pref (cur :: suff) (none, b) ⦄ f cur (none, b)
+      ⦃ fun r ↦ match r with
+          | .yield (none, b') => inv (pref ++ [cur]) suff (none, b')
+          | .done (none, b') => inv (ForIn.toList xs) [] (none, b')
+          | .done (some x, b') => wp (kRet (some x, b') x) post epost
+          | .yield (some _, _) => ⊥; epost ⦄)
+    (exit : ∀ b, ⦃ inv (ForIn.toList xs) [] (none, b) ⦄ k (none, b) ⦃ post; epost ⦄) :
+    ⦃ inv [] (ForIn.toList xs) (none, init) ⦄
+    (WP.mForInPureWithInvariant xs (none, init) f inv >>=ₘ fun s ↦
+      Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; epost ⦄ :=
+  Spec.mForIn_pure_earlyReturn (fun pref suff b ↦ inv pref suff (none, b))
+    hf hinv hkRet hk hpost step exit
+
+@[spec default + 10]
+theorem Spec.mForInPureWithInvariant'_earlyReturn
+    {ρ : Type w} {d : Membership α ρ}
+    [MeasurableSpaceForIn' m ρ α d] [ForIn Id ρ α] [LawfulMemForInId ρ α]
+    [PureMeasurableSpaceForIn' m ρ α]
+    {xs : ρ} {init : β}
+    {f : (a : α) → a ∈ xs → Option γ × β → m (ForInStep (Option γ × β))}
+    (inv : List α → List α → Option γ × β → Pred)
+    (hf : ∀ a h, Measurable (f a h))
+    (hinv : Measurable fun b ↦ inv (ForIn.toList xs) [] (none, b))
+    (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (step : ∀ pref cur suff (h : ForIn.toList xs = pref ++ cur :: suff) b,
+      ⦃ inv pref (cur :: suff) (none, b) ⦄
+      f cur ((LawfulMemForInId.mem_toList_iff).mp (by simp [h])) (none, b)
+      ⦃ fun r ↦ match r with
+          | .yield (none, b') => inv (pref ++ [cur]) suff (none, b')
+          | .done (none, b') => inv (ForIn.toList xs) [] (none, b')
+          | .done (some x, b') => wp (kRet (some x, b') x) post epost
+          | .yield (some _, _) => ⊥; epost ⦄)
+    (exit : ∀ b, ⦃ inv (ForIn.toList xs) [] (none, b) ⦄ k (none, b) ⦃ post; epost ⦄) :
+    ⦃ inv [] (ForIn.toList xs) (none, init) ⦄
+    (WP.mForInPureWithInvariant' xs (none, init) f inv >>=ₘ fun s ↦
+      Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; epost ⦄ :=
+  Spec.mForIn'_pure_earlyReturn (fun pref suff b ↦ inv pref suff (none, b))
+    hf hinv hkRet hk hpost step exit
+
 end MForInPure
 
-end MeasureTheory.WP
-
 section Loop
-
-scoped[MeasureTheory.WP] attribute [vcgen_simp] Option.elim_none Option.elim_some
-
-namespace Std.WP.WhileInvariant
-
-variable {α : Type*}
-
-/-- The exit assertion of a loop with no `break`. -/
-@[simp, vcgen_simp]
-noncomputable def returned {Pred : Type*} [Lean.Order.CompleteLattice Pred]
-    (r : Option α) (post : α → Pred) : Pred :=
-  r.elim bot post
-
-@[grind norm]
-theorem returned_iff (r : Option α) (post : α → Prop) :
-    returned r post ↔ r ≠ none ∧ ∀ a, r = some a → post a := by
-  cases r <;> simp [bot_prop_eq]
-
-@[fun_prop]
-theorem measurable_returned {Pred : Type*} [MeasurableSpace α] [MeasurableSpace Pred]
-    [Lean.Order.CompleteLattice Pred] {post : α → Pred} (hpost : Measurable post) :
-    Measurable (fun r ↦ returned r post) :=
-  measurable_option_elim _ hpost
-
-/-- An invariant for a `repeat` loop whose only exit is an early `return`. -/
-noncomputable abbrev withEarlyReturn {σ Pred : Type*} [Lean.Order.CompleteLattice Pred]
-    (onContinue : σ → Pred) (onReturn : α → Pred) : WhileInvariant (Option α × σ) Pred :=
-  fun stopped (r, s) ↦
-    if stopped then returned r onReturn else onContinue s
-
-end Std.WP.WhileInvariant
-
-namespace MeasureTheory.WP
 
 universe uₚ uₑ uγ'
 
@@ -306,10 +485,13 @@ variable {α β : Type u} {m : (γ : Type u) → [MeasurableSpace γ] → Type v
   {Pred : Type uₚ} {EPred : Type uₑ}
   [MeasurableSpace α] [MeasurableSpace β] [MeasurableSpaceMonad m]
   [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-  [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.CompleteLattice EPred]
-  [WPMeasurableSpaceMonad m Pred EPred]
+  [LawfulMeasurableSpaceMonad m]
+  [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.PartialOrder EPred]
+  [MeasurableSpaceMonadicWP m Pred EPred] [MeasurableSpaceMonadicWP.IsLaxDistrib m]
 
-@[spec] theorem Spec.mRepeatM [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
+variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
+
+@[spec] theorem Spec.mRepeatM
     {init : α} {f : α → m (α ⊕ β)} [Nonempty β] [∀ P : Pred, PreservesSup (meet P)]
     (measure : Variant α Pred) (inv : RepeatInvariant α β Pred) (einv : EPred)
     (hf : Measurable f) (hloop : Measurable (mRepeatM f))
@@ -332,19 +514,6 @@ variable {α β : Type u} {m : (γ : Type u) → [MeasurableSpace γ] → Type v
       rw [meet_comm (P := measure.EvalsTo a' ma'), meet_assoc]
       exact CompleteLattice.ofProp_meet_le fun hlt ↦ ih ma' hlt
     · exact Triple.mPure b PartialOrder.rel_refl hinv
-
-/-- Use `vcgen [Spec.mBind_earlyReturn]` with `WhileInvariant.withEarlyReturn` to avoid generating
-a verification condition for the `unreachable!` after a `repeat` loop. -/
-theorem Spec.mBind_earlyReturn (x : m (Option α × β)) (fallback : m α)
-    (post : α → Pred) (epost : EPred) (hpost : Measurable post) :
-    Triple (x >>=ₘ fun s ↦ Break.runK s.1 (fun _ ↦ fallback) MeasureTheory.mPure)
-      (wp x (fun s ↦ WhileInvariant.returned s.1 post) epost) post epost := by
-  refine Triple.mBind _ _ _ (Triple.intro PartialOrder.rel_refl) ?_ (by fun_prop) hpost
-  rintro ⟨_ | r, _⟩
-  · exact Triple.intro (bot_le _)
-  · exact Triple.mPure r PartialOrder.rel_refl hpost
-
-variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
 
 @[spec low] theorem Spec.mForIn_loop
     {l : Lean.Loop} {init : β} {f : Unit → β → m (ForInStep β)}
@@ -372,7 +541,7 @@ variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
       exact CompleteLattice.ofProp_meet_le fun hlt ↦ ih mb' hlt
 
 @[spec]
-theorem Spec.mForInLoop_invariant_variant {Fun : Type} {γ : Type uγ'}
+theorem Spec.mForInLoopWithInvariantAndVariant {Fun : Type} {γ : Type uγ'}
     {l : Lean.Loop} {init : β} {f : Unit → β → m (ForInStep β)}
     [NondetFun Pred Fun γ] [WellFoundedRelation γ] [∀ P : Pred, PreservesSup (meet P)]
     (measure : β → Fun)
@@ -391,15 +560,15 @@ theorem Spec.mForInLoop_invariant_variant {Fun : Type} {γ : Type uγ'}
           | .done b' => inv true b')
         einv) :
     Triple
-      (mForInLoopWithInvariantAndVariant l init f (WhileInvariant.mk inv) measure)
+      (WP.mForInLoopWithInvariantAndVariant l init f (WhileInvariant.mk inv) measure)
       (inv false init)
       (fun b ↦ binderNameHint b (inv true) <| inv true b)
       einv := by
-  unfold mForInLoopWithInvariantAndVariant
+  unfold WP.mForInLoopWithInvariantAndVariant
   exact Spec.mForIn_loop (Variant.ofMeasure measure) inv einv hf hloop hinv step
 
 @[spec low]
-theorem Spec.mForInLoop_invariant
+theorem Spec.mForInLoopWithInvariant
     {l : Lean.Loop} {init : β} {f : Unit → β → m (ForInStep β)}
     [∀ P : Pred, PreservesSup (meet P)]
     (measure : Variant β Pred)
@@ -416,15 +585,15 @@ theorem Spec.mForInLoop_invariant
           | .done b' => inv true b')
         einv) :
     Triple
-      (mForInLoopWithInvariant l init f (WhileInvariant.mk inv))
+      (WP.mForInLoopWithInvariant l init f (WhileInvariant.mk inv))
       (inv false init)
       (fun b ↦ binderNameHint b (inv true) <| inv true b)
       einv := by
-  unfold mForInLoopWithInvariant
+  unfold WP.mForInLoopWithInvariant
   exact Spec.mForIn_loop measure inv einv hf hloop hinv step
 
 @[spec]
-theorem Spec.mForInLoop_variant {Fun : Type} {γ : Type uγ'}
+theorem Spec.mForInLoopWithVariant {Fun : Type} {γ : Type uγ'}
     {l : Lean.Loop} {init : β} {f : Unit → β → m (ForInStep β)}
     [NondetFun Pred Fun γ] [WellFoundedRelation γ] [∀ P : Pred, PreservesSup (meet P)]
     (measure : β → Fun)
@@ -443,13 +612,129 @@ theorem Spec.mForInLoop_variant {Fun : Type} {γ : Type uγ'}
           | .done b' => inv true b')
         einv) :
     Triple
-      (mForInLoopWithVariant l init f measure)
+      (WP.mForInLoopWithVariant l init f measure)
       (inv false init)
       (fun b ↦ binderNameHint b (inv true) <| inv true b)
       einv := by
-  unfold mForInLoopWithVariant
+  unfold WP.mForInLoopWithVariant
   exact Spec.mForIn_loop (Variant.ofMeasure measure) inv einv hf hloop hinv step
 
-end MeasureTheory.WP
+variable {ω δ : Type u} [MeasurableSpace ω] [MeasurableSpace δ]
+  {l : Lean.Loop} {init : β} {f : Unit → Option ω × β → m (ForInStep (Option ω × β))}
+  {kRet : Option ω × β → ω → m δ} {k : Option ω × β → m δ} {post : δ → Pred}
+  [∀ P : Pred, PreservesSup (meet P)]
+
+@[spec default + 10]
+theorem Spec.mForIn_loop_earlyReturn
+    (measure : Variant (Option ω × β) Pred)
+    (inv : WhileInvariant β Pred)
+    (einv : EPred)
+    (hf : Measurable (f ())) (hloop : Measurable (fun s ↦ mForIn l s f))
+    (hinv : Measurable (inv true))
+    (hkRet : Measurable fun p : ω × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (step : ∀ b (mb : measure.γ),
+      ⦃ measure.EvalsTo (none, b) mb ⊓ inv false b ⦄ f () (none, b)
+      ⦃ fun r ↦ match r with
+          | .yield (none, b') => measure.EvalsBelow (none, b') mb ⊓ inv false b'
+          | .done (none, b') => inv true b'
+          | .done (some x, b') => wp (kRet (some x, b') x) post einv
+          | .yield (some _, _) => ⊥; einv ⦄)
+    (exit : ∀ b, ⦃ inv true b ⦄ k (none, b) ⦃ post; einv ⦄) :
+    ⦃ inv false init ⦄
+    (mForIn l (none, init) f >>=ₘ fun s ↦
+      Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; einv ⦄ := by
+  apply Triple.mForIn_loop_earlyReturn inv hinv hkRet hk hpost exit
+  intro inv' hinv'
+  apply Spec.mForIn_loop measure inv' einv hf hloop hinv'
+  rintro ⟨_ | x, b⟩ mb
+  · refine ⟨Triple.entails_wp_of_post (step b mb) ?_⟩
+    rintro (⟨_ | x, b'⟩ | ⟨_ | x, b'⟩) <;> first | exact PartialOrder.rel_refl | exact bot_le _
+  · exact ⟨PartialOrder.rel_trans (meet_le_right _ _) (bot_le _)⟩
+
+@[spec default + 10]
+theorem Spec.mForInLoopWithInvariantAndVariant_earlyReturn
+    {Fun : Type} {γ : Type uγ'}
+    [NondetFun Pred Fun γ] [WellFoundedRelation γ]
+    (measure : Option ω × β → Fun)
+    (inv : Bool → Option ω × β → Pred)
+    (einv : EPred)
+    (hf : Measurable (f ())) (hloop : Measurable (fun s ↦ mForIn l s f))
+    (hinv : Measurable fun b ↦ inv true (none, b))
+    (hkRet : Measurable fun p : ω × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (step : ∀ b (mb : γ),
+      ⦃ (Variant.ofMeasure (Pred := Pred) measure).EvalsTo (none, b) mb ⊓ inv false (none, b) ⦄
+      f () (none, b)
+      ⦃ fun r ↦ match r with
+          | .yield (none, b') =>
+            (Variant.ofMeasure (Pred := Pred) measure).EvalsBelow (none, b') mb ⊓
+              inv false (none, b')
+          | .done (none, b') => inv true (none, b')
+          | .done (some x, b') => wp (kRet (some x, b') x) post einv
+          | .yield (some _, _) => ⊥; einv ⦄)
+    (exit : ∀ b, ⦃ inv true (none, b) ⦄ k (none, b) ⦃ post; einv ⦄) :
+    ⦃ inv false (none, init) ⦄
+    (WP.mForInLoopWithInvariantAndVariant l (none, init) f (WhileInvariant.mk inv) measure
+      >>=ₘ fun s ↦ Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; einv ⦄ :=
+  Spec.mForIn_loop_earlyReturn (Variant.ofMeasure measure)
+    (WhileInvariant.mk fun exit b ↦ inv exit (none, b)) einv
+    hf hloop hinv hkRet hk hpost step exit
+
+@[spec default + 10]
+theorem Spec.mForInLoopWithInvariant_earlyReturn
+    (measure : Variant (Option ω × β) Pred)
+    (inv : Bool → Option ω × β → Pred)
+    (einv : EPred)
+    (hf : Measurable (f ())) (hloop : Measurable (fun s ↦ mForIn l s f))
+    (hinv : Measurable fun b ↦ inv true (none, b))
+    (hkRet : Measurable fun p : ω × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (step : ∀ b (mb : measure.γ),
+      ⦃ measure.EvalsTo (none, b) mb ⊓ inv false (none, b) ⦄ f () (none, b)
+      ⦃ fun r ↦ match r with
+          | .yield (none, b') => measure.EvalsBelow (none, b') mb ⊓ inv false (none, b')
+          | .done (none, b') => inv true (none, b')
+          | .done (some x, b') => wp (kRet (some x, b') x) post einv
+          | .yield (some _, _) => ⊥; einv ⦄)
+    (exit : ∀ b, ⦃ inv true (none, b) ⦄ k (none, b) ⦃ post; einv ⦄) :
+    ⦃ inv false (none, init) ⦄
+    (WP.mForInLoopWithInvariant l (none, init) f (WhileInvariant.mk inv) >>=ₘ fun s ↦
+      Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; einv ⦄ :=
+  Spec.mForIn_loop_earlyReturn measure (WhileInvariant.mk fun exit b ↦ inv exit (none, b)) einv
+    hf hloop hinv hkRet hk hpost step exit
+
+@[spec default + 10]
+theorem Spec.mForInLoopWithVariant_earlyReturn
+    {Fun : Type} {γ : Type uγ'}
+    [NondetFun Pred Fun γ] [WellFoundedRelation γ]
+    (measure : Option ω × β → Fun)
+    (inv : WhileInvariant β Pred)
+    (einv : EPred)
+    (hf : Measurable (f ())) (hloop : Measurable (fun s ↦ mForIn l s f))
+    (hinv : Measurable (inv true))
+    (hkRet : Measurable fun p : ω × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (step : ∀ b (mb : γ),
+      ⦃ (Variant.ofMeasure (Pred := Pred) measure).EvalsTo (none, b) mb ⊓ inv false b ⦄
+      f () (none, b)
+      ⦃ fun r ↦ match r with
+          | .yield (none, b') =>
+            (Variant.ofMeasure (Pred := Pred) measure).EvalsBelow (none, b') mb ⊓ inv false b'
+          | .done (none, b') => inv true b'
+          | .done (some x, b') => wp (kRet (some x, b') x) post einv
+          | .yield (some _, _) => ⊥; einv ⦄)
+    (exit : ∀ b, ⦃ inv true b ⦄ k (none, b) ⦃ post; einv ⦄) :
+    ⦃ inv false init ⦄
+    (WP.mForInLoopWithVariant l (none, init) f measure >>=ₘ fun s ↦
+      Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; einv ⦄ :=
+  Spec.mForIn_loop_earlyReturn (Variant.ofMeasure measure) inv einv
+    hf hloop hinv hkRet hk hpost step exit
 
 end Loop
+
+end MeasureTheory.WP

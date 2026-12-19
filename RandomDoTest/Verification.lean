@@ -8,7 +8,7 @@ module
 import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 import RandomDo.RDo.Loop
 import RandomDo.WP.ForIn
-import RandomDo.WP.Measure.WP
+import RandomDo.WP.Measure.Core
 import Lean.Elab.Tactic.VCGen
 meta import RandomDo.MeasurableSpaceMonad.ForInInstances.List
 meta import RandomDo.WP.ForIn
@@ -59,8 +59,8 @@ example {m : Type → Type} [Monad m] [MonadicWP m Prop EStack⟨⟩] (P : Prop)
 -- `atLeast 1` for `Measure`.
 private noncomputable def sumWithInvariant {m : (α : Type) → [MeasurableSpace α] → Type}
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    {Pred : Type} [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred]
-    [WPMeasurableSpaceMonad m Pred EStack⟨⟩] (bound : Pred) (xs : List Nat) : m Nat := rdo
+    {Pred : Type} [Lean.Order.CompleteLattice Pred]
+    [MeasurableSpaceMonadicWP m Pred EStack⟨⟩] (bound : Pred) (xs : List Nat) : m Nat := rdo
   let mut total := 0
   for x in xs invariant pref _ => bound ⊓ ⌜total = pref.sum⌝ rdo
     total := total + x
@@ -71,7 +71,8 @@ private noncomputable def sumWithInvariant {m : (α : Type) → [MeasurableSpace
 -- The invariant tracks the mutable total, and the final assertion follows from it.
 example {m : (α : Type) → [MeasurableSpace α] → Type}
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    [WPMeasurableSpaceMonad m Prop EStack⟨⟩]
+    [LawfulMeasurableSpaceMonad m] [MeasurableSpaceMonadicWP m Prop EStack⟨⟩]
+    [MeasurableSpaceMonadicWP.IsLaxDistrib m]
     (xs : List Nat) : Triple (sumWithInvariant (m := m) True xs)
       True (fun r ↦ r = xs.sum) estack⟨⟩ := by
   unfold sumWithInvariant
@@ -94,7 +95,8 @@ section
 
 variable {m : (α : Type) → [MeasurableSpace α] → Type}
   [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-  [WPMeasurableSpaceMonad m Prop EStack⟨⟩]
+  [LawfulMeasurableSpaceMonad m] [MeasurableSpaceMonadicWP m Prop EStack⟨⟩]
+  [MeasurableSpaceMonadicWP.IsLaxDistrib m]
 
 private def cappedCount {α : Type} (xs : List α) : m Nat := rdo
   let mut n := 0
@@ -250,15 +252,13 @@ example : Triple repeatFairCoin (atLeast 1) (fun _ ↦ atLeast 1) estack⟨⟩ :
       rw [ForInStep.elim_done, ForInStep.elim_yield, ih]
       simp [pow_succ, mul_comm]
   unfold repeatFairCoin
-  vcgen [mForInLoop_invariant_spec_of_bounded, fairCoin_spec]
+  vcgen [mForInLoopWithInvariant_spec_of_bounded, fairCoin_spec]
   all_goals try (first | fun_prop | exact ⟨1, by simp⟩)
   · simp only [mBind, mPure]
     rw [hstep]
     simp_rw [htail]
     exact ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num)
-  · simp (disch := apply measurable_fun_forInStep <;> fun_prop) only
-      [Measure.wp_eq_between_lintegrals, mPure, lintegral_dirac']
-    norm_num [← two_mul, ENNReal.mul_inv_cancel]
+  · simp [← two_mul, ENNReal.mul_inv_cancel]
 
 private def countdown (n : Nat) : MId Nat := rdo
   let mut remaining := n
@@ -351,7 +351,7 @@ private abbrev Assertions := Nat → PairAssertions
 -- language, even when two nested abbreviations hide its function type.
 example {m : (α : Type) → [MeasurableSpace α] → Type}
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    [WPMeasurableSpaceMonad m Assertions EStack⟨⟩]
+    [MeasurableSpaceMonadicWP m Assertions EStack⟨⟩]
     (xs : List Nat) : m Unit := rdo
   for _ in xs invariant _ _ n (lo, hi) => n ≤ lo ∧ lo ≤ hi rdo
     mPure ()
