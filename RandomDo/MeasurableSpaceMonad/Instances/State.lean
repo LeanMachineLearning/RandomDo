@@ -27,6 +27,7 @@ Authors: Sebastian Ullrich, Leonardo de Moura, Mario Carneiro
 module
 
 public import Mathlib.MeasureTheory.MeasurableSpace.Embedding
+public import RandomDo.MeasurableSpaceMonad.Except
 public import RandomDo.MeasurableSpaceMonad.ForIn
 public import RandomDo.MeasurableSpaceMonad.Lift
 
@@ -194,6 +195,11 @@ Analogue of core's `StateT.lift`.
   fun s ↦ x >>=ₘ fun a ↦ mPure (a, s)
 
 instance : MeasurableSpaceMonadLift m (MStateT σ m) := ⟨MStateT.lift⟩
+
+@[always_inline]
+instance (ε) [MeasurableSpaceMonadExceptOf ε m] : MeasurableSpaceMonadExceptOf ε (MStateT σ m) where
+  mThrow := MStateT.lift ∘ mThrowThe ε
+  mTryCatch x c s := mTryCatchThe ε (x s) (fun e ↦ c e s)
 
 @[simp, grind =] theorem run_mPure (a : α) (s : σ) :
     (mPure a : MStateT σ m α).run s = mPure (a, s) := rfl

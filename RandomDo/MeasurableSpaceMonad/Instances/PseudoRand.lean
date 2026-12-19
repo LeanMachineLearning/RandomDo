@@ -73,6 +73,10 @@ variable {tag : Type} {σ : Type w} [MeasurableSpace σ]
 instance [MeasurableSpaceMonad m] : MeasurableSpaceMonad (PseudoRandT tag σ m) :=
   inferInstanceAs (MeasurableSpaceMonad (MStateT (ULift.{u} σ) m))
 
+instance (ε) [MeasurableSpaceMonadExceptOf ε (MStateT (ULift.{u} σ) m)] :
+    MeasurableSpaceMonadExceptOf ε (PseudoRandT tag σ m) :=
+  inferInstanceAs (MeasurableSpaceMonadExceptOf ε (MStateT (ULift.{u} σ) m))
+
 instance [MeasurableSpaceLoop (MStateT (ULift.{u} σ) m)] :
     MeasurableSpaceLoop (PseudoRandT tag σ m) :=
   inferInstanceAs (MeasurableSpaceLoop (MStateT (ULift.{u} σ) m))
