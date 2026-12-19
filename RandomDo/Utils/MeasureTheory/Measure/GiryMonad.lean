@@ -20,9 +20,6 @@ open MeasureTheory
 
 variable {α : Type*} [MeasurableSpace α]
 
--- Compositional form of mathlib's evaluation lemma, so `fun_prop` can follow the coercion
--- from a measure-valued function to its value on a measurable set.
-
 @[fun_prop]
 theorem Measurable.measure_apply {β : Type*} [MeasurableSpace β] {μ : β → Measure α}
     (hμ : Measurable μ) {s : Set α} (hs : MeasurableSet s) :
@@ -30,9 +27,6 @@ theorem Measurable.measure_apply {β : Type*} [MeasurableSpace β] {μ : β → 
   (Measure.measurable_coe hs).comp hμ
 
 namespace MeasureTheory.Measure
-
--- No existing measure-valued analogue: after evaluation on a measurable set,
--- this is measurability of a scalar countable sum.
 
 @[fun_prop]
 theorem measurable_sum {ι : Type*} [Countable ι] :

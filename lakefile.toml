@@ -14,12 +14,13 @@ weak.linter.style.header = false
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.37.0"
+rev = "v4.38.0-rc1"
 
 [[require]]
 name = "variates"
 git = "https://github.com/LeanMachineLearning/Variates"
-rev = "main"
+# Use the Lean 4.38 fix from LeanMachineLearning/Variates#11 until it lands on main.
+rev = "491ef2bb6aefdf438509f962c675af597ad49b9d"
 
 [[lean_lib]]
 name = "RandomDo"

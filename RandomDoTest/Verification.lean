@@ -52,14 +52,14 @@ example : Triple (rdo assert False : MId PUnit) True (fun _ ↦ True) estack⟨�
   vcgen
 
 -- This checks that importing `rdo` preserves the translation of `assert` in ordinary `do`.
-example {m : Type → Type} [Monad m] [WPMonad m Prop EStack⟨⟩] (P : Prop) :
+example {m : Type → Type} [Monad m] [MonadicWP m Prop EStack⟨⟩] (P : Prop) :
     (do assert P : m PUnit) = Gadget.assertGadget P := rfl
 
 -- `bound` lets the same invariant use `True` for propositional assertions or
 -- `atLeast 1` for `Measure`.
 private noncomputable def sumWithInvariant {m : (α : Type) → [MeasurableSpace α] → Type}
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    {Pred : Type} [Assertion Pred] [MeasurableSpace Pred]
+    {Pred : Type} [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred]
     [WPMeasurableSpaceMonad m Pred EStack⟨⟩] (bound : Pred) (xs : List Nat) : m Nat := rdo
   let mut total := 0
   for x in xs invariant pref _ => bound ⊓ ⌜total = pref.sum⌝ rdo
@@ -222,7 +222,7 @@ example (n : Nat) : Triple (coinWithCounter n) (atLeast (1 / 2))
     (fun (heads, count) ↦ atLeast (if heads ∧ count = n + 1 then 1 else 0)) estack⟨⟩ := by
   unfold coinWithCounter
   vcgen [fairCoin_spec]
-  all_goals first | fun_prop | simp_all [Measure.wp_eq_between_lintegrals, mPure]
+  all_goals first | fun_prop | simp_all +zetaDelta [Measure.wp_eq_between_lintegrals, mPure]
 
 private noncomputable def repeatFairCoin : Measure Unit := rdo
   while true invariant _ => atLeast 1 rdo
@@ -274,10 +274,7 @@ private def countdown (n : Nat) : MId Nat := rdo
 example (n : Nat) : Triple (countdown n) True (fun r ↦ r = 0) estack⟨⟩ := by
   simp only [countdown, mBind_mPure]
   vcgen
-  all_goals first
-    | fun_prop
-    | exact measurable_fun_forInStep (by fun_prop) (by fun_prop)
-    | grind
+  all_goals first | fun_prop | grind
 
 private noncomputable def measureCountdown (n : Nat) : Measure Nat := rdo
   let mut remaining := n
@@ -297,7 +294,7 @@ example (n : Nat) : Triple (measureCountdown n) (atLeast 1) (fun _ ↦ atLeast 1
   all_goals try (solve | simp_all)
   all_goals try exact measurable_fun_forInStep measurable_from_nat measurable_from_nat
   rename_i remaining bound h
-  by_cases heq : remaining = bound
+  by_cases heq : bound = remaining
   · subst bound
     simp_all [Nat.sub_lt h Nat.zero_lt_one]
   · simp [heq]

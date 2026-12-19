@@ -186,7 +186,7 @@ theorem mForIn'_eq_mFoldlM {l : List α} (f : (a : α) → a ∈ l → β → m 
   | nil => simp (disch := fun_prop)
   | cons a as ih =>
     simp (disch := fun_prop) only [mForIn'_cons, attach_cons, mFoldlM_cons, mMap_mBind]
-    apply MeasurableSpaceBind.bind_congr
+    apply MeasurableSpaceBind.mBind_congr
     intro x
     match x with
     | .done b =>
@@ -222,13 +222,13 @@ theorem mForIn'_eq_mFoldlM {l : List α} (f : (a : α) → a ∈ l → β → m 
   | cons a as ih =>
     simp (disch := fun_prop) only [mForIn'_cons, attach_cons, mFoldlM_cons, mFoldlM_map,
       mBind_mMap_left]
-    apply MeasurableSpaceBind.bind_congr
+    apply MeasurableSpaceBind.mBind_congr
     intro c
     exact ih (fun a h ↦ f a (mem_cons_of_mem _ h))
       (fun a h ↦ g a (mem_cons_of_mem _ h)) _
       (fun a h b ↦ hg a _ b) (fun a h ↦ hstep a _) (fun a h ↦ hbody a _)
 
-@[simp] theorem mForIn'_pure_yield_eq_foldl {l : List α} (f : (a : α) → a ∈ l → β → β) (init : β)
+@[simp] theorem mForIn'_mPure_yield_eq_foldl {l : List α} (f : (a : α) → a ∈ l → β → β) (init : β)
     (hf : ∀ a h, Measurable (f a h)) :
     mForIn' l init (fun a h b ↦ mPure (.yield (f a h b))) =
       mPure (f := m) (l.attach.foldl (fun b ⟨a, h⟩ ↦ f a h b) init) := by
@@ -276,7 +276,7 @@ theorem mForIn_eq_mFoldlM {l : List α} (f : α → β → m (ForInStep β)) (in
   | nil => simp (disch := fun_prop)
   | cons a as ih =>
     simp (disch := fun_prop) only [mFoldlM_cons, mForIn_cons, mMap_mBind]
-    apply MeasurableSpaceBind.bind_congr
+    apply MeasurableSpaceBind.mBind_congr
     intro x
     match x with
     | .done b =>
@@ -302,11 +302,11 @@ theorem mForIn_eq_mFoldlM {l : List α} (f : α → β → m (ForInStep β)) (in
   | nil => simp
   | cons a as ih =>
     simp (disch := fun_prop) only [mForIn_cons, mFoldlM_cons, mBind_mMap_left]
-    apply MeasurableSpaceBind.bind_congr
+    apply MeasurableSpaceBind.mBind_congr
     intro c
     exact ih _
 
-@[simp] theorem mForIn_pure_yield_eq_foldl {l : List α} (f : α → β → β) (init : β)
+@[simp] theorem mForIn_mPure_yield_eq_foldl {l : List α} (f : α → β → β) (init : β)
     (hf : ∀ a, Measurable (f a)) :
     mForIn l init (fun a b ↦ mPure (.yield (f a b))) =
       mPure (f := m) (l.foldl (fun b a ↦ f a b) init) := by
