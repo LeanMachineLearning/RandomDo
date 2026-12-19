@@ -11,6 +11,7 @@ modified to work with measurable space monads. The original code is in the follo
 * `Init/Prelude.lean`
 * `Init/Control/State.lean`
 * `Init/Control/Lawful/Instances.lean`
+* `Init/Control/Lawful/MonadAttach/Instances.lean`
 
 Copyright (c) 2016 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -23,13 +24,19 @@ Authors: Leonardo de Moura, Mario Carneiro
 Copyright (c) 2021 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sebastian Ullrich, Leonardo de Moura, Mario Carneiro
+
+Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Paul Reichert
 -/
 module
 
 public import Mathlib.MeasureTheory.MeasurableSpace.Embedding
+public import RandomDo.MeasurableSpaceMonad.Attach
 public import RandomDo.MeasurableSpaceMonad.Except
 public import RandomDo.MeasurableSpaceMonad.ForIn
-public import RandomDo.MeasurableSpaceMonad.Lift
+
+import RandomDo.RDo.Core
 
 /-!
 # Measurable space state monads
@@ -197,9 +204,32 @@ Analogue of core's `StateT.lift`.
 instance : MeasurableSpaceMonadLift m (MStateT σ m) := ⟨MStateT.lift⟩
 
 @[always_inline]
+instance : MeasurableSpaceMonadFunctor m (MStateT σ m) where
+  mMonadMap f x s := f (x.run s)
+
+@[always_inline]
 instance (ε) [MeasurableSpaceMonadExceptOf ε m] : MeasurableSpaceMonadExceptOf ε (MStateT σ m) where
   mThrow := MStateT.lift ∘ mThrowThe ε
   mTryCatch x c s := mTryCatchThe ε (x s) (fun e ↦ c e s)
+
+@[always_inline]
+instance : MeasurableSpaceMonadControl m (MStateT σ m) where
+  mStM α := α × σ
+  instMeasurableSpace α := inferInstanceAs (MeasurableSpace (α × σ))
+  -- We read `s` directly so `run_mLiftWith` holds for every `f`. Using `get` as in core
+  -- introduces a continuation that need not be measurable.
+  mLiftWith f s := rdo
+    let a ← f fun x ↦ x.run s
+    return (a, s)
+  mRestoreM x := rdo
+    let (a, s) ← mLiftM x
+    MStateT.set s
+    mPure a
+
+instance [MeasurableSpaceMonadAttach m] : MeasurableSpaceMonadAttach (MStateT σ m) where
+  CanReturn x a := ∃ s s', MeasurableSpaceMonadAttach.CanReturn (x.run s) (a, s')
+  mAttach x := MStateT.mk fun s ↦
+    (fun ⟨⟨a, s'⟩, h⟩ ↦ (⟨a, s, s', h⟩, s')) <$>ₘ MeasurableSpaceMonadAttach.mAttach (x.run s)
 
 @[simp, grind =] theorem run_mPure (a : α) (s : σ) :
     (mPure a : MStateT σ m α).run s = mPure (a, s) := rfl
@@ -228,6 +258,11 @@ instance (ε) [MeasurableSpaceMonadExceptOf ε m] : MeasurableSpaceMonadExceptOf
     (mMonadLift x : MStateT σ m α).run s = (mMonadLift x : m α) >>=ₘ fun a ↦ mPure (a, s) := rfl
 
 end
+
+@[simp, grind =] theorem run_mMonadMap {n : (γ : Type u) → [MeasurableSpace γ] → Type w}
+    [MeasurableSpaceMonadFunctorT n m] (f : {β : Type u} → [MeasurableSpace β] → n β → n β)
+    (x : MStateT σ m α) (s : σ) :
+    (mMonadMap @f x : MStateT σ m α).run s = mMonadMap @f (x.run s) := rfl
 
 section
 
@@ -320,6 +355,45 @@ instance [Countable σ] [MeasurableSingletonClass σ] :
   mBind_mPure_comp _ _ := rfl
   mPure_mBind a f hf := by ext s; simp (disch := fun_prop)
   mBind_assoc x f g hf hg := by ext s; simp (disch := fun_prop)
+
+@[simp] theorem run_mRestoreM (x : mStM m (MStateT σ m) α) (s : σ) :
+    MStateT.run (mRestoreM x) s = mPure x := by
+  simp (disch := fun_prop) [mRestoreM, MeasurableSpaceMonadControl.mRestoreM]
+
+@[simp] theorem run_mLiftWith
+    (f : ({β : Type u} → [MeasurableSpace β] → MStateT σ m β → m (mStM m (MStateT σ m) β)) →
+      m α) (s : σ) :
+    MStateT.run (mLiftWith (m := m) f) s = (·, s) <$>ₘ (f fun x ↦ x.run s) :=
+  mBind_mPure_comp measurable_prodMk_right _
+
+@[simp] theorem run_mControlAt
+    (f : ({β : Type u} → [MeasurableSpace β] → MStateT σ m β → m (mStM m (MStateT σ m) β)) →
+      m (mStM m (MStateT σ m) α)) (s : σ) :
+    MStateT.run (mControlAt m f) s = f fun x ↦ x.run s := by
+  simp (disch := fun_prop) [mControlAt]
+
+@[simp] theorem run_mControl
+    (f : ({β : Type u} → [MeasurableSpace β] → MStateT σ m β → m (mStM m (MStateT σ m) β)) →
+      m (mStM m (MStateT σ m) α)) (s : σ) :
+    MStateT.run (mControl (m := m) f) s = f fun x ↦ x.run s :=
+  run_mControlAt f s
+
+instance [MeasurableSpaceMonadAttach m] [WeaklyLawfulMeasurableSpaceMonadAttach m] :
+    WeaklyLawfulMeasurableSpaceMonadAttach (MStateT σ m) where
+  mMap_mAttach {α} _ {x} := by
+    ext s
+    simp only [run_mMap _ _ _ measurable_subtypeVal, MeasurableSpaceMonadAttach.mAttach, run_mk]
+    rw [mMap_mMap _ (by fun_prop) (by fun_prop)]
+    exact WeaklyLawfulMeasurableSpaceMonadAttach.mMap_mAttach
+
+instance [MeasurableSpaceMonadAttach m] [LawfulMeasurableSpaceMonadAttach m] :
+    LawfulMeasurableSpaceMonadAttach (MStateT σ m) where
+  canReturn_mMap_imp {α} _ {P x a} := by
+    rintro ⟨s, s', h⟩
+    rw [run_mMap _ _ _ measurable_subtypeVal] at h
+    obtain ⟨b, _, hb⟩ := LawfulMeasurableSpaceMonadAttach.canReturn_mMap_imp' (by fun_prop) h
+    cases hb
+    exact b.1.property
 
 instance : LawfulMeasurableSpaceMonadLiftT MId (MStateT σ m) where
   measurable_mMonadLift := by fun_prop

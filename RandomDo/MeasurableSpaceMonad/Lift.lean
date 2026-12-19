@@ -5,11 +5,13 @@ Authors: David Ledvinka
 -/
 
 /-
-This file contains code copied from Lean 4 (https://github.com/leanprover/lean4, v4.37.0-rc1) and
-modified to work with measurable space monads. The original code is in the following files of the
-`src` directory of Lean 4, with the notices below:
+This file contains code copied from Lean 4 (https://github.com/leanprover/lean4, v4.37.0-rc1
+and v4.37.0) and modified to work with measurable space monads. The original code is in the
+following files of the `src` directory of Lean 4, with the notices below:
 * `Init/Prelude.lean`
+* `Init/Control/Basic.lean`
 * `Init/Control/Lawful/Basic.lean`
+* `Init/Control/Lawful/Instances.lean`
 * `Init/Control/Lawful/MonadLift/Basic.lean`
 * `Init/Control/Lawful/MonadLift/Instances.lean`
 * `Init/Control/Lawful/MonadLift/Lemmas.lean`
@@ -17,7 +19,7 @@ modified to work with measurable space monads. The original code is in the follo
 
 Copyright (c) 2020 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Leonardo de Moura, Mario Carneiro
+Authors: Leonardo de Moura, Mario Carneiro, Sebastian Ullrich
 
 Copyright (c) 2021 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -45,23 +47,33 @@ import Init.Data.Iterators.Internal.LawfulMonadLiftFunction
 /-!
 # Lifting between measurable space monads
 
-This file defines classes `MeasurableSpaceMonadLift` and `MeasurableSpaceMonadLiftT` for lifting
-computations from one measurable space monad to another. They play the role of Lean core's
-`MonadLift` and `MonadLiftT`.
+This file defines the classes `MeasurableSpaceMonadLift` and `MeasurableSpaceMonadLiftT` for lifting
+computations from one measurable space monad to another, `MeasurableSpaceMonadFunctor` and
+`MeasurableSpaceMonadFunctorT` for lifting polymorphic transformations of computations, and
+`MeasurableSpaceMonadControl` and `MeasurableSpaceMonadControlT` for lifting higher-order operations
+that run computations from the outer monad in the inner monad. They play the role of Lean core's
+`MonadLift`, `MonadLiftT`, `MonadFunctor`, `MonadFunctorT`, `MonadControl`, and `MonadControlT`
+respectively.
 
-Users should specify new liftings from one measurable space monad to another by defining an
-instance of `MeasurableSpaceMonadLift`, but `MeasurableSpaceMonadLiftT` (which is the reflexive,
-transitive closure of `MeasurableSpaceMonadLift`) should be the instance used in a computation
-when lifting from one measurable space monad to another.
+Users should specify new liftings via instances of `MeasurableSpaceMonadLift`,
+`MeasurableSpaceMonadFunctor`, or `MeasurableSpaceMonadControl`. When using these liftings, one
+should generally request an instance of the corresponding class with the `T` suffix, which is the
+reflexive transitive closure of the original class.
 
 ## Main definitions
 
 * `MeasurableSpaceMonadLift`: a lifting operation between two measurable space monads.
-* `MeasurableSpaceMonadLiftT`: the reflexive, transitive lifting interface.
-* `LawfulMeasurableSpaceMonadLift`: A `Prop`-valued typeclass which asserts that the `mMonadLift`
-of a `MeasurableSpaceMonadLift` is measurable and preserves the monad operations.
-* `LawfulMeasurableSpaceMonadLiftT`: A `Prop`-valued typeclass which asserts that the `mMonadLift`
-of a `MeasurableSpaceMonadLiftT` is measurable and preserves the monad operations.
+* `MeasurableSpaceMonadLiftT`: the reflexive transitive closure of `MeasurableSpaceMonadLift`.
+* `MeasurableSpaceMonadFunctor`: lifts a transformation of actions from one measurable space
+  monad to another.
+* `MeasurableSpaceMonadFunctorT`: the reflexive transitive closure of `MeasurableSpaceMonadFunctor`.
+* `MeasurableSpaceMonadControl`: lifts higher-order operations by letting the inner monad run
+  actions from the outer monad and return their results and state.
+* `MeasurableSpaceMonadControlT`: the reflexive transitive closure of `MeasurableSpaceMonadControl`.
+* `LawfulMeasurableSpaceMonadLift`: a `Prop`-valued typeclass which asserts that the `mMonadLift`
+  of a `MeasurableSpaceMonadLift` is measurable and preserves the monad operations.
+* `LawfulMeasurableSpaceMonadLiftT`: a `Prop`-valued typeclass which asserts that the `mMonadLift`
+  of a `MeasurableSpaceMonadLiftT` is measurable and preserves the monad operations.
 -/
 
 @[expose] public section
@@ -118,6 +130,165 @@ instance {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpac
 
 @[simp] theorem mMonadLift_self {m : (α : Type u) → [MeasurableSpace α] → Type v}
     {α : Type u} [MeasurableSpace α] (x : m α) : mMonadLift x = x := rfl
+
+/--
+A way to interpret a fully polymorphic function in `m` into `n`. Such a function can be thought of
+as one that may change the effects in `m`, but can't do so based on specific values that are
+provided.
+
+Clients of `MeasurableSpaceMonadFunctor` should typically use `MeasurableSpaceMonadFunctorT`,
+which is the reflexive, transitive closure of `MeasurableSpaceMonadFunctor`. New instances should
+be defined for `MeasurableSpaceMonadFunctor`. Analogue of core's `MonadFunctor`.
+-/
+class MeasurableSpaceMonadFunctor
+    (m : semiOutParam ((α : Type u) → [MeasurableSpace α] → Type v))
+    (n : (α : Type u) → [MeasurableSpace α] → Type w) where
+  /-- Lifts a fully polymorphic transformation of `m` into `n`. -/
+  mMonadMap {α : Type u} [MeasurableSpace α] :
+    ({β : Type u} → [MeasurableSpace β] → m β → m β) → n α → n α
+
+/--
+A way to interpret a fully polymorphic function in `m` into `n`. Such a function can be thought of
+as one that may change the effects in `m`, but can't do so based on specific values that are
+provided.
+
+This is the reflexive, transitive closure of `MeasurableSpaceMonadFunctor`. It automatically
+chains together `MeasurableSpaceMonadFunctor` instances as needed. Clients should typically use
+`MeasurableSpaceMonadFunctorT`. New instances should be defined for `MeasurableSpaceMonadFunctor`.
+Analogue of core's `MonadFunctorT`.
+-/
+class MeasurableSpaceMonadFunctorT
+    (m : (α : Type u) → [MeasurableSpace α] → Type v)
+    (n : (α : Type u) → [MeasurableSpace α] → Type w) where
+  /-- Lifts a fully polymorphic transformation of `m` into `n`. -/
+  mMonadMap {α : Type u} [MeasurableSpace α] :
+    ({β : Type u} → [MeasurableSpace β] → m β → m β) → n α → n α
+
+export MeasurableSpaceMonadFunctorT (mMonadMap)
+
+@[always_inline]
+instance (m n o) [MeasurableSpaceMonadFunctor n o] [MeasurableSpaceMonadFunctorT m n] :
+    MeasurableSpaceMonadFunctorT m o where
+  mMonadMap f := MeasurableSpaceMonadFunctor.mMonadMap (m := n) (mMonadMap (m := m) f)
+
+instance measurableSpaceMonadFunctorRefl (m) : MeasurableSpaceMonadFunctorT m m where
+  mMonadMap f := f
+
+@[simp, grind =] theorem mMonadMap_refl {m : (α : Type u) → [MeasurableSpace α] → Type v}
+    {α : Type u} [MeasurableSpace α] (f : ∀ {β}, [MeasurableSpace β] → m β → m β) :
+    mMonadMap @f = @f α _ := rfl
+
+/--
+A way to lift a computation from one measurable space monad to another while providing the lifted
+computation with a means of interpreting computations from the outer monad. This provides a means
+of lifting higher-order operations automatically.
+
+Clients should typically use `mControl` or `mControlAt`, which request an instance of
+`MeasurableSpaceMonadControlT`, the reflexive, transitive closure of `MeasurableSpaceMonadControl`.
+New instances should be defined for `MeasurableSpaceMonadControl` itself.
+Analogue of core's `MonadControl`.
+-/
+class MeasurableSpaceMonadControl
+    (m : semiOutParam ((α : Type u) → [MeasurableSpace α] → Type v))
+    (n : (α : Type u) → [MeasurableSpace α] → Type w) where
+  /-- A type that can be used to reconstruct both a returned value and any state used by the
+  outer monad. -/
+  mStM : Type u → Type u
+  /-- The measurable space on the returned value and state. -/
+  [instMeasurableSpace : ∀ α, [MeasurableSpace α] → MeasurableSpace (mStM α)]
+  /-- Lifts an action from the inner monad `m` to the outer monad `n`. The inner monad has access
+  to a reverse lifting operator that can run an `n` action, returning a value and state together. -/
+  mLiftWith {α : Type u} [MeasurableSpace α] :
+    (({β : Type u} → [MeasurableSpace β] → n β → m (mStM β)) → m α) → n α
+  /-- Lifts an action that returns a state and a value in the inner monad to an action in the
+  outer monad. The extra state information is used to restore the results of effects from the
+  reverse lift passed to `mLiftWith`'s parameter. -/
+  mRestoreM {α : Type u} [MeasurableSpace α] : m (mStM α) → n α
+
+attribute [reducible] MeasurableSpaceMonadControl.mStM
+attribute [instance_reducible, instance] MeasurableSpaceMonadControl.instMeasurableSpace
+
+/--
+A way to lift a computation from one measurable space monad to another while providing the lifted
+computation with a means of interpreting computations from the outer monad. This provides a means
+of lifting higher-order operations automatically.
+
+Clients should typically use `mControl` or `mControlAt`, which request an instance of
+`MeasurableSpaceMonadControlT`, the reflexive, transitive closure of `MeasurableSpaceMonadControl`.
+New instances should be defined for `MeasurableSpaceMonadControl` itself.
+Analogue of core's `MonadControlT`.
+-/
+class MeasurableSpaceMonadControlT
+    (m : (α : Type u) → [MeasurableSpace α] → Type v)
+    (n : (α : Type u) → [MeasurableSpace α] → Type w) where
+  /-- A type that can be used to reconstruct both a returned value and any state used by the
+  outer monad. -/
+  mStM : Type u → Type u
+  /-- The measurable space on the returned value and state. -/
+  [instMeasurableSpace : ∀ α, [MeasurableSpace α] → MeasurableSpace (mStM α)]
+  /-- Lifts an action from the inner monad `m` to the outer monad `n`. The inner monad has access
+  to a reverse lifting operator that can run an `n` action, returning a value and state together. -/
+  mLiftWith {α : Type u} [MeasurableSpace α] :
+    (({β : Type u} → [MeasurableSpace β] → n β → m (mStM β)) → m α) → n α
+  /-- Lifts an action that returns a state and a value in the inner monad to an action in the
+  outer monad. The extra state information is used to restore the results of effects from the
+  reverse lift passed to `mLiftWith`'s parameter. -/
+  mRestoreM {α : Type u} [MeasurableSpace α] : mStM α → n α
+
+attribute [reducible] MeasurableSpaceMonadControlT.mStM
+attribute [instance_reducible, instance] MeasurableSpaceMonadControlT.instMeasurableSpace
+
+export MeasurableSpaceMonadControlT (mStM mLiftWith mRestoreM)
+
+@[always_inline]
+instance (m n o) [MeasurableSpaceMonadControl n o] [MeasurableSpaceMonadControlT m n] :
+    MeasurableSpaceMonadControlT m o where
+  mStM α := mStM m n (MeasurableSpaceMonadControl.mStM n o α)
+  instMeasurableSpace α :=
+    MeasurableSpaceMonadControlT.instMeasurableSpace (m := m) (n := n)
+      (MeasurableSpaceMonadControl.mStM n o α)
+  mLiftWith f := MeasurableSpaceMonadControl.mLiftWith fun x₂ ↦ mLiftWith fun x₁ ↦ f (x₁ ∘ x₂)
+  mRestoreM := MeasurableSpaceMonadControl.mRestoreM ∘ mRestoreM
+
+instance (m : (α : Type u) → [MeasurableSpace α] → Type v) [MeasurableSpacePure m] :
+    MeasurableSpaceMonadControlT m m where
+  mStM α := α
+  instMeasurableSpace _ := inferInstance
+  mLiftWith f := f fun x ↦ x
+  mRestoreM x := mPure x
+
+/--
+Lifts an operation from an inner measurable space monad to an outer measurable space monad,
+providing it with a reverse lifting operator that allows outer monad computations to be run in
+the inner monad. The lifted operation must return the extra information needed to reconstruct
+the reverse lift's effects in the outer monad. This information is determined by `mStM`.
+
+This function takes the inner monad as an explicit parameter. Use `mControl` to infer the monad.
+Analogue of core's `controlAt`.
+-/
+@[always_inline, inline]
+def mControlAt (m : (α : Type u) → [MeasurableSpace α] → Type v)
+    {n : (α : Type u) → [MeasurableSpace α] → Type w} [MeasurableSpaceMonadControlT m n]
+    [MeasurableSpaceBind n] {α : Type u} [MeasurableSpace α]
+    (f : ({β : Type u} → [MeasurableSpace β] → n β → m (mStM m n β)) → m (mStM m n α)) : n α :=
+  mLiftWith f >>=ₘ mRestoreM
+
+/--
+Lifts an operation from an inner measurable space monad to an outer measurable space monad,
+providing it with a reverse lifting operator that allows outer monad computations to be run in
+the inner monad. The lifted operation must return the extra information needed to reconstruct
+the reverse lift's effects in the outer monad. This information is determined by `mStM`.
+
+This function takes the inner monad as an implicit parameter. Use `mControlAt` to specify it
+explicitly.
+Analogue of core's `control`.
+-/
+@[always_inline, inline]
+def mControl {m : (α : Type u) → [MeasurableSpace α] → Type v}
+    {n : (α : Type u) → [MeasurableSpace α] → Type w} [MeasurableSpaceMonadControlT m n]
+    [MeasurableSpaceBind n] {α : Type u} [MeasurableSpace α]
+    (f : ({β : Type u} → [MeasurableSpace β] → n β → m (mStM m n β)) → m (mStM m n α)) : n α :=
+  mControlAt m f
 
 section Lawful
 

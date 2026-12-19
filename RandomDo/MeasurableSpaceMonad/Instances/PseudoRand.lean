@@ -73,9 +73,29 @@ variable {tag : Type} {σ : Type w} [MeasurableSpace σ]
 instance [MeasurableSpaceMonad m] : MeasurableSpaceMonad (PseudoRandT tag σ m) :=
   inferInstanceAs (MeasurableSpaceMonad (MStateT (ULift.{u} σ) m))
 
+instance : MeasurableSpaceMonadFunctor m (PseudoRandT tag σ m) :=
+  inferInstanceAs (MeasurableSpaceMonadFunctor m (MStateT (ULift.{u} σ) m))
+
 instance (ε) [MeasurableSpaceMonadExceptOf ε (MStateT (ULift.{u} σ) m)] :
     MeasurableSpaceMonadExceptOf ε (PseudoRandT tag σ m) :=
   inferInstanceAs (MeasurableSpaceMonadExceptOf ε (MStateT (ULift.{u} σ) m))
+
+instance [MeasurableSpaceMonad m] : MeasurableSpaceMonadControl m (PseudoRandT tag σ m) :=
+  inferInstanceAs (MeasurableSpaceMonadControl m (MStateT (ULift.{u} σ) m))
+
+instance [MeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m)] :
+    MeasurableSpaceMonadAttach (PseudoRandT tag σ m) :=
+  inferInstanceAs (MeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m))
+
+instance [MeasurableSpaceMonad m] [MeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m)]
+    [WeaklyLawfulMeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m)] :
+    WeaklyLawfulMeasurableSpaceMonadAttach (PseudoRandT tag σ m) :=
+  inferInstanceAs (WeaklyLawfulMeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m))
+
+instance [MeasurableSpaceMonad m] [MeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m)]
+    [LawfulMeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m)] :
+    LawfulMeasurableSpaceMonadAttach (PseudoRandT tag σ m) :=
+  inferInstanceAs (LawfulMeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m))
 
 instance [MeasurableSpaceLoop (MStateT (ULift.{u} σ) m)] :
     MeasurableSpaceLoop (PseudoRandT tag σ m) :=
