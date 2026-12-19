@@ -216,11 +216,11 @@ variable {m : (α : Type u) → [MeasurableSpace α] → Type v} {α β : Type u
 
 @[simp, grind =] theorem MId.mPure_run (x : MId α) : mPure x.run = x := rfl
 
-theorem MeasurableSpaceBind.bind_congr [MeasurableSpaceBind m] {x : m α} {f g : α → m β}
+theorem MeasurableSpaceBind.mBind_congr [MeasurableSpaceBind m] {x : m α} {f g : α → m β}
     (h : ∀ a, f a = g a) : x >>=ₘ f = x >>=ₘ g := by
   simp [funext h]
 
-theorem MeasurableSpaceFunctor.map_congr [MeasurableSpaceFunctor m] {x : m α} {f g : α → β}
+theorem MeasurableSpaceFunctor.mMap_congr [MeasurableSpaceFunctor m] {x : m α} {f g : α → β}
     (h : ∀ a, f a = g a) : (f <$>ₘ x : m β) = g <$>ₘ x := by
   simp [funext h]
 

@@ -46,7 +46,8 @@ variable {α : Type u₁} {β : Type u₂}
   {m : (α : Type u₂) → [MeasurableSpace α] → Type v}
   {Pred : Type uₚ} {EPred : Type uₑ}
   [MeasurableSpaceMonad m] [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
-  [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred] [WPMeasurableSpaceMonad m Pred EPred]
+  [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.CompleteLattice EPred]
+  [WPMeasurableSpaceMonad m Pred EPred]
   [MeasurableSpace β]
 
 @[spec] theorem Spec.mForIn'_list
@@ -171,7 +172,8 @@ open MeasureTheory.Internal Std.Internal
 
 variable {EPred : Type (max u₁ u₂)}
   [MeasurableSpaceMonad m] [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
-  [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred] [WPMeasurableSpaceMonad m Pred EPred]
+  [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.CompleteLattice EPred]
+  [WPMeasurableSpaceMonad m Pred EPred]
 
 @[spec] theorem Spec.mForInPure {ρ : Type w} [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α]
     [PureMeasurableSpaceForIn m ρ α]
@@ -229,7 +231,7 @@ variable {α : Type*}
 
 /-- The exit assertion of a loop with no `break`. -/
 @[simp, vcgen_simp]
-noncomputable def returned {Pred : Type*} [Assertion Pred]
+noncomputable def returned {Pred : Type*} [Lean.Order.CompleteLattice Pred]
     (r : Option α) (post : α → Pred) : Pred :=
   r.elim bot post
 
@@ -240,12 +242,12 @@ theorem returned_iff (r : Option α) (post : α → Prop) :
 
 @[fun_prop]
 theorem measurable_returned {Pred : Type*} [MeasurableSpace α] [MeasurableSpace Pred]
-    [Assertion Pred] {post : α → Pred} (hpost : Measurable post) :
+    [Lean.Order.CompleteLattice Pred] {post : α → Pred} (hpost : Measurable post) :
     Measurable (fun r ↦ returned r post) :=
   measurable_option_elim _ hpost
 
 /-- An invariant for a `repeat` loop whose only exit is an early `return`. -/
-noncomputable abbrev withEarlyReturn {σ Pred : Type*} [Assertion Pred]
+noncomputable abbrev withEarlyReturn {σ Pred : Type*} [Lean.Order.CompleteLattice Pred]
     (onContinue : σ → Pred) (onReturn : α → Pred) : WhileInvariant (Option α × σ) Pred :=
   fun stopped (r, s) ↦
     if stopped then returned r onReturn else onContinue s
@@ -304,7 +306,7 @@ variable {α β : Type u} {m : (γ : Type u) → [MeasurableSpace γ] → Type v
   {Pred : Type uₚ} {EPred : Type uₑ}
   [MeasurableSpace α] [MeasurableSpace β] [MeasurableSpaceMonad m]
   [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-  [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred]
+  [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.CompleteLattice EPred]
   [WPMeasurableSpaceMonad m Pred EPred]
 
 theorem Spec.repeatM_of_eq

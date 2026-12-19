@@ -27,7 +27,7 @@ public import Std.WP.Gadget.Assert
 
 This file defines the `WPMeasurableSpaceMonad` class which provides an API for defining and
 using (monadic) weakest preconditions for measurable space monads. It is the analogue
-of core Lean's `WPMonad`.
+of core Lean's `MonadicWP` together with `MonadicWP.IsLaxDistrib`.
 -/
 
 @[expose] public section
@@ -38,7 +38,8 @@ universe u v w w'
 
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v}
   [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-  {Pred : Type w} {EPred : Type w'} [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred]
+  {Pred : Type w} {EPred : Type w'}
+  [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.CompleteLattice EPred]
   {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
   {pre : Pred} {epost : EPred}
 
@@ -46,11 +47,11 @@ namespace MeasureTheory
 
 /-- Weakest precondition measurable space monad: A measurable space monad `m` whose weakest
 precondition interpretation is sound for `mPure` and `mBind`.
-Analogue of core Lean's `Std.WP.WPMonad`. -/
+Analogue of core Lean's `Std.WP.MonadicWP` and `Std.WP.MonadicWP.IsLaxDistrib`. -/
 class WPMeasurableSpaceMonad (m : (α : Type u) → [MeasurableSpace α] → Type v)
     (Pred : outParam (Type w)) (EPred : outParam (Type w'))
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
-    [Assertion Pred] [MeasurableSpace Pred] [Assertion EPred]
+    [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.CompleteLattice EPred]
     extends LawfulMeasurableSpaceMonad m where
   /-- The weakest precondition interpretation of `m` at every measurable result type. -/
   toWP : ∀ α, [MeasurableSpace α] → WP (m α) α Pred EPred
@@ -78,8 +79,8 @@ instance : WPMeasurableSpaceMonad MId Prop EStack⟨⟩ where
   measurable_wp hpost _ := by
     simp only [WP.wp, WP.trans, PredTrans.apply_mk]
     exact hpost
-  mPure_le_wp_mPure a post epost _ := WPMonad.pure_le_wp_pure (m := Id) a post epost
-  mBind_le_wp_mBind x f post epost _ _ := WPMonad.bind_le_wp_bind (m := Id) x f post epost
+  mPure_le_wp_mPure a post epost _ := MonadicWP.le_wp_pure (m := Id) a post epost
+  mBind_le_wp_mBind x f post epost _ _ := MonadicWP.wp_wp_le_wp_bind (m := Id) x f post epost
 
 /-- A monadic `WP` interpretation is sourced from the monad's `WPMeasurableSpaceMonad` instance.
 Low priority so a program type with a bespoke `WP` (e.g. a non-monadic one) is preferred. -/
@@ -95,7 +96,7 @@ theorem WPMeasurableSpaceMonad.mMap_le_wp_mMap [WPMeasurableSpaceMonad m Pred EP
   rw [← mBind_mPure_comp hf]
   apply PartialOrder.rel_trans; rotate_left
   · exact mBind_le_wp_mBind x (mPure <| f ·) post epost (by fun_prop) hpost
-  apply WP.wp_monotone_post
+  apply WP.wp_mono_post
   intro a; exact mPure_le_wp_mPure (f a) post epost hpost
 
 end MeasureTheory
@@ -114,7 +115,7 @@ theorem mBind {post : β → Pred} (x : m α) (f : α → m β) (mid : α → Pr
     Triple (x >>=ₘ f) pre post epost :=
   ⟨PartialOrder.rel_trans hx.le_wp
     (PartialOrder.rel_trans
-      (WP.wp_monotone_post (x := x) (post := mid) fun a ↦ (hf a).le_wp)
+      (WP.wp_mono_post (x := x) (post := mid) fun a ↦ (hf a).le_wp)
       (WPMeasurableSpaceMonad.mBind_le_wp_mBind x f post epost hf_meas hpost))⟩
 
 theorem mMap {post : β → Pred} (f : α → β) (x : m α)
