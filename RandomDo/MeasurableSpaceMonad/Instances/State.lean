@@ -128,24 +128,24 @@ variable [MeasurableSpaceMonad m]
 Returns the given value without modifying the state. Typically used via `MeasurableSpacePure.mPure`.
 Analogue of core's `StateT.pure`.
 -/
-@[always_inline, inline] protected def pure (a : α) : MStateT σ m α :=
+@[always_inline, inline] protected def mPure (a : α) : MStateT σ m α :=
   fun s ↦ mPure (a, s)
 
 /-- Sequences two actions. Typically used via the `>>=ₘ` operator.
 Analogue of core's `StateT.bind`. -/
-@[always_inline, inline] protected def bind (x : MStateT σ m α) (f : α → MStateT σ m β) :
+@[always_inline, inline] protected def mBind (x : MStateT σ m α) (f : α → MStateT σ m β) :
     MStateT σ m β :=
   fun s ↦ x s >>=ₘ fun (a, s) ↦ f a s
 
 /-- Modifies the value returned by a computation. Typically used via the `<$>ₘ` operator.
 Analogue of core's `StateT.map`. -/
-@[always_inline, inline] protected def map (f : α → β) (x : MStateT σ m α) : MStateT σ m β :=
+@[always_inline, inline] protected def mMap (f : α → β) (x : MStateT σ m α) : MStateT σ m β :=
   fun s ↦ x s >>=ₘ fun (a, s) ↦ mPure (f a, s)
 
 @[always_inline] instance : MeasurableSpaceMonad (MStateT σ m) where
-  mPure := MStateT.pure
-  mBind := MStateT.bind
-  mMap := MStateT.map
+  mPure := MStateT.mPure
+  mBind := MStateT.mBind
+  mMap := MStateT.mMap
 
 /--
 Retrieves the current value of the monad's mutable state.
