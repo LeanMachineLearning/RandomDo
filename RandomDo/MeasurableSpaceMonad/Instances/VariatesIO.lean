@@ -30,12 +30,15 @@ it can throw errors on invalid inputs.
 
 open Variates MeasureTheory
 
+instance PCG64.instMeasurableSpace : MeasurableSpace PCG64 := ⊤
+
 /-- The tag of the samplers of `Variates`. Other samplers on a PCG-64 generator would use another
 tag, so that their instances do not conflict with those of `VariatesIO`. -/
 inductive VariatesTag
 
 /-- The pseudorandom monad with the samplers of `Variates`, on a PCG-64 generator and over `IO`. -/
-abbrev VariatesIO : (α : Type) → [MeasurableSpace α] → Type := PseudoRandT VariatesTag PCG64 IO
+abbrev VariatesIO : (α : Type) → [MeasurableSpace α] → Type :=
+  PseudoRandT VariatesTag PCG64 (Monad.toMeasurableSpaceMonad IO)
 
 /-- Run `prog` with a PCG-64 generator initialized from `seed`. -/
 def VariatesIO.runWith {α : Type} [MeasurableSpace α] (prog : VariatesIO α) (seed : ℕ) : IO α :=

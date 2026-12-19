@@ -43,7 +43,7 @@ private def visit (xs : ρ) (record : Nat → m PUnit) : m (Nat × Nat) := rdo
 -- `record x` appends `x` to the list used as the `PseudoRandM` state. The tests start with `[]`
 -- so the final list shows which calls to `record` ran and in what order.
 private def record (x : Nat) : PseudoRandM TestTag (List Nat) PUnit :=
-  PseudoRandT.ofState fun s ↦ (⟨⟩, s ++ [x])
+  .mk fun s ↦ (⟨⟩, s ++ [x])
 
 -- This checks that the list loop visits each element once in order and preserves updates
 -- to both mutable variables: the digits become 123 and the count becomes 3.
@@ -182,7 +182,7 @@ private def whileLoop (n : Nat) : MId Nat := rdo
 
 -- Starting at 0, this draw returns `some 0`, `some 1`, `some 2`, then `none`.
 private def nextOption : PseudoRandM TestTag Nat (Option Nat) :=
-  PseudoRandT.ofState fun s ↦ (if s < 3 then some s else none, s + 1)
+  .mk fun s ↦ (if s < 3 then some s else none, s + 1)
 
 private def whileLet : PseudoRandM TestTag Nat Nat := rdo
   let mut total := 0
