@@ -9,6 +9,7 @@ public import RandomDo.Utils.MeasureTheory.Measure.GiryMonad
 public import RandomDo.MeasurableSpaceMonad.ForIn
 
 import RandomDo.RDo.Core
+import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 
 /-!
 # The measurable space monad `Measure`
@@ -20,8 +21,8 @@ which gives a `Measure` interpretation for unbounded loops (`while` or `repeat` 
 
 ## Main definitions
 
-* `Measure.loop`: the measure of the output of loop runs that terminate
-(used to define the `MeasurableSpaceLoop` instance for `Measure`).
+* `Measure.repeatMExit`: the measure of the results of `mRepeatM` at a given step.
+* `Measure.loop`: the measure of the output of loop runs that terminate.
 * `Measure.loopExit`: the measure of the output of loop runs exiting at a given step.
 * `Measure.loopUpTo`: the measure of the output of loop runs exiting within a given number of steps.
 * `Measure.loopContinue`: the measure of loop states still continuing after a finite number of
@@ -29,11 +30,10 @@ steps.
 
 ## Implementation details
 
-The `MeasurableSpaceLoop` instance for `Measure` is defined with `Measure.loop` which is the
-measure of the output of loop runs that terminate. This means that it is always defined, but
-in a probabilistic interpretation (where each step is a probability measure) the total mass
-of the resulting measure is the probability that the loop terminates, and the complement is the
-probability that the loop does not terminate.
+The `MeasurableSpaceLoop` instance for `Measure` defines `mRepeatM` by summing the measures
+of the results at each possible exit time. For `while` and `repeat` this gives `Measure.loop`.
+When each step is a probability measure, the total mass of the resulting measure is the
+probability that the loop terminates, and the complement is the probability that it does not.
 
 ## References
 
@@ -82,6 +82,51 @@ instance {α : Type*} [MeasurableSpace α] (a : α) : IsProbabilityMeasure (mPur
 
 namespace Measure
 
+section
+
+variable {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+
+/-- The measure of the results of `mRepeatM f` after exactly `n` continuations. -/
+noncomputable def repeatMExit (f : α → Measure (α ⊕ β)) : ℕ → α → Measure β
+  | 0 => fun a ↦ rdo
+      match ← f a with
+      | .inl _ => 0
+      | .inr b => return b
+  | n + 1 => fun a ↦ rdo
+      match ← f a with
+      | .inl a' => repeatMExit f n a'
+      | .inr _ => 0
+
+@[fun_prop] theorem measurable_repeatMExit {f : α → Measure (α ⊕ β)} (hf : Measurable f)
+    (n : ℕ) : Measurable (repeatMExit f n) := by
+  induction n with
+  | zero => unfold repeatMExit; fun_prop
+  | succ n ih => unfold repeatMExit; fun_prop
+
+noncomputable instance : MeasurableSpaceLoop Measure where
+  mRepeatM f a := sum fun n ↦ repeatMExit f n a
+
+variable [Nonempty β]
+
+theorem mRepeatM_eq_sum (f : α → Measure (α ⊕ β)) (a : α) :
+    mRepeatM f a = sum fun n ↦ repeatMExit f n a := rfl
+
+@[fun_prop] theorem measurable_mRepeatM {f : α → Measure (α ⊕ β)} (hf : Measurable f) :
+    Measurable (mRepeatM f) :=
+  measurable_sum.comp (Measurable.of_eval fun n ↦ measurable_repeatMExit hf n)
+
+instance : LawfulMeasurableSpaceLoop Measure where
+  mRepeatM_eq hf a := by
+    ext s hs
+    rw [mRepeatM_eq_sum, Measure.sum_apply _ hs, tsum_eq_zero_add' CompleteLattice.summable]
+    simp only [repeatMExit, mBind, mPure]
+    simp (disch := fun_prop (maxTransitionDepth := 2)) only [bind_apply hs]
+    rw [← lintegral_tsum (by fun_prop (maxTransitionDepth := 2)),
+      ← lintegral_add_left (by fun_prop)]
+    exact lintegral_congr fun t ↦ by cases t <;> simp [mRepeatM_eq_sum, hs]
+
+end
+
 variable {α β : Type*} [MeasurableSpace α]
 
 @[simp] theorem lintegral_forInStep_elim
@@ -91,26 +136,33 @@ variable {α β : Type*} [MeasurableSpace α]
   cases t <;> rfl
 
 /-- The measure of the output of loop runs exiting at step `n + 1`. -/
-noncomputable def loopExit (f : α → Measure (ForInStep α)) : ℕ → α → Measure α
-  | 0 => fun b ↦ rdo
-      match ← f b with
-      | .done b' => return b'
-      | .yield _ => 0
-  | n + 1 => fun b ↦ rdo
-      match ← f b with
+noncomputable def loopExit (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) : Measure α :=
+  repeatMExit (Lean.Loop.mForIn.step f) n b
+
+theorem loopExit_zero (f : α → Measure (ForInStep α)) (b : α) :
+    loopExit f 0 b = f b >>=ₘ fun
+      | .done b' => mPure b'
+      | .yield _ => 0 := by
+  simp only [loopExit, repeatMExit]
+  rw [Lean.Loop.mForIn.step_mBind _ _ (by fun_prop)]
+  rfl
+
+theorem loopExit_succ {f : α → Measure (ForInStep α)} (hf : Measurable f) (n : ℕ) (b : α) :
+    loopExit f (n + 1) b = f b >>=ₘ fun
       | .done _ => 0
-      | .yield b' => loopExit f n b'
+      | .yield b' => loopExit f n b' := by
+  simp only [loopExit, repeatMExit]
+  rw [Lean.Loop.mForIn.step_mBind _ _ (by fun_prop)]
+  rfl
 
 @[fun_prop] theorem measurable_loopExit {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (n : ℕ) : Measurable (loopExit f n) := by
-  induction n with
-  | zero => unfold loopExit; fun_prop
-  | succ n ih => unfold loopExit; fun_prop
+    (n : ℕ) : Measurable (loopExit f n) :=
+  measurable_repeatMExit (measurable_mForIn_step hf) n
 
 theorem lintegral_loopExit_zero (f : α → Measure (ForInStep α)) (b : α)
     {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
     ∫⁻ a, Q a ∂loopExit f 0 b = ∫⁻ t, ForInStep.elim Q 0 t ∂f b := by
-  dsimp [loopExit, mBind]
+  simp only [loopExit_zero, mBind, mPure]
   rw [lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
   exact lintegral_congr fun t ↦ by cases t <;> simp [lintegral_dirac' _ hQ]
 
@@ -118,16 +170,13 @@ theorem lintegral_loopExit_succ {f : α → Measure (ForInStep α)} (hf : Measur
     (n : ℕ) (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
     ∫⁻ a, Q a ∂loopExit f (n + 1) b =
       ∫⁻ t, ForInStep.elim 0 (fun a ↦ ∫⁻ x, Q x ∂loopExit f n a) t ∂f b := by
-  dsimp [loopExit, mBind]
+  simp only [loopExit_succ hf, mBind]
   rw [lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
   exact lintegral_congr fun t ↦ by cases t <;> simp
 
 /-- Run a measure-valued loop, summing the contributions of all finite exit times. -/
 noncomputable def loop (f : α → Measure (ForInStep α)) (b : α) : Measure α :=
   sum fun n ↦ loopExit f n b
-
-noncomputable instance : MeasurableSpaceLoop Measure where
-  mForIn _ b f := loop (f ()) b
 
 theorem mForIn_eq_loop (l : Lean.Loop) (b : α) (f : Unit → α → Measure (ForInStep α)) :
     mForIn l b f = loop (f ()) b := rfl
@@ -136,27 +185,21 @@ theorem mForIn_eq_loop (l : Lean.Loop) (b : α) (f : Unit → α → Measure (Fo
     Measurable (loop f) := by
   fun_prop [loop]
 
-theorem lintegral_loop {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
-    ∫⁻ a, Q a ∂loop f b =
-      ∫⁻ t, ForInStep.elim Q (fun a ↦ ∫⁻ x, Q x ∂loop f a) t ∂f b := by
-  rw [loop, lintegral_sum_measure, tsum_eq_zero_add' CompleteLattice.summable]
-  simp only [lintegral_loopExit_zero _ _ hQ, lintegral_loopExit_succ hf _ _ hQ]
-  rw [← lintegral_tsum (by fun_prop), ← lintegral_add_left (by fun_prop)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp [loop, lintegral_sum_measure]
-
 theorem loop_eq {f : α → Measure (ForInStep α)} (hf : Measurable f) (b : α) :
     loop f b = (rdo
       match ← f b with
       | .done b' => return b'
-      | .yield b' => loop f b') := by
-  simp only [mBind, mPure]
-  refine ext_of_lintegral _ fun Q hQ ↦ ?_
-  rw [lintegral_loop hf b hQ, lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp [lintegral_dirac' _ hQ]
+      | .yield b' => loop f b') :=
+  LawfulMeasurableSpaceLoop.mForIn_eq Lean.Loop.mk b f hf (measurable_loop hf)
 
-instance : LawfulMeasurableSpaceLoop Measure where
-  mForIn_eq _ b _ hf := loop_eq hf b
+theorem lintegral_loop {f : α → Measure (ForInStep α)} (hf : Measurable f)
+    (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
+    ∫⁻ a, Q a ∂loop f b =
+      ∫⁻ t, ForInStep.elim Q (fun a ↦ ∫⁻ x, Q x ∂loop f a) t ∂f b := by
+  rw [loop_eq hf]
+  simp only [mBind, mPure]
+  rw [lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
+  exact lintegral_congr fun t ↦ by cases t <;> simp [lintegral_dirac' _ hQ]
 
 /-- The measure of the output of loop runs exiting within the first `n` steps. -/
 noncomputable def loopUpTo (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) : Measure α :=
@@ -195,7 +238,7 @@ theorem loopUpTo_succ {f : α → Measure (ForInStep α)} (hf : Measurable f)
       | .done a => dirac a
       | .yield a => loopUpTo f n a) := by
   ext s hs
-  simp only [loopUpTo_apply, Finset.sum_range_succ', loopExit, mBind, mPure]
+  simp only [loopUpTo_apply, Finset.sum_range_succ', loopExit_zero, loopExit_succ hf, mBind, mPure]
   simp (disch := fun_prop (maxTransitionDepth := 2)) only [bind_apply hs]
   rw [← lintegral_finsetSum _ (by fun_prop), ← lintegral_add_left (by fun_prop)]
   exact lintegral_congr fun t ↦ by cases t <;> simp [loopUpTo_apply, hs]
