@@ -178,13 +178,14 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
         [← `(tactic| first | $setOf:tactic | measurability), self, self]) ++
       (← Rule.ofLemmas ``Break.runK [``Measurable.breakRunK] [self, self, self]) ++
       splitMatch.map ({ appliesTo := isMatcher, step := ·, rest := self }) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.forInList,
-        ``Measurable.forInArray, ``Measurable.forInVector, ``Measurable.forInLoop]
+      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.mForIn_list,
+        ``Measurable.mForIn_array, ``Measurable.mForIn_vector, ``Measurable.mForIn_loop]
         [self, self, finite]) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.forInList_comp,
-        ``Measurable.forInArray_comp, ``Measurable.forInVector_comp] [self, self, self, finite]) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' [``Measurable.forInList',
-        ``Measurable.forInArray', ``Measurable.forInVector'] [self, self, finite])
+      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.mForIn_list_comp,
+        ``Measurable.mForIn_array_comp, ``Measurable.mForIn_vector_comp]
+        [self, self, self, finite]) ++
+      (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' [``Measurable.mForIn'_list,
+        ``Measurable.mForIn'_array, ``Measurable.mForIn'_vector] [self, self, finite])
     leaf := ← `(tactic| first
       | fun_prop (disch := first | $setOf:tactic | ($finite:tactic; done) | measurability) [$ids,*]
       | exact measurable_of_countable _) }
