@@ -161,12 +161,13 @@ private lemma loopExit_state {g : γ → σ → Measure (ForInStep σ)}
     Measurable fun p : γ × σ ↦ Measure.loopExit (g p.1) n p.2 := by
   induction n with
   | zero =>
-    unfold Measure.loopExit
+    simp only [Measure.loopExit_zero]
     refine Measurable.mBind hg (fun p ↦ hfin p.1 p.2) ?_
     exact loop_step (done := fun _ b ↦ mPure b) (yield := fun _ _ ↦ 0) (by fun_prop)
       measurable_const (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
   | succ n ih =>
-    unfold Measure.loopExit
+    have h (c : γ) : Measurable (g c) := hg.comp (measurable_const.prodMk measurable_id)
+    simp only [fun c ↦ Measure.loopExit_succ (h c)]
     refine Measurable.mBind hg (fun p ↦ hfin p.1 p.2) ?_
     exact loop_step (done := fun _ _ ↦ 0) (yield := fun q b ↦ Measure.loopExit (g q.1) n b)
       measurable_const (ih.comp (f := fun q : (γ × σ) × σ ↦ (q.1.1, q.2)) (by fun_prop))

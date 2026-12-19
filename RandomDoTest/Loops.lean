@@ -245,8 +245,8 @@ private theorem sampleUntilFalse_eq_zero : sampleUntilTrue (dirac false) = 0 := 
   simp (disch := fun_prop) only [dirac_bind, Bool.false_eq_true, ite_false]
   have h (n : Nat) : loopExit (fun _ : Bool ↦ dirac (.yield false)) n false = 0 := by
     induction n with
-    | zero => simp (disch := fun_prop) [loopExit, mBind, mPure]
-    | succ n ih => simp (disch := fun_prop) [loopExit, mBind, ih]
+    | zero => simp (disch := fun_prop) [loopExit_zero, mBind, mPure]
+    | succ n ih => simp (disch := fun_prop) [loopExit_succ, mBind, ih]
   simp [loop, h]
 
 private noncomputable def sampleOnceThenRepeat : Measure Bool := rdo

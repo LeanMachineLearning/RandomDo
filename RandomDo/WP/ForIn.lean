@@ -3,9 +3,9 @@ Copyright (c) 2026 David Ledvinka. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: David Ledvinka, Gaëtan Serré
 
-This file contains code copied from Lean 4 (https://github.com/leanprover/lean4, v4.37.0-rc1) and
-modified to work with measurable space monads. The original code is in the following files of the
-`src` directory of Lean 4, with the notices below:
+This file contains code copied from Lean 4 (https://github.com/leanprover/lean4, v4.37.0-rc1
+and v4.38.0-rc1) and modified to work with measurable space monads. The original code is in the
+following files of the `src` directory of Lean 4, with the notices below:
 * `Std/WP/Gadget/ForIn.lean`
 * `Std/WP/Triple/SpecLemmas.lean`
 
@@ -268,7 +268,7 @@ Analogue of core Lean's `Std.WP.Gadget.forInLoopWithInvariant`. -/
 @[inline, nolint unusedArguments]
 def mForInLoopWithInvariant {β : Type u}
     {m : (α : Type u) → [MeasurableSpace α] → Type v} {Pred : Type uₚ}
-    [MeasurableSpace β] [MeasurableSpaceLoop m]
+    [MeasurableSpace β] [MeasurableSpaceMonad m] [MeasurableSpaceLoop m]
     (l : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β))
     (inv : WhileInvariant β Pred) : m β :=
   mForIn l init f
@@ -282,7 +282,7 @@ Analogue of core Lean's `Std.WP.Gadget.forInLoopWithVariant`. -/
 @[inline, nolint unusedArguments]
 def mForInLoopWithVariant {β : Type u}
     {m : (α : Type u) → [MeasurableSpace α] → Type v} {Fun : Type}
-    [MeasurableSpace β] [MeasurableSpaceLoop m]
+    [MeasurableSpace β] [MeasurableSpaceMonad m] [MeasurableSpaceLoop m]
     (l : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β))
     (var : β → Fun) : m β :=
   mForIn l init f
@@ -297,7 +297,7 @@ Analogue of core Lean's `Std.WP.Gadget.forInLoopWithInvariantAndVariant`. -/
 @[inline, nolint unusedArguments]
 def mForInLoopWithInvariantAndVariant {β : Type u}
     {m : (α : Type u) → [MeasurableSpace α] → Type v} {Pred : Type uₚ}
-    {Fun : Type} [MeasurableSpace β] [MeasurableSpaceLoop m]
+    {Fun : Type} [MeasurableSpace β] [MeasurableSpaceMonad m] [MeasurableSpaceLoop m]
     (l : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β))
     (inv : WhileInvariant β Pred) (var : β → Fun) : m β :=
   mForIn l init f
@@ -309,25 +309,22 @@ variable {α β : Type u} {m : (γ : Type u) → [MeasurableSpace γ] → Type v
   [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [Lean.Order.CompleteLattice EPred]
   [WPMeasurableSpaceMonad m Pred EPred]
 
-theorem Spec.repeatM_of_eq
-    {init : α} {f : α → m (α ⊕ β)} {run : α → m β}
-    [∀ P : Pred, PreservesSup (meet P)]
-    (run_eq : ∀ a, run a = f a >>=ₘ fun
-      | .inl a' => run a'
-      | .inr b => MeasureTheory.mPure b)
+@[spec] theorem Spec.mRepeatM [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
+    {init : α} {f : α → m (α ⊕ β)} [Nonempty β] [∀ P : Pred, PreservesSup (meet P)]
     (measure : Variant α Pred) (inv : RepeatInvariant α β Pred) (einv : EPred)
-    (hrun : Measurable run) (hinv : Measurable (fun b ↦ inv (.inr b)))
+    (hf : Measurable f) (hloop : Measurable (mRepeatM f))
+    (hinv : Measurable (fun b ↦ inv (.inr b)))
     (step : ∀ a (ma : measure.γ),
       Triple (f a) (measure.EvalsTo a ma ⊓ inv (.inl a))
         (fun r ↦ match r with
           | .inl a' => measure.EvalsBelow a' ma ⊓ inv (.inl a')
           | .inr b => inv (.inr b)) einv) :
-    Triple (run init) (inv (.inl init)) (fun b ↦ inv (.inr b)) einv := by
+    Triple (mRepeatM f init) (inv (.inl init)) (fun b ↦ inv (.inr b)) einv := by
   refine Triple.intro <| measure.le_of_total_le init ?_
   refine iSup_le _ _ fun n ↦ ?_
   induction n using measure.wf.induction generalizing init with
   | h n ih =>
-    rw [run_eq init]
+    rw [LawfulMeasurableSpaceLoop.mRepeatM_eq hf init]
     apply Triple.le_wp
     refine Triple.mBind (f init) _ _ (step init n) ?_ (by fun_prop) hinv
     rintro (a' | b)
@@ -365,7 +362,7 @@ variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
   refine iSup_le _ _ fun n ↦ ?_
   induction n using measure.wf.induction generalizing init with
   | h n ih =>
-    rw [LawfulMeasurableSpaceLoop.mForIn_eq l init (f ()) hf]
+    rw [LawfulMeasurableSpaceLoop.mForIn_eq l init (f ()) hf hloop]
     apply Triple.le_wp
     refine Triple.mBind (f () init) _ _ (step init n) ?_ (by fun_prop) hinv
     rintro (b' | b')
