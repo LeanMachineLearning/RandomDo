@@ -23,6 +23,7 @@ module
 public meta import Lean.Elab.BuiltinDo
 public import RandomDo.MeasurableSpaceMonad.Defs
 
+meta import all Lean.Elab.Do.Basic
 meta import Lean.Elab.Tactic.Do.Contract
 meta import RandomDo.WP.MeasurableSpaceMonad
 
@@ -149,7 +150,7 @@ def mkContext (expectedType? : Option Expr) (ops : DoOps) :
   let returnCont ← ReturnCont.mkPure resultType
   let contInfo := ContInfo.toContInfoRef { returnCont }
   return { monadInfo := mi, doBlockResultType := resultType, contInfo,
-           ops := ops.toDoOpsRef }
+           ops := ops.toDoOpsRef, controlInfoCache := ← ControlInfoCache.new }
 
 /-- Elaborate `rdoSeq` using `ops` for `mPure`/`mBind` construction.
 Analogue of `do` notation's `Lean.Elab.Do.elabDoWith`. -/
@@ -159,6 +160,8 @@ def elabRDoWith (ops : DoOps) (rdoSeq : DoSeq)
   let ctx ← mkContext expectedType? (ops := ops)
   let cont ← DoElemCont.mkPure ctx.doBlockResultType
   let res ← elabDoSeq rdoSeq cont |>.run ctx
+  -- The join points with a delayed body check it in `mkJoinRhs`.
+  checkScoped (← getLCtx) (← instantiateMVars res)
   -- Synthesizing default instances here is harmful for expressions such as
   -- ```
   -- withTraceNode `Meta.Tactic.solveByElim (return m!"{exceptEmoji ·} trying to apply: {e}") do

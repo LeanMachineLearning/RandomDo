@@ -256,7 +256,7 @@ clause, or `mForInPureWithInvariant'` for a membership-proof binder (`for h : x 
 invariant names the loop's mutable variables directly; its first two binders are the elements
 consumed so far and the elements remaining, and binders past them bind the arguments of the
 assertion itself. Analogue of `do` notation's `Lean.Elab.Do.mkForInPureWithInvariant`. -/
-private def mkForInPureWithInvariant (g : ForInApp) (invClause : TSyntax ``rdoLoopInvariant)
+private def mkMForInPureWithInvariant (g : ForInApp) (invClause : TSyntax ``rdoLoopInvariant)
     (h? : Option Ident) (α : Expr) : DoElabM Expr := do
   let (binders, invBody) ← destructInvariant invClause
   checkPureForIn invClause h? g.xs α (← read).monadInfo
@@ -278,7 +278,7 @@ states. Both clauses name the loop's mutable variables directly. The `invariant`
 `Bool` that says whether the loop has left, followed by the state tuple, which the mutable variables
 already name. Analogue of `do` notation's `Lean.Elab.Do.mkForInLoopGadget`.
 -/
-private def mkForInLoopGadget (g : ForInApp)
+private def mkMForInLoopGadget (g : ForInApp)
     (inv? : Option (TSyntax ``rdoLoopInvariant)) (dec? : Option (TSyntax ``rdoLoopDecreasing)) :
     DoElabM (Option Expr) := do
   let pred? ← assertionLanguage?
@@ -337,7 +337,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
   if let some decClause := dec? then
     warnIntrinsicExperimental decClause.raw[0] m!"`decreasing` clause"
   let dec ← dec.ensureUnitAt tk
-  checkMutVarsForShadowing #[x]
+  checkMutVarsForShadowing (h?.toArray.push x)
   let uα ← mkFreshLevelMVar
   let uρ ← mkFreshLevelMVar
   let α ← mkFreshExprMVar (mkSort (uα.succ)) (userName := `α) -- assigned by outParam
@@ -345,7 +345,7 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
   let xs ← Term.elabTermEnsuringType xs ρ
   let mi := (← read).monadInfo
   let mutVars := (← read).mutVars
-  let info ← inferControlInfoSeq body
+  let info ← inferControlInfoSeq body (← read).controlInfoCache
   let oldReturnCont ← getReturnCont
   let returnVarName ← mkFreshUserName `__r
   let loopMutVars := mutVars.filter fun x => info.reassigns.contains x.getId
@@ -438,28 +438,29 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
       { xs, init := preS, body, σ, statePat := ← mkStatePat loopMutVars info.returnsEarly,
         erasedMutVars := loopMutVars.filter (·.erased) }
     if (← instantiateMVars ρ).isConstOf ``Lean.Loop then
-      if let some e ← mkForInLoopGadget g inv? dec? then mForIn := e
+      if let some e ← mkMForInLoopGadget g inv? dec? then mForIn := e
     else if let some decClause := dec? then
       throwErrorAt decClause "A `for` loop terminates with the collection it iterates; \
         `decreasing` states the termination measure of a `repeat` or `while` loop."
     else if let some invClause := inv? then
-      mForIn ← mkForInPureWithInvariant g invClause h? α
+      mForIn ← mkMForInPureWithInvariant g invClause h? α
   let γ := (← read).doBlockResultType
+  -- Match on the return value before binding the mutable variables in each branch.
+  let returnRest (postS : Expr) : DoElabM Expr := do
+    let (ret, _, muts, mutsTy) ← getProdFields postS σ
+    let withMuts (k : DoElabM Expr) : DoElabM Expr := do
+      bindMutVarsFromTupleExpr (loopMutVars.map (·.getId)).toList muts mutsTy
+        (← postS.fvarId!.getUserName) k
+    -- Both branches return `m γ`, so we can use `Break.runK` with `none` before `some`.
+    let none := mkSimpleThunk (← withMuts dec.continueWithUnit)
+    let some ← withLocalDeclD (← mkFreshUserName `r) oldReturnCont.resultType fun r => do
+      mkLambdaFVars #[r] (← withMuts (oldReturnCont.k r))
+    return mkAppN (mkConst ``Break.runK [mi.u, mi.v])
+      #[oldReturnCont.resultType, ← mkMonadApp γ, ret, none, some]
   let rest ←
     withLocalDeclD s σ fun postS => do mkLambdaFVars #[postS] <| ← do
-      bindMutVarsFromTuple loopMutVarNames postS.fvarId! do
-        if info.returnsEarly then
-          let ret ← getFVarFromUserName returnVarName
-          let ret ← if loopMutVars.isEmpty then mkAppM ``Prod.fst #[ret] else pure ret
-          -- Core uses the generated matcher `Break.runK.match_1`. Both branches here produce
-          -- `m γ`, so the public `Break.runK` suffices. It takes `none` before `some`.
-          let none := mkSimpleThunk (← dec.continueWithUnit)
-          let some ← withLocalDeclD (← mkFreshUserName `r) oldReturnCont.resultType fun r => do
-            mkLambdaFVars #[r] (← oldReturnCont.k r)
-          return mkAppN (mkConst ``Break.runK [mi.u, mi.v])
-            #[oldReturnCont.resultType, ← mkMonadApp γ, ret, none, some]
-        else
-          dec.continueWithUnit
+      if info.returnsEarly then returnRest postS
+      else bindMutVarsFromTuple loopMutVarNames postS.fvarId! dec.continueWithUnit
   mkBindApp σ γ mForIn rest
 
 /-- Infer the control effects of `repeat rdo`. Analogue of the `repeat` case in `do`
@@ -482,7 +483,7 @@ notation's `Lean.Elab.Do.InferControlInfo.ofElem`. -/
     | throwUnsupportedSyntax
   let mut expanded ←
     `(doElem| for%$tk _ in Loop.mk $[$inv?:rdoLoopInvariant]? $[$var?:rdoLoopDecreasing]? rdo $seq)
-  let info ← inferControlInfoSeq seq
+  let info ← inferControlInfoSeq seq (← read).controlInfoCache
   if !info.breaks then
     if !(← Meta.isDefEqGuarded dec.resultType (← mkPUnit)) then
       expanded ← `(doElem| do $expanded:doElem; unreachable!)
