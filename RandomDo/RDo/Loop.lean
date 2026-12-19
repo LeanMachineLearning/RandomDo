@@ -256,7 +256,7 @@ clause, or `mForInPureWithInvariant'` for a membership-proof binder (`for h : x 
 invariant names the loop's mutable variables directly; its first two binders are the elements
 consumed so far and the elements remaining, and binders past them bind the arguments of the
 assertion itself. Analogue of `do` notation's `Lean.Elab.Do.mkForInPureWithInvariant`. -/
-private def mkForInPureWithInvariant (g : ForInApp) (invClause : TSyntax ``rdoLoopInvariant)
+private def mkMForInPureWithInvariant (g : ForInApp) (invClause : TSyntax ``rdoLoopInvariant)
     (h? : Option Ident) (α : Expr) : DoElabM Expr := do
   let (binders, invBody) ← destructInvariant invClause
   checkPureForIn invClause h? g.xs α (← read).monadInfo
@@ -278,7 +278,7 @@ states. Both clauses name the loop's mutable variables directly. The `invariant`
 `Bool` that says whether the loop has left, followed by the state tuple, which the mutable variables
 already name. Analogue of `do` notation's `Lean.Elab.Do.mkForInLoopGadget`.
 -/
-private def mkForInLoopGadget (g : ForInApp)
+private def mkMForInLoopGadget (g : ForInApp)
     (inv? : Option (TSyntax ``rdoLoopInvariant)) (dec? : Option (TSyntax ``rdoLoopDecreasing)) :
     DoElabM (Option Expr) := do
   let pred? ← assertionLanguage?
@@ -438,12 +438,12 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
       { xs, init := preS, body, σ, statePat := ← mkStatePat loopMutVars info.returnsEarly,
         erasedMutVars := loopMutVars.filter (·.erased) }
     if (← instantiateMVars ρ).isConstOf ``Lean.Loop then
-      if let some e ← mkForInLoopGadget g inv? dec? then mForIn := e
+      if let some e ← mkMForInLoopGadget g inv? dec? then mForIn := e
     else if let some decClause := dec? then
       throwErrorAt decClause "A `for` loop terminates with the collection it iterates; \
         `decreasing` states the termination measure of a `repeat` or `while` loop."
     else if let some invClause := inv? then
-      mForIn ← mkForInPureWithInvariant g invClause h? α
+      mForIn ← mkMForInPureWithInvariant g invClause h? α
   let γ := (← read).doBlockResultType
   -- Match on the return value before binding the mutable variables in each branch.
   let returnRest (postS : Expr) : DoElabM Expr := do
