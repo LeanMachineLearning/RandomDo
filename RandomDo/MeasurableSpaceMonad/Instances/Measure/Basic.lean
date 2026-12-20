@@ -221,7 +221,6 @@ theorem mRepeatM_le_of_prefixed {f : α → Measure (α ⊕ β)} (hf : Measurabl
     rw [repeatMUpTo_succ hf]
     exact (monotoneOn_repeatMBody f (measurable_repeatMUpTo hf n) hg ih a).trans (h a)
 
-/-- `mRepeatM f` is the least measurable solution of the loop equation. -/
 theorem mRepeatM_isLeast {f : α → Measure (α ⊕ β)} (hf : Measurable f) :
     IsLeast {g : α → Measure β | Measurable g ∧ repeatMBody f g = g} (mRepeatM f) :=
   ⟨⟨measurable_mRepeatM hf, repeatMBody_mRepeatM hf⟩,
