@@ -42,6 +42,7 @@ public import RandomDo.Tactic.Core
 public import RandomDo.Tactic.RDoMeasurable
 public import RandomDo.Tactic.RDoProb
 public import RandomDo.Utils.Float
+public import RandomDo.Utils.MeasureTheory.Integral.Lebesgue.Basic
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Embedding

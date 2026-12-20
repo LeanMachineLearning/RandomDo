@@ -37,7 +37,8 @@ notation, together with its laws and measurability lemmas. It also implements th
 `PureMeasurableSpaceForIn` and `PureMeasurableSpaceForIn'` which are the analogues of core Lean's
 `Std.Internal.PureForIn` and `Std.Internal.PureForIn'`, and assert that iteration over the given
 `MeasurableSpaceForIn` or `MeasurableSpaceForIn'` instance produces its elements without monadic
-effects.
+effects. The measurability and induction lemmas for these classes apply to any collection
+whose loop agrees with traversing its list of elements.
 -/
 
 @[expose] public section
@@ -384,3 +385,70 @@ instance : PureMeasurableSpaceForIn m (List α) α where
   mForIn_eq xs init f _ := by rw [ForIn.toList_list]
 
 end MeasureTheory.Internal
+
+open MeasureTheory.Internal Std.Internal
+
+section PureForIn
+
+universe u v
+
+variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
+  [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
+  {ι ρ : Type*} [d : Membership ι ρ] [ForIn Id ρ ι] [LawfulMemForInId ρ ι] {xs : ρ}
+  {σ : Type u} [MeasurableSpace σ]
+
+section Measurability
+
+variable {γ : Type*} [MeasurableSpace γ] {b : γ → σ}
+
+@[fun_prop] theorem Measurable.mForIn'_pure_fixed [MeasurableSpaceForIn' m ρ ι d]
+    [PureMeasurableSpaceForIn' m ρ ι] {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
+    (hb : Measurable b) (hf : ∀ a h, Measurable (f a h)) :
+    Measurable (fun c ↦ mForIn' xs (b c) f) := by
+  simp_rw [PureMeasurableSpaceForIn'.mForIn'_eq xs _ _ hf]
+  fun_prop
+
+@[fun_prop] theorem Measurable.mForIn_pure_fixed [MeasurableSpaceForIn m ρ ι]
+    [PureMeasurableSpaceForIn m ρ ι] {f : ι → σ → m (ForInStep σ)}
+    (hb : Measurable b) (hf : ∀ a ∈ xs, Measurable (f a)) :
+    Measurable (fun c ↦ mForIn xs (b c) f) := by
+  simp only [← LawfulMemForInId.mem_toList_iff (xs := xs)] at hf
+  simp_rw [PureMeasurableSpaceForIn.mForIn_eq xs _ _ hf]
+  fun_prop
+
+end Measurability
+
+variable {b : σ} (p : ∀ {α : Type u} [MeasurableSpace α], m α → Prop)
+  (hpure : ∀ {α : Type u} [MeasurableSpace α] (a : α), p (mPure a))
+  (hbind : ∀ {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] {x : m α} {g : α → m β},
+    p x → Measurable g → (∀ a, p (g a)) → p (x >>=ₘ g))
+
+include hpure hbind
+
+theorem List.mForIn'_induction {xs : List ι} {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
+    (hf : ∀ a h, Measurable (f a h)) (h : ∀ a ha s, p (f a ha s)) :
+    p (mForIn' xs b f) := by
+  induction xs generalizing b with
+  | nil => exact hpure b
+  | cons a xs ih =>
+    rw [List.mForIn'_cons]
+    refine hbind (h a (.head ..) b) (by fun_prop) ?_
+    rintro (b | b)
+    · exact hpure b
+    · exact ih (fun a' ha ↦ hf a' (.tail a ha)) fun a' ha ↦ h a' (.tail a ha)
+
+theorem MeasureTheory.mForIn'_pure_induction [MeasurableSpaceForIn' m ρ ι d]
+    [PureMeasurableSpaceForIn' m ρ ι] {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
+    (hf : ∀ a h, Measurable (f a h)) (h : ∀ a ha s, p (f a ha s)) :
+    p (mForIn' xs b f) := by
+  rw [PureMeasurableSpaceForIn'.mForIn'_eq xs b f hf]
+  exact List.mForIn'_induction p hpure hbind (fun a _ ↦ hf a _) fun a _ ↦ h a _
+
+theorem MeasureTheory.mForIn_pure_induction [MeasurableSpaceForIn m ρ ι]
+    [PureMeasurableSpaceForIn m ρ ι] {f : ι → σ → m (ForInStep σ)}
+    (hf : ∀ a ∈ xs, Measurable (f a)) (h : ∀ a ∈ xs, ∀ s, p (f a s)) : p (mForIn xs b f) := by
+  simp only [← LawfulMemForInId.mem_toList_iff (xs := xs)] at hf h
+  rw [PureMeasurableSpaceForIn.mForIn_eq xs b f hf]
+  exact List.mForIn'_induction p hpure hbind (f := fun a _ ↦ f a) hf h
+
+end PureForIn

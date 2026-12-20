@@ -162,21 +162,26 @@ theorem eq_of_forall_triple {μ ν : Measure α}
   intro Q hQ
   simpa [triple_exactly_iff, eq_comm] using h Q hQ
 
+theorem eq_of_forall_triple_atLeast_of_le_one {μ ν : Measure α}
+    [IsProbabilityMeasure ν] (hμ : μ Set.univ ≤ 1)
+    (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
+      ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
+  have hle : ν ≤ μ := by simpa [le_iff_lintegral] using h
+  apply (eq_of_le_of_measure_univ_eq hle ?_).symm
+  exact le_antisymm (hle _) (by simpa using hμ)
+
 theorem eq_of_forall_triple_atLeast {μ ν : Measure α}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
     (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
-      ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
-  apply (eq_of_le_of_isProbabilityMeasure ?_).symm
-  refine Measure.le_iff.mpr fun s hs ↦ ?_
-  simpa [hs] using h (s.indicator 1) (measurable_const.indicator hs)
+      ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν :=
+  eq_of_forall_triple_atLeast_of_le_one prob_le_one h
 
 theorem eq_of_forall_triple_atMost {μ ν : Measure α}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
     (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
       ⦃ atMost (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
   apply eq_of_le_of_isProbabilityMeasure
-  refine Measure.le_iff.mpr fun s hs ↦ ?_
-  simpa [hs] using h (s.indicator 1) (measurable_const.indicator hs)
+  simpa [le_iff_lintegral] using h
 
 section Loop
 
@@ -187,61 +192,8 @@ section RepeatM
 
 universe u
 
-variable {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] {f : α → Measure (α ⊕ β)}
-
-theorem le_lintegral_repeatMUpTo_add_repeatMContinue (I : α → ℝ≥0∞) (Q : β → ℝ≥0∞) (R : α → ℝ≥0∞)
-    (hf : Measurable f) (hQ : Measurable Q) (hR : Measurable R) (hIR : ∀ a, I a ≤ R a)
-    (step : ∀ a, I a ≤ ∫⁻ t, Sum.elim I Q t ∂f a) (n : ℕ) (a : α) :
-    I a ≤ (∫⁻ b, Q b ∂repeatMUpTo f n a) + ∫⁻ x, R x ∂repeatMContinue f n a := by
-  induction n generalizing a with
-  | zero => simp [lintegral_dirac' _ hR, hIR]
-  | succ n ih =>
-    grw [step a, lintegral_repeatMUpTo_succ hf n a hQ, lintegral_repeatMContinue_succ hf n a hR,
-      ← lintegral_add_left (by fun_prop)]
-    gcongr with t
-    cases t <;> simp [ih]
-
-variable [Nonempty β]
-
-theorem wp_mRepeatM_eq_tsum (f : α → Measure (α ⊕ β)) (a : α)
-    (Q : β → ExpectationBounds) (E : EStack⟨⟩) :
-    wp (mRepeatM f a) Q E =
-      between (∑' n, (wp (repeatMExit f n a) Q E).lb) (∑' n, (wp (repeatMExit f n a) Q E).ub) := by
-  simp [wp_eq_between_lintegrals, mRepeatM_eq_sum]
-
-theorem wp_mRepeatM (hf : Measurable f) (a : α)
-    {Q : β → ExpectationBounds} (hQ : Measurable Q) (E : EStack⟨⟩) :
-    wp (mRepeatM f a) Q E =
-      wp (f a) (Sum.elim (fun a' ↦ wp (mRepeatM f a') Q E) Q) E := by
-  rw [LawfulMeasurableSpaceLoop.mRepeatM_eq hf a, mRepeatM.body, mBind_def,
-    wp_bind _ _ (by fun_prop) hQ]
-  refine congrArg (fun post ↦ wp (f a) post E) (funext fun t ↦ ?_)
-  cases t <;> simp [mPure, hQ]
-
-theorem lintegral_mRepeatM_le (V : α → ℝ≥0∞) (Q : β → ℝ≥0∞) (hf : Measurable f)
-    (step : ∀ a, ∫⁻ t, Sum.elim V Q t ∂f a ≤ V a) (a : α) :
-    ∫⁻ b, Q b ∂mRepeatM f a ≤ V a := by
-  obtain ⟨q, hq, hle, heq⟩ := exists_measurable_le_lintegral_eq (mRepeatM f a) Q
-  rw [heq]
-  clear heq
-  apply le_of_tendsto' (tendsto_lintegral_repeatMUpTo f a q)
-  intro n
-  induction n generalizing a with
-  | zero => simp
-  | succ n ih =>
-    rw [lintegral_repeatMUpTo_succ hf n a hq]
-    refine (lintegral_mono (fun t ↦ ?_)).trans (step a)
-    cases t <;> simp [ih, hle _]
-
-theorem le_lintegral_mRepeatM_of_tendsto (I : α → ℝ≥0∞) (Q : β → ℝ≥0∞) (R : α → ℝ≥0∞)
-    (hf : Measurable f) (hQ : Measurable Q) (hR : Measurable R) (hIR : ∀ a, I a ≤ R a)
-    (step : ∀ a, I a ≤ ∫⁻ t, Sum.elim I Q t ∂f a) (a : α)
-    (htail : Tendsto (fun n ↦ ∫⁻ x, R x ∂repeatMContinue f n a) atTop (𝓝 0)) :
-    I a ≤ ∫⁻ b, Q b ∂mRepeatM f a := by
-  have hlim := (tendsto_lintegral_repeatMUpTo f a Q).add htail
-  simp only [add_zero] at hlim
-  exact ge_of_tendsto' hlim
-    (fun n ↦ le_lintegral_repeatMUpTo_add_repeatMContinue I Q R hf hQ hR hIR step n a)
+variable {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+  {f : α → Measure (α ⊕ β)} [Nonempty β]
 
 theorem le_wp_mRepeatM_of_tendsto (inv : RepeatInvariant α β ExpectationBounds) (R : α → ℝ≥0∞)
     (E : EStack⟨⟩) (hf : Measurable f) (hpost : Measurable fun b ↦ (inv (.inr b)).lb)
