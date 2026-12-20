@@ -82,12 +82,13 @@ private lemma mForIn'_list {as : List ι} {f : γ → (a : ι) → a ∈ as → 
     have htail := ih (fun a' h ↦ hf a' (.tail a h)) fun a' h ↦ hfin a' (.tail a h)
     exact htail.comp (measurable_fst.fst.prodMk measurable_snd)
 
-variable {ρ : Type*} [d : Membership ι ρ] [ForIn Id ρ ι] [LawfulMemForInId ρ ι] {as : ρ}
+variable {ρ : Type*} [ForIn Id ρ ι] {as : ρ}
 
 /-- A loop over a fixed collection depends measurably on its parameter if its initial state
 and body do and each step has finite mass. The body may use the membership proof. -/
 @[fun_prop]
-lemma mForIn'_pure [MeasurableSpaceForIn' Measure ρ ι d] [PureMeasurableSpaceForIn' Measure ρ ι]
+lemma mForIn'_pure [d : Membership ι ρ] [LawfulMemForInId ρ ι]
+    [MeasurableSpaceForIn' Measure ρ ι d] [PureMeasurableSpaceForIn' Measure ρ ι]
     {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
     (hb : Measurable b) (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
     (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
@@ -97,18 +98,27 @@ lemma mForIn'_pure [MeasurableSpaceForIn' Measure ρ ι d] [PureMeasurableSpaceF
   simp_rw [heq]
   exact mForIn'_list hb (fun a _ ↦ hf a _) fun a _ ↦ hfin a _
 
+variable [MeasurableSpaceForIn Measure ρ ι] [PureMeasurableSpaceForIn Measure ρ ι]
+
 /-- A loop over a fixed collection depends measurably on its parameter if its initial state
 and body do and each step has finite mass. -/
 @[fun_prop]
-lemma mForIn_pure [MeasurableSpaceForIn Measure ρ ι] [PureMeasurableSpaceForIn Measure ρ ι]
-    (hb : Measurable b) (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
-    (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
+lemma mForIn_pure
+    (hb : Measurable b) (hf : ∀ a ∈ ForIn.toList as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
+    (hfin : ∀ a ∈ ForIn.toList as, ∀ c s, f c a s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn as (b c) (f c) := by
-  simp only [← LawfulMemForInId.mem_toList_iff (xs := as)] at hf hfin
   have heq c := PureMeasurableSpaceForIn.mForIn_eq as (b c) (f c)
     (fun a ha ↦ (hf a ha).comp (measurable_const.prodMk measurable_id))
   simp_rw [heq]
   exact mForIn'_list (f := fun c a _ ↦ f c a) hb hf hfin
+
+@[fun_prop]
+lemma mForIn_pure_of_mem [Membership ι ρ] [LawfulMemForInId ρ ι]
+    (hb : Measurable b) (hf : ∀ a ∈ as, Measurable fun p : γ × σ ↦ f p.1 a p.2)
+    (hfin : ∀ a ∈ as, ∀ c s, f c a s Set.univ ≠ ∞) :
+    Measurable fun c ↦ mForIn as (b c) (f c) := by
+  simp only [← LawfulMemForInId.mem_toList_iff (xs := as)] at hf hfin
+  exact mForIn_pure hb hf hfin
 
 /-- The measure of results returned after exactly `n` continuations depends measurably on the
 parameter if the initial state and body do and each step has finite mass. -/

@@ -368,18 +368,11 @@ class PureMeasurableSpaceForIn' (m : (α : Type u) → [MeasurableSpace α] → 
     mForIn' xs init f = mForIn' (ForIn.toList xs) init fun a h b ↦
       f a (LawfulMemForInId.mem_toList_iff.mp h) b
 
-private theorem mForIn'_cast {γ : Type u₁} {δ : Type u}
-    {n : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad n]
-    [MeasurableSpace δ] {l l' : List γ} (hl : l = l') (init : δ)
-    (f : (a : γ) → a ∈ l' → δ → n (ForInStep δ)) :
-    mForIn' l init (fun a ha b ↦ f a (hl ▸ ha) b) = mForIn' l' init f :=
-  List.mForIn'_congr hl rfl fun _ _ _ ↦ rfl
-
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
   [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] {α : Type u₁}
 
 instance : PureMeasurableSpaceForIn' m (List α) α where
-  mForIn'_eq xs init f _ := (mForIn'_cast (ForIn.toList_list xs) init f).symm
+  mForIn'_eq xs init f _ := by simp
 
 instance : PureMeasurableSpaceForIn m (List α) α where
   mForIn_eq xs init f _ := by rw [ForIn.toList_list]
@@ -399,22 +392,28 @@ variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpac
 
 section Measurability
 
-variable [d : Membership ι ρ] [LawfulMemForInId ρ ι] {γ : Type*} [MeasurableSpace γ] {b : γ → σ}
+variable {γ : Type*} [MeasurableSpace γ] {b : γ → σ}
 
-@[fun_prop] theorem Measurable.mForIn'_pure_fixed [MeasurableSpaceForIn' m ρ ι d]
-    [PureMeasurableSpaceForIn' m ρ ι] {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
+@[fun_prop] theorem Measurable.mForIn'_pure_fixed [d : Membership ι ρ] [LawfulMemForInId ρ ι]
+    [MeasurableSpaceForIn' m ρ ι d] [PureMeasurableSpaceForIn' m ρ ι]
+    {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
     (hb : Measurable b) (hf : ∀ a h, Measurable (f a h)) :
     Measurable (fun c ↦ mForIn' xs (b c) f) := by
   simp_rw [PureMeasurableSpaceForIn'.mForIn'_eq xs _ _ hf]
   fun_prop
 
-@[fun_prop] theorem Measurable.mForIn_pure_fixed [MeasurableSpaceForIn m ρ ι]
-    [PureMeasurableSpaceForIn m ρ ι] {f : ι → σ → m (ForInStep σ)}
-    (hb : Measurable b) (hf : ∀ a ∈ xs, Measurable (f a)) :
+variable [MeasurableSpaceForIn m ρ ι] [PureMeasurableSpaceForIn m ρ ι] {f : ι → σ → m (ForInStep σ)}
+
+@[fun_prop] theorem Measurable.mForIn_pure_fixed
+    (hb : Measurable b) (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a)) :
     Measurable (fun c ↦ mForIn xs (b c) f) := by
-  simp only [← LawfulMemForInId.mem_toList_iff (xs := xs)] at hf
   simp_rw [PureMeasurableSpaceForIn.mForIn_eq xs _ _ hf]
   fun_prop
+
+@[fun_prop] theorem Measurable.mForIn_pure_fixed_of_mem [Membership ι ρ] [LawfulMemForInId ρ ι]
+    (hb : Measurable b) (hf : ∀ a ∈ xs, Measurable (f a)) :
+    Measurable (fun c ↦ mForIn xs (b c) f) :=
+  hb.mForIn_pure_fixed fun a ha ↦ hf a (LawfulMemForInId.mem_toList_iff.mp ha)
 
 end Measurability
 
@@ -450,6 +449,6 @@ theorem MeasureTheory.mForIn_pure_induction [MeasurableSpaceForIn m ρ ι]
     (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a)) (h : ∀ a ∈ ForIn.toList xs, ∀ s, p (f a s)) :
     p (mForIn xs b f) := by
   rw [PureMeasurableSpaceForIn.mForIn_eq xs b f hf]
-  exact List.mForIn'_induction p hpure hbind (f := fun a _ ↦ f a) hf h
+  exact List.mForIn'_induction p hpure hbind hf h
 
 end PureForIn

@@ -75,7 +75,8 @@ def probSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
       -- `@` hands back the instance on the measure drawn as a goal, rather than synthesizing it.
       (bind := ← `(tactic|
         refine @isProbabilityMeasure_bind _ _ _ _ _ ?_ _ (Measurable.aemeasurable ?_) ?_))
-      (forIn := [``Measure.isProbabilityMeasure_mForIn_pure])
+      (forIn := [``Measure.isProbabilityMeasure_mForIn_pure_of_mem,
+        ``Measure.isProbabilityMeasure_mForIn_pure])
       (forIn' := [``Measure.isProbabilityMeasure_mForIn'_pure])) ++
       (← Rule.ofLemmas ``HasBernoulli.bernoulli
         [``HasBernoulli.isProbabilityMeasure] [probability]) ++

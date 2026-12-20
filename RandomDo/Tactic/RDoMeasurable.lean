@@ -103,7 +103,8 @@ def subprobSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
   let rules ← massRules self measurable
     (bind := ← `(tactic|
       refine Measure.bind_apply_univ_le_one ?_ (Measurable.aemeasurable ?_) ?_))
-    (forIn := [``Measure.mForIn_pure_apply_univ_le_one, ``Measure.mForIn_loop_apply_univ_le_one])
+    (forIn := [``Measure.mForIn_pure_apply_univ_le_one_of_mem,
+      ``Measure.mForIn_pure_apply_univ_le_one, ``Measure.mForIn_loop_apply_univ_le_one])
     (forIn' := [``Measure.mForIn'_pure_apply_univ_le_one])
   return {
     name := "rdo_subprob"
@@ -182,10 +183,11 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
       (← Rule.ofLemmas ``Break.runK [``Measurable.breakRunK] [self, self, self]) ++
       splitMatch.map ({ appliesTo := isMatcher, step := ·, rest := self }) ++
       (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [
-        ``Measurable.mForIn_loop_fixed, ``Measurable.mForIn_pure_fixed]
+        ``Measurable.mForIn_loop_fixed, ``Measurable.mForIn_pure_fixed_of_mem,
+        ``Measurable.mForIn_pure_fixed]
         [self, self]) ++
       (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [
-        ``Measurable.mForIn_pure, ``Measurable.mForIn_loop]
+        ``Measurable.mForIn_pure_of_mem, ``Measurable.mForIn_pure, ``Measurable.mForIn_loop]
         [self, self, finite]) ++
       (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.mForIn_list_comp,
         ``Measurable.mForIn_array_comp, ``Measurable.mForIn_vector_comp]
