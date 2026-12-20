@@ -66,8 +66,7 @@ variable {b : γ → σ} {f : γ → ι → σ → Measure (ForInStep σ)}
 
 /-- A `for` loop over a list, whose body reads the membership of the element, is measurable in the
 parameter when its initial state and body are measurable in the parameter and its body is finite. -/
-@[fun_prop]
-lemma mForIn'_list {as : List ι} {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
+private lemma mForIn'_list {as : List ι} {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
     (hb : Measurable b) (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
     (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn' (m := Measure) as (b c) (f c) := by

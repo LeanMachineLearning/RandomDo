@@ -394,12 +394,12 @@ universe u v
 
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
   [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
-  {ι ρ : Type*} [d : Membership ι ρ] [ForIn Id ρ ι] [LawfulMemForInId ρ ι] {xs : ρ}
+  {ι ρ : Type*} [ForIn Id ρ ι] {xs : ρ}
   {σ : Type u} [MeasurableSpace σ]
 
 section Measurability
 
-variable {γ : Type*} [MeasurableSpace γ] {b : γ → σ}
+variable [d : Membership ι ρ] [LawfulMemForInId ρ ι] {γ : Type*} [MeasurableSpace γ] {b : γ → σ}
 
 @[fun_prop] theorem Measurable.mForIn'_pure_fixed [MeasurableSpaceForIn' m ρ ι d]
     [PureMeasurableSpaceForIn' m ρ ι] {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
@@ -425,7 +425,7 @@ variable {b : σ} (p : ∀ {α : Type u} [MeasurableSpace α], m α → Prop)
 
 include hpure hbind
 
-theorem List.mForIn'_induction {xs : List ι} {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
+private theorem List.mForIn'_induction {xs : List ι} {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
     (hf : ∀ a h, Measurable (f a h)) (h : ∀ a ha s, p (f a ha s)) :
     p (mForIn' xs b f) := by
   induction xs generalizing b with
@@ -437,8 +437,9 @@ theorem List.mForIn'_induction {xs : List ι} {f : (a : ι) → a ∈ xs → σ 
     · exact hpure b
     · exact ih (fun a' ha ↦ hf a' (.tail a ha)) fun a' ha ↦ h a' (.tail a ha)
 
-theorem MeasureTheory.mForIn'_pure_induction [MeasurableSpaceForIn' m ρ ι d]
-    [PureMeasurableSpaceForIn' m ρ ι] {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
+theorem MeasureTheory.mForIn'_pure_induction [d : Membership ι ρ] [LawfulMemForInId ρ ι]
+    [MeasurableSpaceForIn' m ρ ι d] [PureMeasurableSpaceForIn' m ρ ι]
+    {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
     (hf : ∀ a h, Measurable (f a h)) (h : ∀ a ha s, p (f a ha s)) :
     p (mForIn' xs b f) := by
   rw [PureMeasurableSpaceForIn'.mForIn'_eq xs b f hf]
@@ -446,8 +447,8 @@ theorem MeasureTheory.mForIn'_pure_induction [MeasurableSpaceForIn' m ρ ι d]
 
 theorem MeasureTheory.mForIn_pure_induction [MeasurableSpaceForIn m ρ ι]
     [PureMeasurableSpaceForIn m ρ ι] {f : ι → σ → m (ForInStep σ)}
-    (hf : ∀ a ∈ xs, Measurable (f a)) (h : ∀ a ∈ xs, ∀ s, p (f a s)) : p (mForIn xs b f) := by
-  simp only [← LawfulMemForInId.mem_toList_iff (xs := xs)] at hf h
+    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a)) (h : ∀ a ∈ ForIn.toList xs, ∀ s, p (f a s)) :
+    p (mForIn xs b f) := by
   rw [PureMeasurableSpaceForIn.mForIn_eq xs b f hf]
   exact List.mForIn'_induction p hpure hbind (f := fun a _ ↦ f a) hf h
 

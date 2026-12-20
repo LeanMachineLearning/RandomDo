@@ -162,13 +162,18 @@ theorem eq_of_forall_triple {μ ν : Measure α}
   intro Q hQ
   simpa [triple_exactly_iff, eq_comm] using h Q hQ
 
-theorem eq_of_forall_triple_atLeast_of_le_one {μ ν : Measure α}
-    [IsProbabilityMeasure ν] (hμ : μ Set.univ ≤ 1)
+theorem eq_of_forall_triple_atLeast_of_measure_univ_le {μ ν : Measure α}
+    [IsFiniteMeasure ν] (hmass : μ Set.univ ≤ ν Set.univ)
     (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
       ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
   have hle : ν ≤ μ := by simpa [le_iff_lintegral] using h
-  apply (eq_of_le_of_measure_univ_eq hle ?_).symm
-  exact le_antisymm (hle _) (by simpa using hμ)
+  exact (eq_of_le_of_measure_univ_eq hle (le_antisymm (hle _) hmass)).symm
+
+theorem eq_of_forall_triple_atLeast_of_le_one {μ ν : Measure α}
+    [IsProbabilityMeasure ν] (hμ : μ Set.univ ≤ 1)
+    (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
+      ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν :=
+  eq_of_forall_triple_atLeast_of_measure_univ_le (hμ.trans_eq measure_univ.symm) h
 
 theorem eq_of_forall_triple_atLeast {μ ν : Measure α}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]

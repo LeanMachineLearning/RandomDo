@@ -46,8 +46,9 @@ theorem mForIn'_pure_apply_univ_le_one [MeasurableSpaceForIn' Measure ρ ι d]
 
 theorem mForIn_pure_apply_univ_le_one [MeasurableSpaceForIn Measure ρ ι]
     [PureMeasurableSpaceForIn Measure ρ ι] (hf : ∀ a ∈ xs, Measurable (f a))
-    (hsub : ∀ a ∈ xs, ∀ s, f a s univ ≤ 1) : (mForIn xs b f) univ ≤ 1 :=
-  mForIn_pure_induction (m := Measure) (· univ ≤ 1) (fun _ ↦ prob_le_one)
+    (hsub : ∀ a ∈ xs, ∀ s, f a s univ ≤ 1) : (mForIn xs b f) univ ≤ 1 := by
+  simp only [← LawfulMemForInId.mem_toList_iff (xs := xs)] at hf hsub
+  exact mForIn_pure_induction (m := Measure) (· univ ≤ 1) (fun _ ↦ prob_le_one)
     (fun hμ hη h ↦ bind_apply_univ_le_one hμ hη.aemeasurable (.of_forall h)) hf hsub
 
 theorem isProbabilityMeasure_mForIn'_pure [MeasurableSpaceForIn' Measure ρ ι d]
@@ -62,8 +63,9 @@ theorem isProbabilityMeasure_mForIn'_pure [MeasurableSpaceForIn' Measure ρ ι d
 theorem isProbabilityMeasure_mForIn_pure [MeasurableSpaceForIn Measure ρ ι]
     [PureMeasurableSpaceForIn Measure ρ ι] (hf : ∀ a ∈ xs, Measurable (f a))
     (hprob : ∀ a ∈ xs, ∀ s, IsProbabilityMeasure (f a s)) :
-    IsProbabilityMeasure (mForIn xs b f) :=
-  mForIn_pure_induction (m := Measure) (IsProbabilityMeasure ·) (fun _ ↦ inferInstance)
+    IsProbabilityMeasure (mForIn xs b f) := by
+  simp only [← LawfulMemForInId.mem_toList_iff (xs := xs)] at hf hprob
+  exact mForIn_pure_induction (m := Measure) (IsProbabilityMeasure ·) (fun _ ↦ inferInstance)
     (fun _ hη h ↦ isProbabilityMeasure_bind hη.aemeasurable (.of_forall h)) hf hprob
 
 end ForIn
