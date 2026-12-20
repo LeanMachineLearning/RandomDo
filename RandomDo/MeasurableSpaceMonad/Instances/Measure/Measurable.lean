@@ -28,6 +28,7 @@ finite, so the lemmas for `let x ← _` and for loops ask for the finiteness of 
   that does not.
 * `Measurable.mRepeatM`: Measurability of a loop whose state and result types may differ.
   `Measurable.mForIn_loop` specializes this to `while` and `repeat` loops in `rdo`.
+  When only the initial state varies, `Measurable.mForIn_loop_fixed` needs no finiteness assumption.
 * `Measurable.mForIn_list_comp`: The statement of `Measurable.mForIn_list` for a loop over a list
   read off the parameter. The body is then asked to be measurable jointly in the parameter and in
   the element.
@@ -152,6 +153,14 @@ lemma mRepeatM [Nonempty β] {init : γ → α} {f : γ → α → Measure (α �
     (hf : Measurable fun p : γ × α ↦ f p.1 p.2) (hfin : ∀ c a, f c a Set.univ ≠ ∞) :
     Measurable fun c ↦ mRepeatM (f c) (init c) :=
   Measure.measurable_sum.comp (Measurable.of_eval fun n ↦ hi.repeatMExit hf hfin n)
+
+/-- For a fixed measurable loop body, the result of a `while` or `repeat` loop depends
+measurably on its initial state, even if some steps have infinite mass. -/
+@[fun_prop]
+lemma mForIn_loop_fixed {l : Lean.Loop} {f : Unit → σ → Measure (ForInStep σ)}
+    (hb : Measurable b) (hf : Measurable (f ())) :
+    Measurable fun c ↦ mForIn l (b c) f :=
+  (Measure.measurable_loop hf).comp hb
 
 /-- A `while` or `repeat` loop, whose initial state and body are measurable in the parameter and
 whose body is finite, is measurable in the parameter. -/
