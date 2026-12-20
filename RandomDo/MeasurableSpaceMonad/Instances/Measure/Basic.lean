@@ -323,8 +323,7 @@ theorem repeatMExit_add_repeatMContinue_succ_le {f : α → Measure (α ⊕ β)}
     (hsub : ∀ a, f a Set.univ ≤ 1) (n : ℕ) (a : α) :
     repeatMExit f n a Set.univ + repeatMContinue f (n + 1) a Set.univ ≤
       repeatMContinue f n a Set.univ := by
-  rw [repeatMExit_add_repeatMContinue_succ hf, ← lintegral_one]
-  exact lintegral_mono hsub
+  grw [repeatMExit_add_repeatMContinue_succ hf, ← lintegral_one, lintegral_mono hsub]
 
 theorem repeatMContinue_apply_univ {f : α → Measure (α ⊕ β)} (hf : Measurable f)
     (hprob : ∀ a, f a Set.univ = 1) (n : ℕ) (a : α) :
