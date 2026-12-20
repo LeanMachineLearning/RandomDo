@@ -68,6 +68,22 @@ lemma measurable_isSome : Measurable (Option.isSome : Option α → Bool) :=
 lemma measurable_getD (a : α) : Measurable (fun o : Option α ↦ o.getD a) :=
   measurable_option_iff.2 measurable_id
 
+/-- `Option α` is measurably equivalent to the disjoint union of `α` and a single point. -/
+def MeasurableEquiv.optionEquivSumPUnit (α : Type*) [MeasurableSpace α] :
+    Option α ≃ᵐ α ⊕ PUnit where
+  toEquiv := Equiv.optionEquivSumPUnit α
+  measurable_toFun := measurable_fun_option measurable_inl
+  measurable_invFun := measurable_fun_sum measurable_some measurable_const
+
+@[fun_prop]
+theorem measurable_fun_option_prod {β γ : Type*} [MeasurableSpace β] [MeasurableSpace γ]
+    {f : Option α × β → γ} (hnone : Measurable fun b ↦ f (none, b))
+    (hsome : Measurable fun p : α × β ↦ f (some p.1, p.2)) : Measurable f := by
+  let e := MeasurableEquiv.optionEquivSumPUnit α
+  rw [← (e.symm.prodCongr (.refl β)).measurable_comp_iff,
+    ← (MeasurableEquiv.sumProdDistrib α Unit β).symm.measurable_comp_iff]
+  exact measurable_fun_sum hsome (hnone.comp measurable_snd)
+
 /-- The case analysis `Break.runK` that an `rdo` block performs on the value returned early from a
 loop is measurable as soon as both of its branches are. -/
 @[fun_prop]
@@ -75,20 +91,8 @@ lemma Measurable.breakRunK {β δ : Type*} [MeasurableSpace β] [MeasurableSpace
     {o : δ → Option α} (ho : Measurable o) {breakK : δ → β} {successK : δ → α → β}
     (h_break : Measurable breakK) (h_success : Measurable fun p : δ × α ↦ successK p.1 p.2) :
     Measurable fun d ↦ Break.runK (o d) (fun _ ↦ breakK d) (successK d) := by
-  rcases isEmpty_or_nonempty α with hα | ⟨⟨a₀⟩⟩
-  · have key : (fun d ↦ Break.runK (o d) (fun _ ↦ breakK d) (successK d)) = breakK := by
-      funext d
-      cases h : o d with
-      | none => simp [Break.runK]
-      | some a => exact hα.elim a
-    rw [key]
-    exact h_break
-  · have key : (fun d ↦ Break.runK (o d) (fun _ ↦ breakK d) (successK d)) =
-        fun d ↦ if (o d).isSome then successK d ((o d).getD a₀) else breakK d := by
-      funext d
-      cases h : o d <;> simp [Break.runK]
-    rw [key]
-    exact Measurable.ite ((measurable_isSome.comp ho) (measurableSet_singleton true)) (by fun_prop)
-      h_break
+  refine Measurable.comp (g := fun p : Option α × δ ↦
+    Break.runK p.1 (fun _ ↦ breakK p.2) (successK p.2)) ?_ (ho.prodMk measurable_id)
+  exact measurable_fun_option_prod h_break (h_success.comp measurable_swap)
 
 end

@@ -83,6 +83,32 @@ def exactly (x : ℝ≥0∞) : ExpectationBounds := between x x
 @[simp, grind norm, vcgen_simp] theorem ub_exactly (x : ℝ≥0∞) :
     (exactly x).ub = x := rfl
 
+@[vcgen_simp] theorem lb_ite (p : Prop) [Decidable p] (s t : ExpectationBounds) :
+    (if p then s else t).lb = if p then s.lb else t.lb :=
+  apply_ite lb p s t
+
+@[vcgen_simp] theorem ub_ite (p : Prop) [Decidable p] (s t : ExpectationBounds) :
+    (if p then s else t).ub = if p then s.ub else t.ub :=
+  apply_ite ub p s t
+
+@[vcgen_simp] theorem lb_dite (p : Prop) [Decidable p] (s : p → ExpectationBounds)
+    (t : ¬p → ExpectationBounds) :
+    (if h : p then s h else t h).lb = if h : p then (s h).lb else (t h).lb :=
+  apply_dite lb p s t
+
+@[vcgen_simp] theorem ub_dite (p : Prop) [Decidable p] (s : p → ExpectationBounds)
+    (t : ¬p → ExpectationBounds) :
+    (if h : p then s h else t h).ub = if h : p then (s h).ub else (t h).ub :=
+  apply_dite ub p s t
+
+@[vcgen_simp] theorem lb_cond (b : Bool) (s t : ExpectationBounds) :
+    (bif b then s else t).lb = bif b then s.lb else t.lb :=
+  Bool.apply_cond lb
+
+@[vcgen_simp] theorem ub_cond (b : Bool) (s t : ExpectationBounds) :
+    (bif b then s else t).ub = bif b then s.ub else t.ub :=
+  Bool.apply_cond ub
+
 @[fun_prop] theorem measurable_lb : Measurable lb := (comap_measurable equivProd).fst
 
 @[fun_prop] theorem measurable_ub : Measurable ub := (comap_measurable equivProd).snd
@@ -116,6 +142,7 @@ attribute [vcgen_simp] le_top zero_le
 -- and discharge the trivial inequalities, even after `vcgen_simp` has run.
 attribute [scoped grind] between atLeast atMost exactly
 attribute [scoped grind .] le_top zero_le
+attribute [scoped grind norm] lb_ite ub_ite
 
 @[grind norm, vcgen_simp] theorem le_and_ge_iff (x y : ℝ≥0∞) :
     x ≤ y ∧ y ≤ x ↔ x = y := le_antisymm_iff.symm

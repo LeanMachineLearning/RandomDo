@@ -98,20 +98,24 @@ def massRules (self measurable bind : TSyntax `tactic) (forIn forIn' : List Name
 
 /-- The spec of `rdo_subprob`, whose calls to the `rdo` tactics take the options `cfg`. -/
 def subprobSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
+  let self ← `(tactic| rdo_subprob $cfg)
+  let measurable ← `(tactic| rdo_measurable $cfg)
+  let rules ← massRules self measurable
+    (bind := ← `(tactic|
+      refine Measure.bind_apply_univ_le_one ?_ (Measurable.aemeasurable ?_) ?_))
+    (forIn := [``Measure.mForIn_pure_apply_univ_le_one_of_mem,
+      ``Measure.mForIn_pure_apply_univ_le_one, ``Measure.mForIn_loop_apply_univ_le_one])
+    (forIn' := [``Measure.mForIn'_pure_apply_univ_le_one])
   return {
     name := "rdo_subprob"
     program? := fun e ↦ do
       let_expr LE.le _ _ lhs _ := e | return none
       let_expr DFunLike.coe F _ _ _ μ _ := lhs | return none
       return if F.isAppOf ``Measure then some μ else none
-    rules := ← massRules (← `(tactic| rdo_subprob $cfg))
-      (measurable := ← `(tactic| rdo_measurable $cfg))
-      (bind := ← `(tactic|
-        refine Measure.bind_apply_univ_le_one ?_ (Measurable.aemeasurable ?_) ?_))
-      (forIn := [``Measure.mForIn_list_apply_univ_le_one, ``Measure.mForIn_array_apply_univ_le_one,
-        ``Measure.mForIn_vector_apply_univ_le_one, ``Measure.mForIn_loop_apply_univ_le_one])
-      (forIn' := [``Measure.mForIn'_list_apply_univ_le_one,
-        ``Measure.mForIn'_array_apply_univ_le_one, ``Measure.mForIn'_vector_apply_univ_le_one])
+    rules := {
+      appliesTo := Rule.headIs ``MeasurableSpaceLoop.mRepeatM
+      step := ← `(tactic| refine Measure.mRepeatM_apply_univ_le_one ?_ ?_ _)
+      goals := [measurable, self] } :: rules
     leaf := ← `(tactic| first | exact prob_le_one | solve_by_elim only [*]) }
 
 /-- Take apart a goal `Measurable fun a ↦ match d a, … with …`, where the value `d a` matched on
@@ -178,14 +182,19 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
         [← `(tactic| first | $setOf:tactic | measurability), self, self]) ++
       (← Rule.ofLemmas ``Break.runK [``Measurable.breakRunK] [self, self, self]) ++
       splitMatch.map ({ appliesTo := isMatcher, step := ·, rest := self }) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.mForIn_list,
-        ``Measurable.mForIn_array, ``Measurable.mForIn_vector, ``Measurable.mForIn_loop]
+      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [
+        ``Measurable.mForIn_loop_fixed, ``Measurable.mForIn_pure_fixed_of_mem,
+        ``Measurable.mForIn_pure_fixed]
+        [self, self]) ++
+      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [
+        ``Measurable.mForIn_pure_of_mem, ``Measurable.mForIn_pure, ``Measurable.mForIn_loop]
         [self, self, finite]) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.mForIn_list_comp,
-        ``Measurable.mForIn_array_comp, ``Measurable.mForIn_vector_comp]
+      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.mForIn_pure_comp]
         [self, self, self, finite]) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' [``Measurable.mForIn'_list,
-        ``Measurable.mForIn'_array, ``Measurable.mForIn'_vector] [self, self, finite])
+      (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' [``Measurable.mForIn'_pure_fixed]
+        [self, self]) ++
+      (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' [``Measurable.mForIn'_pure]
+        [self, self, finite])
     leaf := ← `(tactic| first
       | fun_prop (disch := first | $setOf:tactic | ($finite:tactic; done) | measurability) [$ids,*]
       | exact measurable_of_countable _) }

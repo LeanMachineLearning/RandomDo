@@ -8,13 +8,12 @@ module
 public import Mathlib.MeasureTheory.MeasurableSpace.Embedding
 
 /-!
-# Lemmas about measurability of sigma types
-
-This file contains lemmas about measurability of sigma types, in particular the fact that the
-canonical injection of a summand into a sigma type is a measurable embedding.
+# Measurability on sums and sigma types
 
 ## Main results
 
+* `measurable_fun_prod_sum` reduces measurability on `γ × (α ⊕ β)` to measurability on
+  `γ × α` and `γ × β`.
 * `measurableSet_sigma_iff`: a set of a sigma type is measurable exactly when its preimage under
 every `Sigma.mk i` is.
 * `measurable_sigmaMk`, `measurableEmbedding_sigmaMk`: the injection of a summand into a sigma type
@@ -24,6 +23,15 @@ is a measurable embedding.
 @[expose] public section
 
 open MeasureTheory
+
+@[fun_prop]
+theorem measurable_fun_prod_sum {α β γ δ : Type*}
+    [MeasurableSpace α] [MeasurableSpace β] [MeasurableSpace γ] [MeasurableSpace δ]
+    {g : γ × (α ⊕ β) → δ}
+    (hl : Measurable fun p : γ × α ↦ g (p.1, .inl p.2))
+    (hr : Measurable fun p : γ × β ↦ g (p.1, .inr p.2)) : Measurable g := by
+  rw [← (MeasurableEquiv.prodSumDistrib γ α β).symm.measurable_comp_iff]
+  exact measurable_fun_sum hl hr
 
 variable {ι : Type*} {β : ι → Type*} [∀ i, MeasurableSpace (β i)]
 

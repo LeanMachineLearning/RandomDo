@@ -152,6 +152,14 @@ namespace Std.Internal
 instance : LawfulMemForInId (Vector α n) α where
   mem_toList_iff {_a _xs} := by rw [ForIn.toList_vector, Vector.mem_toList_iff]
 
+@[fun_prop] theorem ForIn.measurable_toList_array [MeasurableSpace α] :
+    Measurable (ForIn.toList : Array α → List α) :=
+  measurable_toList.congr fun xs ↦ (ForIn.toList_array xs).symm
+
+@[fun_prop] theorem ForIn.measurable_toList_vector [MeasurableSpace α] :
+    Measurable (ForIn.toList : Vector α n → List α) :=
+  (measurable_toList.comp measurable_toArray).congr fun xs ↦ (ForIn.toList_vector xs).symm
+
 end Std.Internal
 
 namespace MeasureTheory.Internal

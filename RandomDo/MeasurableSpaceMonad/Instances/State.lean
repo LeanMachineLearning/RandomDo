@@ -547,7 +547,7 @@ instance [Monad m] : MeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMon
 
 variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (Monad.toMeasurableSpaceMonad m γ)]
 
-instance [Monad m] [LawfulMonad m] [Lean.Order.MonadTail m] :
+instance [Monad m] [Lean.Order.MonadTail m] :
     LawfulMeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMonad m)) :=
   inferInstanceAs (LawfulMeasurableSpaceLoop (Monad.toMeasurableSpaceMonad (StateT σ m)))
 
