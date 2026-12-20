@@ -259,7 +259,11 @@ loop are measurable. -/
 class LawfulMeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → Type v)
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
     [MeasurableSpaceLoop m] : Prop where
-  /-- Run one step, continuing with the new state on `.inl` and returning the result on `.inr`. -/
+  /--
+  The loop satisfies its recursive equation whenever both `f` and `mRepeatM f` are measurable.
+  If `f a` returns `.inl a'`, the loop continues with `mRepeatM f a'`. If it returns `.inr b`,
+  the loop terminates with `mPure b`.
+  -/
   mRepeatM_eq {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] [Nonempty β]
     {f : α → m (α ⊕ β)} (hf : Measurable f) (hloop : Measurable (mRepeatM f)) (a : α) :
     mRepeatM f a = mRepeatM.body f (mRepeatM f) a

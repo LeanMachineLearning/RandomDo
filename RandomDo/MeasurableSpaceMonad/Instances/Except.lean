@@ -65,13 +65,37 @@ instance {ε α : Type*} [MeasurableSpace ε] [MeasurableSpace α] :
     MeasurableSpace (MExcept ε α) :=
   inferInstanceAs (MeasurableSpace (Except ε α))
 
-/-- View an `MExcept ε α` as an `Except ε α`. -/
-@[always_inline, inline] def MExcept.toExcept {ε α : Type*} [MeasurableSpace α]
-    (x : MExcept ε α) : Except ε α := x
+namespace MExcept
 
-@[fun_prop] theorem MExcept.measurable_toExcept {ε α : Type*}
-    [MeasurableSpace ε] [MeasurableSpace α] :
-    Measurable (MExcept.toExcept : MExcept ε α → Except ε α) := measurable_id
+variable {ε : Type u} {α β : Type v} [MeasurableSpace α] [MeasurableSpace β]
+
+/-- View an `MExcept ε α` as an `Except ε α`. -/
+@[always_inline, inline] def toExcept (x : MExcept ε α) : Except ε α := x
+
+@[simp, grind =] theorem toExcept_mPure (a : α) : (mPure a : MExcept ε α).toExcept = .ok a := rfl
+
+@[simp, grind =] theorem toExcept_mThrow (e : ε) :
+    (mThrow e : MExcept ε α).toExcept = .error e := rfl
+
+@[simp, grind =] theorem toExcept_mBind (x : MExcept ε α) (f : α → MExcept ε β) :
+    (x >>=ₘ f).toExcept = x.toExcept >>= fun a ↦ (f a).toExcept := rfl
+
+@[simp, grind =] theorem toExcept_mMap (f : α → β) (x : MExcept ε α) :
+    (f <$>ₘ x).toExcept = x.toExcept.map f := rfl
+
+variable [MeasurableSpace ε]
+
+@[fun_prop] theorem measurable_toExcept :
+    Measurable (toExcept : MExcept ε α → Except ε α) := measurable_id
+
+@[fun_prop] theorem measurable_mThrow : Measurable (mThrow : ε → MExcept ε α) :=
+  measurable_except_error
+
+@[fun_prop] theorem measurable_mTryCatch {h : ε → MExcept ε α} (hh : Measurable h) :
+    Measurable (fun x ↦ mTryCatch x h) :=
+  measurable_fun_except hh measurable_except_ok
+
+end MExcept
 
 /-- Adds exceptions of type `ε` to a measurable space monad `m`. Analogue of core's `ExceptT`. -/
 @[implicit_reducible] def MExceptT (ε : Type u) [MeasurableSpace ε]
@@ -245,6 +269,16 @@ instance [MeasurableSpace (m (Except ε α))] : MeasurableSpace (MExceptT ε m �
 @[fun_prop] theorem measurable_run [MeasurableSpace (m (Except ε α))] :
     Measurable (run : MExceptT ε m α → m (Except ε α)) := measurable_id
 
+-- Quantify over the result type so that `fun_prop` peels off one transformer at a time.
+-- At `m (Except ε α)` alone, the same rule would match again by definitional equality.
+@[fun_prop] theorem measurable_mTryCatchThe_of_base {δ : Type w} [MeasurableSpace δ]
+    [MeasurableSpaceMonadExceptOf δ m] [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
+    {h : δ → MExceptT ε m α} (hh : Measurable h)
+    (hc : ∀ {β} [MeasurableSpace β] {g : δ → m β}, Measurable g →
+      Measurable (fun x ↦ mTryCatchThe δ x g)) :
+    Measurable (fun x ↦ mTryCatchThe δ x h) :=
+  hc (measurable_run.comp hh)
+
 @[simp, grind =] theorem run_mMonadMap {n : (γ : Type u) → [MeasurableSpace γ] → Type w}
     [MeasurableSpaceMonadFunctorT n m] (f : {β : Type u} → [MeasurableSpace β] → n β → n β)
     (x : MExceptT ε m α) :
@@ -399,8 +433,12 @@ theorem run_mTryCatch (x : MExceptT ε m α) (h : ε → MExceptT ε m α) :
       | .ok a => mPure (.ok a)
       | .error e => (h e).run) := rfl
 
-@[simp] theorem run_mLiftM (x : m α) :
-    (mLiftM x : MExceptT ε m α).run = Except.ok <$>ₘ x := rfl
+@[simp, grind =] theorem run_mLiftM {n : (γ : Type u) → [MeasurableSpace γ] → Type w}
+    [MeasurableSpaceMonadLiftT n m] (x : n α) :
+    (mLiftM x : MExceptT ε m α).run = Except.ok <$>ₘ (mLiftM x : m α) := rfl
+
+@[simp] theorem run_mLiftM_mExcept (x : MExcept ε α) :
+    (mLiftM x : MExceptT ε m α).run = mPure x.toExcept := rfl
 
 theorem run_orElse (x : MExceptT ε m α) (h : Unit → MExceptT ε m α) :
     (OrElse.orElse x h).run = (rdo
@@ -478,15 +516,8 @@ theorem run_mRepeatM_body [MeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad m
   apply MeasurableSpaceBind.mBind_congr
   rintro (_ | (a | b)) <;> rfl
 
-variable [MeasurableSpaceLoop m]
-
-theorem measurable_mRepeatM [MeasurableSpaceFunctor m] [LawfulMeasurableSpaceFunctor m]
-    [Nonempty β] {f : α → MExceptT ε m (α ⊕ β)} (hf : Measurable f)
-    (hloop : ∀ {g : α → m (α ⊕ Except ε β)}, Measurable g → Measurable (mRepeatM g)) :
-    Measurable (mRepeatM f) := by
-  fun_prop
-
-instance [MeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad m] [LawfulMeasurableSpaceLoop m] :
+instance [MeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad m]
+    [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m] :
     LawfulMeasurableSpaceLoop (MExceptT ε m) where
   mRepeatM_eq hf hloop a := by
     apply ext

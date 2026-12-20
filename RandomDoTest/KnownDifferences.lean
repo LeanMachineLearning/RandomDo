@@ -123,12 +123,10 @@ example (wrap : ∀ {α : Type}, n α → n α) : n Nat := do
   return 2
 
 -- This checks that `do←` currently fails in `rdo` because it requires a core `Monad` instance.
--- The extra measurable space avoids an unrelated error before reaching that failure.
 /-- error: failed to synthesize instance of type class
   Monad m -/
 #guard_msgs (substring := true) in
-example [MeasurableSpace (Except Nat Unit)]
-    (wrap : ∀ {α : Type} [MeasurableSpace α], m α → m α) : m Nat := rdo
+example (wrap : ∀ {α : Type} [MeasurableSpace α], m α → m α) : m Nat := rdo
   wrap do←
     return 1
   return 2

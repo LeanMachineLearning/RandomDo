@@ -185,6 +185,47 @@ def mLiftExcept {m : (α : Type v) → [MeasurableSpace α] → Type w} {α : Ty
   | .ok a => mPure a
   | .error e => mThrowThe ε e
 
+section Measurable
+
+variable {m : (α : Type v) → [MeasurableSpace α] → Type w} {α : Type v}
+  [MeasurableSpace α]
+
+@[fun_prop] theorem measurable_mObserving {ε : Type v} [MeasurableSpace ε] [MeasurableSpaceMonad m]
+    [∀ β, [MeasurableSpace β] → MeasurableSpace (m β)] [LawfulMeasurableSpaceMonad m]
+    [MeasurableSpaceMonadExcept ε m]
+    (hc : Measurable (fun x : m (Except ε α) ↦ mTryCatch x fun e ↦ mPure (.error e))) :
+    Measurable (mObserving : m α → m (Except ε α)) := by
+  fun_prop [mObserving]
+
+variable [MeasurableSpace (m α)]
+
+-- For the instance derived from `MeasurableSpaceMonadExceptOf`, the explicit and inferred
+-- operations agree. These rules let `fun_prop` use the same lemmas for both.
+@[fun_prop] theorem measurable_mThrowThe [MeasurableSpaceMonadExceptOf ε m] [MeasurableSpace ε]
+    (h : Measurable (mThrow : ε → m α)) : Measurable (mThrowThe ε : ε → m α) := h
+
+@[fun_prop] theorem measurable_mTryCatchThe [MeasurableSpaceMonadExceptOf ε m] {h : ε → m α}
+    (hc : Measurable (fun x ↦ mTryCatch x h)) :
+    Measurable (fun x ↦ mTryCatchThe ε x h) := hc
+
+@[fun_prop] theorem MeasurableSpaceMonadExcept.measurable_orElse [MeasurableSpaceMonadExcept ε m]
+    (y : m α) (h : Measurable (fun x : m α ↦ mTryCatch x fun _ ↦ y)) :
+    Measurable (fun x ↦ x <|> y) := h
+
+variable [MeasurableSpace ε] [MeasurableSpacePure m]
+
+@[fun_prop] theorem measurable_mOfExcept [MeasurableSpaceMonadExcept ε m]
+    (hp : Measurable (mPure : α → m α)) (ht : Measurable (mThrow : ε → m α)) :
+    Measurable (mOfExcept : Except ε α → m α) :=
+  measurable_fun_except ht hp
+
+@[fun_prop] theorem measurable_mLiftExcept [MeasurableSpaceMonadExceptOf ε m]
+    (hp : Measurable (mPure : α → m α)) (ht : Measurable (mThrowThe ε : ε → m α)) :
+    Measurable (mLiftExcept : Except ε α → m α) :=
+  measurable_fun_except ht hp
+
+end Measurable
+
 /--
 Measurable space monads that provide the ability to ensure an action happens, regardless of
 exceptions or other failures.
