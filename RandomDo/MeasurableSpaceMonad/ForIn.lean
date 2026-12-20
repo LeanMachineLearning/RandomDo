@@ -289,11 +289,6 @@ instance [MeasurableSpaceLoop m] : MeasurableSpaceForIn m Lean.Loop Unit where
 
 variable [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
 
-@[fun_prop] theorem measurable_mRepeatM_body {α : Type u} [MeasurableSpace α]
-    {f : α → m (α ⊕ β)} {recur : α → m β} (hf : Measurable f) (hr : Measurable recur) :
-    Measurable (mRepeatM.body f recur) := by
-  fun_prop [mRepeatM.body]
-
 @[fun_prop] theorem measurable_mForIn_step {f : β → m (ForInStep β)} (hf : Measurable f) :
     Measurable (Lean.Loop.mForIn.step f) := by
   fun_prop [Lean.Loop.mForIn.step]

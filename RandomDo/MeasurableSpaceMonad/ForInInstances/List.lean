@@ -381,6 +381,10 @@ section Measurability
 
 variable {γ : Type*} [MeasurableSpace γ] {b : γ → σ}
 
+@[fun_prop] theorem Std.Internal.ForIn.measurable_toList_list [MeasurableSpace ι] :
+    Measurable (ForIn.toList : List ι → List ι) :=
+  measurable_id.congr fun xs ↦ (ForIn.toList_list xs).symm
+
 @[fun_prop] theorem Measurable.mForIn'_pure_fixed [d : Membership ι ρ] [LawfulMemForInId ρ ι]
     [MeasurableSpaceForIn' m ρ ι d] [PureMeasurableSpaceForIn' m ρ ι]
     {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
