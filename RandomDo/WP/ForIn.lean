@@ -173,7 +173,7 @@ theorem _root_.Std.WP.Triple.mForIn_loop_earlyReturn
     [Lean.Order.CompleteLattice Pred] [MeasurableSpace Pred] [MeasurableSpaceLoop m]
     [MeasurableSpaceMonadicWP m Pred EPred] [MeasurableSpaceMonadicWP.IsLaxDistrib m]
     {l : Lean.Loop} {init : β} {f : Unit → Option γ × β → m (ForInStep (Option γ × β))}
-    (inv : WhileInvariant β Pred) (hinv : Measurable (inv true))
+    (inv : WhileInvariant β Pred)
     (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
     (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
     (exit : ∀ b, ⦃ inv true b ⦄ k (none, b) ⦃ post; epost ⦄)
@@ -183,14 +183,12 @@ theorem _root_.Std.WP.Triple.mForIn_loop_earlyReturn
         | none, _ => inv exit s.2
         | some x, true => wp (kRet s x) post epost
         | some _, false => ⊥
-      Measurable (inv' true) →
-        ⦃ inv' false (none, init) ⦄ mForIn l (none, init) f ⦃ inv' true; epost ⦄) :
+      ⦃ inv' false (none, init) ⦄ mForIn l (none, init) f ⦃ inv' true; epost ⦄) :
     ⦃ inv false init ⦄
       (mForIn l (none, init) f >>=ₘ fun s ↦
         Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
-    ⦃ post; epost ⦄ := by
-  refine Triple.mBind_earlyReturn (loop ?_) (fun _ _ ↦ PartialOrder.rel_refl) exit hkRet hk hpost
-  exact measurable_fun_option_prod hinv ((measurable_wp hpost _).comp hkRet)
+    ⦃ post; epost ⦄ :=
+  Triple.mBind_earlyReturn loop (fun _ _ ↦ PartialOrder.rel_refl) exit hkRet hk hpost
 
 @[spec default + 10]
 theorem Spec.mBind_earlyReturn [LawfulMeasurableSpaceMonad m]
@@ -491,7 +489,7 @@ variable {α β : Type u} {m : (γ : Type u) → [MeasurableSpace γ] → Type v
 
 variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
 
-@[spec] theorem Spec.mRepeatM
+@[spec low] theorem Spec.mRepeatM
     {init : α} {f : α → m (α ⊕ β)} [Nonempty β] [∀ P : Pred, PreservesSup (meet P)]
     (measure : Variant α Pred) (inv : RepeatInvariant α β Pred) (einv : EPred)
     (hf : Measurable f) (hloop : Measurable (mRepeatM f))
@@ -506,7 +504,7 @@ variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
   refine iSup_le _ _ fun n ↦ ?_
   induction n using measure.wf.induction generalizing init with
   | h n ih =>
-    rw [LawfulMeasurableSpaceLoop.mRepeatM_eq hf hloop init]
+    rw [LawfulMeasurableSpaceLoop.mRepeatM_eq hf hloop init, mRepeatM.body]
     apply Triple.le_wp
     refine Triple.mBind (f init) _ _ (step init n) ?_ (by fun_prop) hinv
     rintro (a' | b)
@@ -645,9 +643,10 @@ theorem Spec.mForIn_loop_earlyReturn
     (mForIn l (none, init) f >>=ₘ fun s ↦
       Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
     ⦃ post; einv ⦄ := by
-  apply Triple.mForIn_loop_earlyReturn inv hinv hkRet hk hpost exit
-  intro inv' hinv'
-  apply Spec.mForIn_loop measure inv' einv hf hloop hinv'
+  apply Triple.mForIn_loop_earlyReturn inv hkRet hk hpost exit
+  intro inv'
+  apply Spec.mForIn_loop measure inv' einv hf hloop
+  · exact measurable_fun_option_prod hinv ((measurable_wp hpost _).comp hkRet)
   rintro ⟨_ | x, b⟩ mb
   · refine ⟨Triple.entails_wp_of_post (step b mb) ?_⟩
     rintro (⟨_ | x, b'⟩ | ⟨_ | x, b'⟩) <;> first | exact PartialOrder.rel_refl | exact bot_le _

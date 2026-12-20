@@ -31,8 +31,10 @@ module
 
 public import RandomDo.MeasurableSpaceMonad.Defs
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Embedding
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Option
 public import Init.Internal.Order.While
 
+import RandomDo.RDo.Core
 import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 
 /-!
@@ -125,6 +127,14 @@ theorem measurable_fun_forInStep {f : ForInStep β → γ} (hd : Measurable (fun
   fun _ hs ↦ ⟨hy hs, hd hs⟩
 
 @[fun_prop]
+theorem measurable_fun_forInStep_option_prod {f : ForInStep (Option α × β) → γ}
+    (hd : Measurable fun b ↦ f (.done (none, b)))
+    (hr : Measurable fun p : α × β ↦ f (.done (some p.1, p.2)))
+    (hy : Measurable fun b ↦ f (.yield (none, b)))
+    (hx : Measurable fun p : α × β ↦ f (.yield (some p.1, p.2))) : Measurable f :=
+  measurable_fun_forInStep (measurable_fun_option_prod hd hr) (measurable_fun_option_prod hy hx)
+
+@[fun_prop]
 theorem _root_.Measurable.forInStepElim {done yield : α → β} (hd : Measurable done)
     (hy : Measurable yield) : Measurable (ForInStep.elim done yield) :=
   measurable_fun_forInStep hd hy
@@ -149,12 +159,9 @@ theorem measurable_fun_prod_forInStep {f : α × ForInStep β → γ}
     (MeasurableEquiv.forInStepEquivSum β).symm).measurable_comp_iff]
   exact measurable_fun_prod_sum hy hd
 
-/-- Extracting the value from either loop step is measurable. -/
 @[fun_prop] theorem measurable_forInStep_value : Measurable (@ForInStep.value β) :=
   measurable_fun_forInStep measurable_id measurable_id
 
-/-- A case analysis on a measurable loop step is measurable as soon as both of its branches are
-measurable jointly in the parameter and in the value the step carries. -/
 @[fun_prop] theorem _root_.Measurable.forInStepCasesOn {s : α → ForInStep β} (hs : Measurable s)
     {done yield : α → β → γ} (hd : Measurable fun p : α × β ↦ done p.1 p.2)
     (hy : Measurable fun p : α × β ↦ yield p.1 p.2) :
@@ -170,7 +177,6 @@ Monadic iteration in `rdo` blocks, using the `for x in xs rdo ...` notation.
 
 The parameter `m` is the monad of the `rdo` block in which iteration is performed, `ρ` is the type
 of the collection being iterated over, and `α` is the type of elements.
-
 This is the measurable space analogue of `ForIn`.
 -/
 class MeasurableSpaceForIn (m : (α : Type u) → [MeasurableSpace α] → Type v)
@@ -189,17 +195,15 @@ notation.
 
 The parameter `m` is the monad of the `rdo` block in which iteration is performed, `ρ` is the type
 of the collection being iterated over, `α` is the type of elements, and `d` is the specific
-membership predicate to provide.
-
-This is the measurable space analogue of `ForIn'`.
+membership predicate to provide. This is the measurable space analogue of `ForIn'`.
 -/
 class MeasurableSpaceForIn' (m : (α : Type u) → [MeasurableSpace α] → Type v)
     (ρ : Type uρ) (α : outParam (Type uα)) (d : outParam (Membership α ρ)) where
   /--
   Monadically iterates over the contents of a collection `xs`, with a local state `b` and the
   possibility of early termination. At each iteration, the body of the loop is provided with a
-  proof that the current element is in the collection. This is the measurable space analogue of
-  `ForIn'.forIn'`.
+  proof that the current element is in the collection.
+  This is the measurable space analogue of `ForIn'.forIn'`.
   -/
   mForIn' {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β)
     (f : (a : α) → a ∈ xs → β → m (ForInStep β)) : m β
@@ -243,6 +247,13 @@ class MeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → Type v
 
 export MeasurableSpaceLoop (mRepeatM)
 
+/-- The body of `mRepeatM`. Run `f a`, recurse via `recur` on `.inl` and return on `.inr`. -/
+abbrev mRepeatM.body {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+    [MeasurableSpaceMonad m] (f : α → m (α ⊕ β)) (recur : α → m β) (a : α) : m β := rdo
+  match ← f a with
+  | .inl a' => recur a'
+  | .inr b => return b
+
 /-- Asserts that `mRepeatM` satisfies the loop equation whenever both the loop body and the
 loop are measurable. -/
 class LawfulMeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → Type v)
@@ -251,9 +262,7 @@ class LawfulMeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → 
   /-- Run one step, continuing with the new state on `.inl` and returning the result on `.inr`. -/
   mRepeatM_eq {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] [Nonempty β]
     {f : α → m (α ⊕ β)} (hf : Measurable f) (hloop : Measurable (mRepeatM f)) (a : α) :
-    mRepeatM f a = f a >>=ₘ fun
-      | .inl a' => mRepeatM f a'
-      | .inr b => mPure b
+    mRepeatM f a = mRepeatM.body f (mRepeatM f) a
 
 instance {m : Type u → Type v} [Monad m] :
     MeasurableSpaceLoop (Monad.toMeasurableSpaceMonad m) where
@@ -292,6 +301,11 @@ instance [MeasurableSpaceLoop m] : MeasurableSpaceForIn m Lean.Loop Unit where
 
 variable [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
 
+@[fun_prop] theorem measurable_mRepeatM_body {α : Type u} [MeasurableSpace α]
+    {f : α → m (α ⊕ β)} {recur : α → m β} (hf : Measurable f) (hr : Measurable recur) :
+    Measurable (mRepeatM.body f recur) := by
+  fun_prop [mRepeatM.body]
+
 @[fun_prop] theorem measurable_mForIn_step {f : β → m (ForInStep β)} (hf : Measurable f) :
     Measurable (Lean.Loop.mForIn.step f) := by
   fun_prop [Lean.Loop.mForIn.step]
@@ -313,7 +327,8 @@ theorem LawfulMeasurableSpaceLoop.mForIn_eq [MeasurableSpaceLoop m] [LawfulMeasu
   have : Nonempty β := ⟨b⟩
   have hrec : Measurable (mRepeatM (Lean.Loop.mForIn.step f)) := hloop
   simp only [mForIn, Lean.Loop.mForIn]
-  rw [mRepeatM_eq (measurable_mForIn_step hf) hrec, Lean.Loop.mForIn.step_mBind _ _ (by fun_prop)]
+  rw [mRepeatM_eq (measurable_mForIn_step hf) hrec, mRepeatM.body,
+    Lean.Loop.mForIn.step_mBind _ _ (by fun_prop)]
 
 end Loop
 

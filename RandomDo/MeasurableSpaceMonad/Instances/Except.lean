@@ -453,10 +453,9 @@ Converts the result of a loop step in `MExceptT` to the form expected by the bas
   | .error e => .inr (.error e)
 
 @[fun_prop] theorem measurable_mRepeatMStep :
-    Measurable (MExceptT.mRepeatMStep (ε := ε) (α := α) (β := β)) := by
-  apply measurable_fun_except
-  · simp only [MExceptT.mRepeatMStep]; fun_prop
-  · apply measurable_fun_sum <;> simp only [MExceptT.mRepeatMStep] <;> fun_prop
+    Measurable (MExceptT.mRepeatMStep (ε := ε) (α := α) (β := β)) :=
+  measurable_fun_except (measurable_inr.comp measurable_except_error)
+    (measurable_fun_sum measurable_inl (measurable_inr.comp measurable_except_ok))
 
 @[always_inline, inline]
 instance [MeasurableSpaceFunctor m] [MeasurableSpaceLoop m] :
@@ -467,9 +466,21 @@ theorem run_mRepeatM [MeasurableSpaceFunctor m] [MeasurableSpaceLoop m] [Nonempt
     (f : α → MExceptT ε m (α ⊕ β)) (a : α) :
     (mRepeatM f a).run = mRepeatM (fun i ↦ MExceptT.mRepeatMStep <$>ₘ (f i).run) a := rfl
 
-variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [MeasurableSpaceLoop m]
+variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
 
-@[fun_prop] theorem measurable_mRepeatM [MeasurableSpaceFunctor m] [LawfulMeasurableSpaceFunctor m]
+theorem run_mRepeatM_body [MeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad m]
+    (f : α → MExceptT ε m (α ⊕ β)) (recur : α → MExceptT ε m β) (a : α)
+    (hrecur : Measurable recur) :
+    (mRepeatM.body f recur a).run =
+      mRepeatM.body (fun i ↦ MExceptT.mRepeatMStep <$>ₘ (f i).run) (fun i ↦ (recur i).run) a := by
+  rw [mRepeatM.body, run_mBind, mRepeatM.body,
+    mBind_mMap_left measurable_mRepeatMStep _ (by fun_prop)]
+  apply MeasurableSpaceBind.mBind_congr
+  rintro (_ | (a | b)) <;> rfl
+
+variable [MeasurableSpaceLoop m]
+
+theorem measurable_mRepeatM [MeasurableSpaceFunctor m] [LawfulMeasurableSpaceFunctor m]
     [Nonempty β] {f : α → MExceptT ε m (α ⊕ β)} (hf : Measurable f)
     (hloop : ∀ {g : α → m (α ⊕ Except ε β)}, Measurable g → Measurable (mRepeatM g)) :
     Measurable (mRepeatM f) := by
@@ -477,12 +488,10 @@ variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)] [MeasurableSp
 
 instance [MeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad m] [LawfulMeasurableSpaceLoop m] :
     LawfulMeasurableSpaceLoop (MExceptT ε m) where
-  mRepeatM_eq {_ _} _ _ _ {f} hf hloop a := by
+  mRepeatM_eq hf hloop a := by
     apply ext
-    rw [run_mRepeatM, LawfulMeasurableSpaceLoop.mRepeatM_eq (by fun_prop) (by fun_prop),
-      run_mBind, mBind_mMap_left measurable_mRepeatMStep _ (by fun_prop)]
-    apply MeasurableSpaceBind.mBind_congr
-    rintro (e | (a | b)) <;> rfl
+    rw [run_mRepeatM_body _ _ _ hloop, run_mRepeatM]
+    exact LawfulMeasurableSpaceLoop.mRepeatM_eq (by fun_prop) (by fun_prop) a
 
 end MExceptT
 

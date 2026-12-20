@@ -24,10 +24,10 @@ rules apply to both coordinates at once.
 
 The `mRepeatM` rule is proved from finite approximations. The rules for `while` and `repeat` use
 the same proof, with `.yield` for continuation and `.done` for exit. The upper bound holds for
-every finite approximation and passes to the limit. For the lower bound, the approximation
-also includes the expected invariant on runs still continuing. This residual expectation
-must tend to zero. For an upper-only invariant it is already zero, so this condition
-simplifies away even if the loop does not terminate.
+every finite approximation and passes to the limit, even for a nonmeasurable upper payoff.
+For the lower bound, the approximation also includes the expected invariant on runs still
+continuing. This residual expectation must tend to zero. For an upper-only invariant it is
+already zero, so this condition simplifies away even if the loop does not terminate.
 
 The `_of_bounded` specifications instead use a uniform bound on the lower invariant and
 vanishing continuation mass. Select them explicitly with `vcgen [...]`.
@@ -108,9 +108,10 @@ Use `vcgen [f]` to unfold `f` or `vcgen [f_spec]` to supply a specification for 
   · simpa using lintegral_bind hf.aemeasurable (measurable_lb.comp hQ).aemeasurable
   · simpa using lintegral_bind hf.aemeasurable (measurable_ub.comp hQ).aemeasurable
 
-theorem wp_map_equiv (μ : Measure α) (e : α ≃ᵐ β) (Q : β → ExpectationBounds) (E : EStack⟨⟩) :
-    wp (μ.map e) Q E = wp μ (fun a ↦ Q (e a)) E := by
-  simp [wp_eq_between_lintegrals, lintegral_map_equiv]
+theorem _root_.MeasurableEmbedding.wp_map {g : α → β} (hg : MeasurableEmbedding g)
+    (μ : Measure α) (Q : β → ExpectationBounds) (E : EStack⟨⟩) :
+    wp (μ.map g) Q E = wp μ (fun a ↦ Q (g a)) E := by
+  simp [wp_eq_between_lintegrals, hg.lintegral_map]
 
 noncomputable instance : MeasurableSpaceMonadicWP Measure ExpectationBounds EStack⟨⟩ where
   toWP _ := instWPMeasure
@@ -161,21 +162,31 @@ theorem eq_of_forall_triple {μ ν : Measure α}
   intro Q hQ
   simpa [triple_exactly_iff, eq_comm] using h Q hQ
 
+theorem eq_of_forall_triple_atLeast_of_measure_univ_le {μ ν : Measure α}
+    [IsFiniteMeasure ν] (hmass : μ Set.univ ≤ ν Set.univ)
+    (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
+      ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
+  have hle : ν ≤ μ := by simpa [le_iff_lintegral] using h
+  exact (eq_of_le_of_measure_univ_eq hle (le_antisymm (hle _) hmass)).symm
+
+theorem eq_of_forall_triple_atLeast_of_le_one {μ ν : Measure α}
+    [IsProbabilityMeasure ν] (hμ : μ Set.univ ≤ 1)
+    (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
+      ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν :=
+  eq_of_forall_triple_atLeast_of_measure_univ_le (hμ.trans_eq measure_univ.symm) h
+
 theorem eq_of_forall_triple_atLeast {μ ν : Measure α}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
     (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
-      ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
-  apply (eq_of_le_of_isProbabilityMeasure ?_).symm
-  refine Measure.le_iff.mpr fun s hs ↦ ?_
-  simpa [hs] using h (s.indicator 1) (measurable_const.indicator hs)
+      ⦃ atLeast (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν :=
+  eq_of_forall_triple_atLeast_of_le_one prob_le_one h
 
 theorem eq_of_forall_triple_atMost {μ ν : Measure α}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
     (h : ∀ Q : α → ℝ≥0∞, Measurable Q →
       ⦃ atMost (∫⁻ x, Q x ∂ν) ⦄ μ ⦃ fun x ↦ exactly (Q x) ⦄) : μ = ν := by
   apply eq_of_le_of_isProbabilityMeasure
-  refine Measure.le_iff.mpr fun s hs ↦ ?_
-  simpa [hs] using h (s.indicator 1) (measurable_const.indicator hs)
+  simpa [le_iff_lintegral] using h
 
 section Loop
 
@@ -186,76 +197,27 @@ section RepeatM
 
 universe u
 
-variable {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] {f : α → Measure (α ⊕ β)}
-
-theorem le_lintegral_repeatMUpTo_add_repeatMContinue (I : α → ℝ≥0∞) (Q : β → ℝ≥0∞) (R : α → ℝ≥0∞)
-    (hf : Measurable f) (hQ : Measurable Q) (hR : Measurable R) (hIR : ∀ a, I a ≤ R a)
-    (step : ∀ a, I a ≤ ∫⁻ t, Sum.elim I Q t ∂f a) (n : ℕ) (a : α) :
-    I a ≤ (∫⁻ b, Q b ∂repeatMUpTo f n a) + ∫⁻ x, R x ∂repeatMContinue f n a := by
-  induction n generalizing a with
-  | zero => simp [lintegral_dirac' _ hR, hIR]
-  | succ n ih =>
-    grw [step a, lintegral_repeatMUpTo_succ hf n a hQ, lintegral_repeatMContinue_succ hf n a hR,
-      ← lintegral_add_left (by fun_prop)]
-    gcongr with t
-    cases t <;> simp [ih]
-
-variable [Nonempty β]
-
-theorem wp_mRepeatM_eq_tsum (f : α → Measure (α ⊕ β)) (a : α)
-    (Q : β → ExpectationBounds) (E : EStack⟨⟩) :
-    wp (mRepeatM f a) Q E =
-      between (∑' n, (wp (repeatMExit f n a) Q E).lb) (∑' n, (wp (repeatMExit f n a) Q E).ub) := by
-  simp [wp_eq_between_lintegrals, mRepeatM_eq_sum]
-
-theorem wp_mRepeatM (hf : Measurable f) (a : α)
-    {Q : β → ExpectationBounds} (hQ : Measurable Q) (E : EStack⟨⟩) :
-    wp (mRepeatM f a) Q E =
-      wp (f a) (Sum.elim (fun a' ↦ wp (mRepeatM f a') Q E) Q) E := by
-  rw [← congrFun (repeatMBody_mRepeatM hf) a, repeatMBody, mBind_def, wp_bind _ _ (by fun_prop) hQ]
-  refine congrArg (fun post ↦ wp (f a) post E) (funext fun t ↦ ?_)
-  cases t <;> simp [mPure, hQ]
-
-theorem lintegral_mRepeatM_le (V : α → ℝ≥0∞) (Q : β → ℝ≥0∞) (hf : Measurable f) (hQ : Measurable Q)
-    (step : ∀ a, ∫⁻ t, Sum.elim V Q t ∂f a ≤ V a) (a : α) :
-    ∫⁻ b, Q b ∂mRepeatM f a ≤ V a := by
-  apply le_of_tendsto' (tendsto_lintegral_repeatMUpTo f a Q)
-  intro n
-  induction n generalizing a with
-  | zero => simp
-  | succ n ih =>
-    rw [lintegral_repeatMUpTo_succ hf n a hQ]
-    refine (lintegral_mono (fun t ↦ ?_)).trans (step a)
-    cases t <;> simp [ih]
-
-theorem le_lintegral_mRepeatM_of_tendsto (I : α → ℝ≥0∞) (Q : β → ℝ≥0∞) (R : α → ℝ≥0∞)
-    (hf : Measurable f) (hQ : Measurable Q) (hR : Measurable R) (hIR : ∀ a, I a ≤ R a)
-    (step : ∀ a, I a ≤ ∫⁻ t, Sum.elim I Q t ∂f a) (a : α)
-    (htail : Tendsto (fun n ↦ ∫⁻ x, R x ∂repeatMContinue f n a) atTop (𝓝 0)) :
-    I a ≤ ∫⁻ b, Q b ∂mRepeatM f a := by
-  have hlim := (tendsto_lintegral_repeatMUpTo f a Q).add htail
-  simp only [add_zero] at hlim
-  exact ge_of_tendsto' hlim
-    (fun n ↦ le_lintegral_repeatMUpTo_add_repeatMContinue I Q R hf hQ hR hIR step n a)
+variable {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
+  {f : α → Measure (α ⊕ β)} [Nonempty β]
 
 theorem le_wp_mRepeatM_of_tendsto (inv : RepeatInvariant α β ExpectationBounds) (R : α → ℝ≥0∞)
-    (E : EStack⟨⟩) (hf : Measurable f) (hpost : Measurable fun b ↦ inv (.inr b))
+    (E : EStack⟨⟩) (hf : Measurable f) (hpost : Measurable fun b ↦ (inv (.inr b)).lb)
     (hR : Measurable R) (hbound : ∀ a, (inv (.inl a)).lb ≤ R a)
     (step : ∀ a, inv (.inl a) ⊑ wp (f a) (fun t ↦ inv t) E) (a : α)
     (htail : Tendsto (fun n ↦ ∫⁻ x, R x ∂repeatMContinue f n a) atTop (𝓝 0)) :
     inv (.inl a) ⊑ wp (mRepeatM f a) (fun b ↦ inv (.inr b)) E := by
   simp only [rel_iff, lb_wp, ub_wp] at step ⊢
   constructor
-  · refine le_lintegral_mRepeatM_of_tendsto _ _ R hf (measurable_lb.comp hpost) hR hbound ?_ a htail
+  · refine le_lintegral_mRepeatM_of_tendsto _ _ R hf hpost hR hbound ?_ a htail
     intro x
     exact (step x).1.trans_eq (lintegral_congr fun t ↦ by cases t <;> rfl)
-  · refine lintegral_mRepeatM_le (fun x ↦ (inv (.inl x)).ub) _ hf (measurable_ub.comp hpost) ?_ a
+  · refine lintegral_mRepeatM_le (fun x ↦ (inv (.inl x)).ub) _ hf ?_ a
     intro x
     exact (lintegral_congr fun t ↦ by cases t <;> rfl).le.trans (step x).2
 
-@[spec default + 10] theorem mRepeatM_spec (f : α → Measure (α ⊕ β)) (a : α)
+@[spec low + 10] theorem mRepeatM_spec (f : α → Measure (α ⊕ β)) (a : α)
     (inv : RepeatInvariant α β ExpectationBounds) (E : EStack⟨⟩)
-    (hf : Measurable f) (hpost : Measurable fun b ↦ inv (.inr b))
+    (hf : Measurable f) (hpost : Measurable fun b ↦ (inv (.inr b)).lb)
     (hinv : Measurable fun x ↦ (inv (.inl x)).lb)
     (htail : Tendsto (fun n ↦ ∫⁻ x, (inv (.inl x)).lb ∂repeatMContinue f n a) atTop (𝓝 0))
     (step : ∀ x, ⦃ inv (.inl x) ⦄ f x ⦃ fun t ↦ inv t; E ⦄) :
@@ -265,7 +227,7 @@ theorem le_wp_mRepeatM_of_tendsto (inv : RepeatInvariant α β ExpectationBounds
 
 theorem mRepeatM_spec_of_bounded (f : α → Measure (α ⊕ β)) (a : α)
     (inv : RepeatInvariant α β ExpectationBounds) (E : EStack⟨⟩)
-    (hf : Measurable f) (hpost : Measurable fun b ↦ inv (.inr b))
+    (hf : Measurable f) (hpost : Measurable fun b ↦ (inv (.inr b)).lb)
     (hbound : ∃ C : ℝ≥0, ∀ x, (inv (.inl x)).lb ≤ C)
     (htail : Tendsto (fun n ↦ repeatMContinue f n a Set.univ) atTop (𝓝 0))
     (step : ∀ x, ⦃ inv (.inl x) ⦄ f x ⦃ fun t ↦ inv t; E ⦄) :
@@ -283,15 +245,15 @@ theorem wp_mForIn_step (f : α → Measure (ForInStep α)) (a : α)
       wp (f a) (fun t ↦ match t with
         | .done x => Q (.inr x)
         | .yield x => Q (.inl x)) E := by
-  rw [mForIn_step_eq_map, wp_map_equiv]
+  rw [mForIn_step_eq_map, (MeasurableEquiv.forInStepEquivSum α).measurableEmbedding.wp_map]
   congr
   funext t
   cases t <;> rfl
 
-@[spec] theorem loop_spec (f : α → Measure (ForInStep α)) (b : α)
+@[spec low + 10] theorem loop_spec (f : α → Measure (ForInStep α)) (b : α)
     (inv : WhileInvariant α ExpectationBounds) (E : EStack⟨⟩)
-    (hf : Measurable f) (hpost : Measurable (inv true))
-    (hinv : Measurable (fun a ↦ (inv false a).lb))
+    (hf : Measurable f) (hpost : Measurable fun a ↦ (inv true a).lb)
+    (hinv : Measurable fun a ↦ (inv false a).lb)
     (htail : Tendsto (fun n ↦ ∫⁻ a, (inv false a).lb ∂loopContinue f n b) atTop (𝓝 0))
     (step : ∀ a, ⦃ inv false a ⦄ f a
       ⦃ fun t ↦ match t with
@@ -299,14 +261,13 @@ theorem wp_mForIn_step (f : α → Measure (ForInStep α)) (a : α)
         | .yield a => inv false a; E ⦄) :
     ⦃ inv false b ⦄ loop f b ⦃ fun a ↦ inv true a; E ⦄ := by
   have : Nonempty α := ⟨b⟩
-  rw [loopContinue_eq_repeatMContinue hf] at htail
   refine mRepeatM_spec _ b inv.toRepeatInvariant E (measurable_mForIn_step hf) hpost hinv htail ?_
   simpa [Triple.iff, wp_mForIn_step] using step
 
-@[spec] theorem mForIn_loop_spec (l : Lean.Loop) (b : α)
+@[spec low + 10] theorem mForIn_loop_spec (l : Lean.Loop) (b : α)
     (f : Unit → α → Measure (ForInStep α)) (inv : WhileInvariant α ExpectationBounds)
     (E : EStack⟨⟩) (hf : Measurable (f ()))
-    (hpost : Measurable (inv true)) (hinv : Measurable (fun a ↦ (inv false a).lb))
+    (hpost : Measurable fun a ↦ (inv true a).lb) (hinv : Measurable fun a ↦ (inv false a).lb)
     (htail : Tendsto (fun n ↦ ∫⁻ a, (inv false a).lb ∂loopContinue (f ()) n b)
       atTop (𝓝 0))
     (step : ∀ a, ⦃ inv false a ⦄ f () a
@@ -316,10 +277,10 @@ theorem wp_mForIn_step (f : α → Measure (ForInStep α)) (a : α)
     ⦃ inv false b ⦄ mForIn l b f ⦃ fun a ↦ inv true a; E ⦄ :=
   loop_spec (f ()) b inv E hf hpost hinv htail step
 
-@[spec] theorem mForInLoopWithInvariant_spec (l : Lean.Loop) (b : α)
+@[spec low + 10] theorem mForInLoopWithInvariant_spec (l : Lean.Loop) (b : α)
     (f : Unit → α → Measure (ForInStep α)) (inv : Bool → α → ExpectationBounds)
     (E : EStack⟨⟩) (hf : Measurable (f ()))
-    (hpost : Measurable (inv true)) (hinv : Measurable (fun a ↦ (inv false a).lb))
+    (hpost : Measurable fun a ↦ (inv true a).lb) (hinv : Measurable fun a ↦ (inv false a).lb)
     (htail : Tendsto (fun n ↦ ∫⁻ a, (inv false a).lb ∂loopContinue (f ()) n b)
       atTop (𝓝 0))
     (step : ∀ a, ⦃ binderNameHint a (inv false) <| inv false a ⦄ f () a
@@ -333,7 +294,7 @@ theorem wp_mForIn_step (f : α → Measure (ForInStep α)) (a : α)
 
 theorem loop_spec_of_bounded (f : α → Measure (ForInStep α)) (b : α)
     (inv : WhileInvariant α ExpectationBounds) (E : EStack⟨⟩)
-    (hf : Measurable f) (hpost : Measurable (inv true))
+    (hf : Measurable f) (hpost : Measurable fun a ↦ (inv true a).lb)
     (hbound : ∃ C : ℝ≥0, ∀ a, (inv false a).lb ≤ C)
     (htail : Tendsto (fun n ↦ loopContinue f n b Set.univ) atTop (𝓝 0))
     (step : ∀ a, ⦃ inv false a ⦄ f a
@@ -342,14 +303,13 @@ theorem loop_spec_of_bounded (f : α → Measure (ForInStep α)) (b : α)
         | .yield a => inv false a; E ⦄) :
     ⦃ inv false b ⦄ loop f b ⦃ fun a ↦ inv true a; E ⦄ := by
   have : Nonempty α := ⟨b⟩
-  rw [loopContinue_eq_repeatMContinue hf] at htail
   refine mRepeatM_spec_of_bounded _ b inv.toRepeatInvariant E (measurable_mForIn_step hf) hpost
     hbound htail ?_
   simpa [Triple.iff, wp_mForIn_step] using step
 
 theorem mForIn_loop_spec_of_bounded (l : Lean.Loop) (b : α)
     (f : Unit → α → Measure (ForInStep α)) (inv : WhileInvariant α ExpectationBounds)
-    (E : EStack⟨⟩) (hf : Measurable (f ())) (hpost : Measurable (inv true))
+    (E : EStack⟨⟩) (hf : Measurable (f ())) (hpost : Measurable fun a ↦ (inv true a).lb)
     (hbound : ∃ C : ℝ≥0, ∀ a, (inv false a).lb ≤ C)
     (htail : Tendsto (fun n ↦ loopContinue (f ()) n b Set.univ) atTop (𝓝 0))
     (step : ∀ a, ⦃ inv false a ⦄ f () a
@@ -361,7 +321,7 @@ theorem mForIn_loop_spec_of_bounded (l : Lean.Loop) (b : α)
 
 theorem mForInLoopWithInvariant_spec_of_bounded (l : Lean.Loop) (b : α)
     (f : Unit → α → Measure (ForInStep α)) (inv : Bool → α → ExpectationBounds)
-    (E : EStack⟨⟩) (hf : Measurable (f ())) (hpost : Measurable (inv true))
+    (E : EStack⟨⟩) (hf : Measurable (f ())) (hpost : Measurable fun a ↦ (inv true a).lb)
     (hbound : ∃ C : ℝ≥0, ∀ a, (inv false a).lb ≤ C)
     (htail : Tendsto (fun n ↦ loopContinue (f ()) n b Set.univ) atTop (𝓝 0))
     (step : ∀ a, ⦃ binderNameHint a (inv false) <| inv false a ⦄ f () a
@@ -373,6 +333,8 @@ theorem mForInLoopWithInvariant_spec_of_bounded (l : Lean.Loop) (b : α)
       ⦃ fun a ↦ binderNameHint a (inv true) <| inv true a; E ⦄ :=
   loop_spec_of_bounded (f ()) b (WhileInvariant.mk inv) E hf hpost hbound htail step
 
+open MeasurableSpaceMonadicWP (measurable_wp)
+
 universe u
 
 variable {ω δ σ : Type u} [MeasurableSpace ω] [MeasurableSpace δ] [MeasurableSpace σ]
@@ -382,7 +344,7 @@ variable {ω δ σ : Type u} [MeasurableSpace ω] [MeasurableSpace δ] [Measurab
 
 @[spec high] theorem mForIn_loop_earlyReturn_spec
     (inv : WhileInvariant σ ExpectationBounds) (E : EStack⟨⟩)
-    (hf : Measurable (f ())) (hinv : Measurable (inv true))
+    (hf : Measurable (f ())) (hinv : Measurable fun b ↦ (inv true b).lb)
     (hkRet : Measurable fun p : ω × σ ↦ kRet (some p.1, p.2) p.1)
     (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
     (hlb : Measurable fun b ↦ (inv false b).lb)
@@ -399,10 +361,11 @@ variable {ω δ σ : Type u} [MeasurableSpace ω] [MeasurableSpace δ] [Measurab
       (mForIn l (none, init) f >>=ₘ fun s ↦
         Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
     ⦃ post; E ⦄ := by
-  refine Triple.mForIn_loop_earlyReturn inv hinv hkRet hk hpost exit ?_
-  intro inv' hinv'
-  refine mForIn_loop_spec l _ f inv' E hf hinv'
-    (measurable_fun_option_prod hlb (by simp [inv'])) ?_ ?_
+  apply Triple.mForIn_loop_earlyReturn inv hkRet hk hpost exit
+  intro inv'
+  refine mForIn_loop_spec l _ f inv' E hf ?_ ?_ ?_ ?_
+  · exact measurable_fun_option_prod hinv (measurable_lb.comp ((measurable_wp hpost E).comp hkRet))
+  · exact measurable_fun_option_prod hlb (by simp [inv'])
   · refine htail.congr' (Eventually.of_forall fun n ↦ lintegral_congr ?_)
     rintro ⟨_ | x, b⟩ <;> simp [inv']
   · rintro ⟨_ | x, b⟩
@@ -412,7 +375,7 @@ variable {ω δ σ : Type u} [MeasurableSpace ω] [MeasurableSpace δ] [Measurab
 
 @[spec high] theorem mForInLoopWithInvariant_earlyReturn_spec
     (inv : Bool → Option ω × σ → ExpectationBounds) (E : EStack⟨⟩)
-    (hf : Measurable (f ())) (hinv : Measurable fun b ↦ inv true (none, b))
+    (hf : Measurable (f ())) (hinv : Measurable fun b ↦ (inv true (none, b)).lb)
     (hkRet : Measurable fun p : ω × σ ↦ kRet (some p.1, p.2) p.1)
     (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
     (hlb : Measurable fun b ↦ (inv false (none, b)).lb)
@@ -434,7 +397,7 @@ variable {ω δ σ : Type u} [MeasurableSpace ω] [MeasurableSpace δ] [Measurab
 
 theorem mForIn_loop_earlyReturn_spec_of_bounded
     (inv : WhileInvariant σ ExpectationBounds) (E : EStack⟨⟩)
-    (hf : Measurable (f ())) (hinv : Measurable (inv true))
+    (hf : Measurable (f ())) (hinv : Measurable fun b ↦ (inv true b).lb)
     (hkRet : Measurable fun p : ω × σ ↦ kRet (some p.1, p.2) p.1)
     (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
     (hbound : ∃ C : ℝ≥0, ∀ b, (inv false b).lb ≤ C)
@@ -450,9 +413,10 @@ theorem mForIn_loop_earlyReturn_spec_of_bounded
       (mForIn l (none, init) f >>=ₘ fun s ↦
         Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
     ⦃ post; E ⦄ := by
-  refine Triple.mForIn_loop_earlyReturn inv hinv hkRet hk hpost exit ?_
-  intro inv' hinv'
-  refine mForIn_loop_spec_of_bounded l _ f inv' E hf hinv' ?_ htail ?_
+  apply Triple.mForIn_loop_earlyReturn inv hkRet hk hpost exit
+  intro inv'
+  refine mForIn_loop_spec_of_bounded l _ f inv' E hf ?_ ?_ htail ?_
+  · exact measurable_fun_option_prod hinv (measurable_lb.comp ((measurable_wp hpost E).comp hkRet))
   · obtain ⟨C, hC⟩ := hbound
     refine ⟨C, ?_⟩
     rintro ⟨_ | x, b⟩
@@ -465,7 +429,7 @@ theorem mForIn_loop_earlyReturn_spec_of_bounded
 
 theorem mForInLoopWithInvariant_earlyReturn_spec_of_bounded
     (inv : Bool → Option ω × σ → ExpectationBounds) (E : EStack⟨⟩)
-    (hf : Measurable (f ())) (hinv : Measurable fun b ↦ inv true (none, b))
+    (hf : Measurable (f ())) (hinv : Measurable fun b ↦ (inv true (none, b)).lb)
     (hkRet : Measurable fun p : ω × σ ↦ kRet (some p.1, p.2) p.1)
     (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
     (hbound : ∃ C : ℝ≥0, ∀ b, (inv false (none, b)).lb ≤ C)

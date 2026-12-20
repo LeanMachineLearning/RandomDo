@@ -75,6 +75,7 @@ def MeasurableEquiv.optionEquivSumPUnit (α : Type*) [MeasurableSpace α] :
   measurable_toFun := measurable_fun_option measurable_inl
   measurable_invFun := measurable_fun_sum measurable_some measurable_const
 
+@[fun_prop]
 theorem measurable_fun_option_prod {β γ : Type*} [MeasurableSpace β] [MeasurableSpace γ]
     {f : Option α × β → γ} (hnone : Measurable fun b ↦ f (none, b))
     (hsome : Measurable fun p : α × β ↦ f (some p.1, p.2)) : Measurable f := by

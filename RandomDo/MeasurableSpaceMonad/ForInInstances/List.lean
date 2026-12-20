@@ -37,7 +37,8 @@ notation, together with its laws and measurability lemmas. It also implements th
 `PureMeasurableSpaceForIn` and `PureMeasurableSpaceForIn'` which are the analogues of core Lean's
 `Std.Internal.PureForIn` and `Std.Internal.PureForIn'`, and assert that iteration over the given
 `MeasurableSpaceForIn` or `MeasurableSpaceForIn'` instance produces its elements without monadic
-effects.
+effects. The measurability and induction lemmas for these classes apply to any collection
+whose loop agrees with traversing its list of elements.
 -/
 
 @[expose] public section
@@ -243,17 +244,10 @@ theorem mForIn'_eq_mFoldlM {l : List α} (f : (a : α) → a ∈ l → β → m 
 end
 
 @[simp] theorem idRun_mForIn'_yield_eq_foldl
-    (l : List α) (f : (a : α) → a ∈ l → β → Id β) (init : β) :
-    (mForIn' (m := MId) l init
-      (fun a h b ↦ ForInStep.yield <$>ₘ f a h b)).run =
+    (l : List α) (f : (a : α) → a ∈ l → β → MId β) (init : β) :
+    (mForIn' l init (fun a h b ↦ ForInStep.yield <$>ₘ f a h b)).run =
       l.attach.foldl (fun b ⟨a, h⟩ ↦ f a h b |>.run) init := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a as ih =>
-    rw [mForIn'_cons]
-    dsimp [mMap, mBind, mPure, bind, pure, Id.run] at *
-    simp only [attach_cons, foldl_cons, foldl_map]
-    exact ih (fun a h ↦ f a (mem_cons_of_mem _ h)) (f a mem_cons_self init)
+  induction l generalizing init <;> simp [foldl_map, *]
 
 @[simp, grind =] theorem mForIn'_map {α' : Type x}
     {l : List α} (g : α → α')
@@ -319,16 +313,10 @@ theorem mForIn_eq_mFoldlM {l : List α} (f : α → β → m (ForInStep β)) (in
 end
 
 @[simp] theorem idRun_mForIn_yield_eq_foldl
-    (l : List α) (f : α → β → Id β) (init : β) :
-    (mForIn (m := MId) l init
-      (fun a b ↦ ForInStep.yield <$>ₘ f a b)).run =
+    (l : List α) (f : α → β → MId β) (init : β) :
+    (mForIn l init (fun a b ↦ ForInStep.yield <$>ₘ f a b)).run =
       l.foldl (fun b a ↦ f a b |>.run) init := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a as ih =>
-    rw [mForIn_cons]
-    dsimp [mMap, mBind, mPure, bind, pure, Id.run] at *
-    exact ih (f a init)
+  induction l generalizing init <;> simp [*]
 
 @[simp, grind =] theorem mForIn_map {α' : Type x}
     {l : List α} {g : α → α'} {f : α' → β → m (ForInStep β)} {init : β} :
@@ -367,20 +355,87 @@ class PureMeasurableSpaceForIn' (m : (α : Type u) → [MeasurableSpace α] → 
     mForIn' xs init f = mForIn' (ForIn.toList xs) init fun a h b ↦
       f a (LawfulMemForInId.mem_toList_iff.mp h) b
 
-private theorem mForIn'_cast {γ : Type u₁} {δ : Type u}
-    {n : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad n]
-    [MeasurableSpace δ] {l l' : List γ} (hl : l = l') (init : δ)
-    (f : (a : γ) → a ∈ l' → δ → n (ForInStep δ)) :
-    mForIn' l init (fun a ha b ↦ f a (hl ▸ ha) b) = mForIn' l' init f :=
-  List.mForIn'_congr hl rfl fun _ _ _ ↦ rfl
-
 variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
   [∀ δ, [MeasurableSpace δ] → MeasurableSpace (m δ)] {α : Type u₁}
 
 instance : PureMeasurableSpaceForIn' m (List α) α where
-  mForIn'_eq xs init f _ := (mForIn'_cast (ForIn.toList_list xs) init f).symm
+  mForIn'_eq xs init f _ := by simp
 
 instance : PureMeasurableSpaceForIn m (List α) α where
   mForIn_eq xs init f _ := by rw [ForIn.toList_list]
 
 end MeasureTheory.Internal
+
+open MeasureTheory.Internal Std.Internal
+
+section PureForIn
+
+universe u v
+
+variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpaceMonad m]
+  [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
+  {ι ρ : Type*} [ForIn Id ρ ι] {xs : ρ}
+  {σ : Type u} [MeasurableSpace σ]
+
+section Measurability
+
+variable {γ : Type*} [MeasurableSpace γ] {b : γ → σ}
+
+@[fun_prop] theorem Measurable.mForIn'_pure_fixed [d : Membership ι ρ] [LawfulMemForInId ρ ι]
+    [MeasurableSpaceForIn' m ρ ι d] [PureMeasurableSpaceForIn' m ρ ι]
+    {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
+    (hb : Measurable b) (hf : ∀ a h, Measurable (f a h)) :
+    Measurable (fun c ↦ mForIn' xs (b c) f) := by
+  simp_rw [PureMeasurableSpaceForIn'.mForIn'_eq xs _ _ hf]
+  fun_prop
+
+variable [MeasurableSpaceForIn m ρ ι] [PureMeasurableSpaceForIn m ρ ι] {f : ι → σ → m (ForInStep σ)}
+
+@[fun_prop] theorem Measurable.mForIn_pure_fixed
+    (hb : Measurable b) (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a)) :
+    Measurable (fun c ↦ mForIn xs (b c) f) := by
+  simp_rw [PureMeasurableSpaceForIn.mForIn_eq xs _ _ hf]
+  fun_prop
+
+@[fun_prop] theorem Measurable.mForIn_pure_fixed_of_mem [Membership ι ρ] [LawfulMemForInId ρ ι]
+    (hb : Measurable b) (hf : ∀ a ∈ xs, Measurable (f a)) :
+    Measurable (fun c ↦ mForIn xs (b c) f) :=
+  hb.mForIn_pure_fixed fun a ha ↦ hf a (LawfulMemForInId.mem_toList_iff.mp ha)
+
+end Measurability
+
+variable {b : σ} (p : ∀ {α : Type u} [MeasurableSpace α], m α → Prop)
+  (hpure : ∀ {α : Type u} [MeasurableSpace α] (a : α), p (mPure a))
+  (hbind : ∀ {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] {x : m α} {g : α → m β},
+    p x → Measurable g → (∀ a, p (g a)) → p (x >>=ₘ g))
+
+include hpure hbind
+
+private theorem List.mForIn'_induction {xs : List ι} {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
+    (hf : ∀ a h, Measurable (f a h)) (h : ∀ a ha s, p (f a ha s)) :
+    p (mForIn' xs b f) := by
+  induction xs generalizing b with
+  | nil => exact hpure b
+  | cons a xs ih =>
+    rw [List.mForIn'_cons]
+    refine hbind (h a (.head ..) b) (by fun_prop) ?_
+    rintro (b | b)
+    · exact hpure b
+    · exact ih (fun a' ha ↦ hf a' (.tail a ha)) fun a' ha ↦ h a' (.tail a ha)
+
+theorem MeasureTheory.mForIn'_pure_induction [d : Membership ι ρ] [LawfulMemForInId ρ ι]
+    [MeasurableSpaceForIn' m ρ ι d] [PureMeasurableSpaceForIn' m ρ ι]
+    {f : (a : ι) → a ∈ xs → σ → m (ForInStep σ)}
+    (hf : ∀ a h, Measurable (f a h)) (h : ∀ a ha s, p (f a ha s)) :
+    p (mForIn' xs b f) := by
+  rw [PureMeasurableSpaceForIn'.mForIn'_eq xs b f hf]
+  exact List.mForIn'_induction p hpure hbind (fun a _ ↦ hf a _) fun a _ ↦ h a _
+
+theorem MeasureTheory.mForIn_pure_induction [MeasurableSpaceForIn m ρ ι]
+    [PureMeasurableSpaceForIn m ρ ι] {f : ι → σ → m (ForInStep σ)}
+    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a)) (h : ∀ a ∈ ForIn.toList xs, ∀ s, p (f a s)) :
+    p (mForIn xs b f) := by
+  rw [PureMeasurableSpaceForIn.mForIn_eq xs b f hf]
+  exact List.mForIn'_induction p hpure hbind hf h
+
+end PureForIn

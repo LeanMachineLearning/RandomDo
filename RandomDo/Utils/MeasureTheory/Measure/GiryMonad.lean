@@ -26,6 +26,16 @@ theorem Measurable.measure_apply {β : Type*} [MeasurableSpace β] {μ : β → 
     Measurable (fun b ↦ μ b s) :=
   (Measure.measurable_coe hs).comp hμ
 
+theorem MeasurableEmbedding.bind_map {β γ : Type*} [MeasurableSpace β] [MeasurableSpace γ]
+    {f : α → β} (hf : MeasurableEmbedding f) {μ : Measure α} {g : β → Measure γ} :
+    (μ.map f).bind g = μ.bind (g ∘ f) := by
+  by_cases hg : AEMeasurable g (μ.map f)
+  · exact Measure.bind_map hf.measurable.aemeasurable hg
+  obtain rfl | hμ := eq_or_ne μ 0
+  · simp
+  have hmap := (Measure.map_ne_zero_iff hf.measurable.aemeasurable).mpr hμ
+  simp [Measure.bind, hg, hf.aemeasurable_map_iff.not.mp hg, hmap, hμ]
+
 namespace MeasureTheory.Measure
 
 @[fun_prop]
