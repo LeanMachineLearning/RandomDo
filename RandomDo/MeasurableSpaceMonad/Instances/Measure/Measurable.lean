@@ -19,18 +19,6 @@ This file provides `fun_prop` lemmas for programs in the `Measure` monad. When a
 occurs in both a draw and its continuation, the lemmas require the draw to have finite mass.
 For a loop with a fixed body, varying the initial state needs no such assumption.
 
-## Main results
-* `Measurable.mBind`: Binding a measurable family of finite measures with a family that is
-  measurable in the parameter and in the bound variable is measurable.
-* `Measurable.mForIn_pure` and `Measurable.mForIn'_pure` apply to a fixed collection such as a
-  list, array or vector. Both the initial state and the body may depend on the parameter.
-* `Measurable.mRepeatM`: Measurability of a loop whose state and result types may differ.
-  `Measurable.mForIn_loop` specializes this to `while` and `repeat` loops in `rdo`.
-  When only the initial state varies, `Measurable.mForIn_loop_fixed` needs no finiteness assumption.
-* `Measurable.mForIn_pure_comp` also allows the collection to depend on the parameter.
-  Its list of elements must depend measurably on the parameter, and the body must be
-  jointly measurable in the parameter, the element and the state.
-
 ## Implementation notes
 
 The finiteness of a measure `μ` is stated as `μ univ ≠ ∞` rather than `IsFiniteMeasure μ`:
@@ -70,8 +58,8 @@ parameter when its initial state and body are measurable in the parameter and it
 private lemma mForIn'_list {as : List ι} {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
     (hb : Measurable b) (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
     (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn' (m := Measure) as (b c) (f c) := by
-  suffices h : Measurable fun p : γ × σ ↦ mForIn' (m := Measure) as p.2 (f p.1) from
+    Measurable fun c ↦ mForIn' as (b c) (f c) := by
+  suffices h : Measurable fun p : γ × σ ↦ mForIn' as p.2 (f p.1) from
     h.comp (measurable_id.prodMk hb)
   induction as with
   | nil => exact measurable_mPure.comp measurable_snd
@@ -181,7 +169,7 @@ whose body is finite, is measurable in the parameter. -/
 @[fun_prop]
 lemma mForIn_loop {f : γ → Unit → σ → Measure (ForInStep σ)} (hb : Measurable b)
     (hf : Measurable fun p : γ × σ ↦ f p.1 () p.2) (hfin : ∀ c s, f c () s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn (m := Measure) Lean.Loop.mk (b c) (f c) := by
+    Measurable fun c ↦ mForIn Lean.Loop.mk (b c) (f c) := by
   rcases isEmpty_or_nonempty γ with h | h
   · exact measurable_of_empty _
   have : Nonempty σ := h.map b
