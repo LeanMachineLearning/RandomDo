@@ -226,6 +226,15 @@ instance : MeasurableSpaceMonadControl m (MStateT σ m) where
     MStateT.set s
     mPure a
 
+@[always_inline]
+instance tryFinally [MeasurableSpaceMonadFinally m] :
+    MeasurableSpaceMonadFinally (MStateT σ m) where
+  mTryFinally' x h s := rdo
+    let ((a, _), (b, s'')) ← mTryFinally' (x s) fun
+      | some (a, s') => h (some a) s'
+      | none => h none s
+    mPure ((a, b), s'')
+
 instance [MeasurableSpaceMonadAttach m] : MeasurableSpaceMonadAttach (MStateT σ m) where
   CanReturn x a := ∃ s s', MeasurableSpaceMonadAttach.CanReturn (x.run s) (a, s')
   mAttach x := MStateT.mk fun s ↦

@@ -83,6 +83,10 @@ instance (ε) [MeasurableSpaceMonadExceptOf ε (MStateT (ULift.{u} σ) m)] :
 instance [MeasurableSpaceMonad m] : MeasurableSpaceMonadControl m (PseudoRandT tag σ m) :=
   inferInstanceAs (MeasurableSpaceMonadControl m (MStateT (ULift.{u} σ) m))
 
+instance [MeasurableSpaceMonadFinally (MStateT (ULift.{u} σ) m)] :
+    MeasurableSpaceMonadFinally (PseudoRandT tag σ m) :=
+  inferInstanceAs (MeasurableSpaceMonadFinally (MStateT (ULift.{u} σ) m))
+
 instance [MeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m)] :
     MeasurableSpaceMonadAttach (PseudoRandT tag σ m) :=
   inferInstanceAs (MeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m))
