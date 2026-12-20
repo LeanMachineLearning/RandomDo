@@ -154,7 +154,7 @@ Analogue of core's `MonadExcept.orElse`.
 @[inline] protected def orElse (t₁ : m α) (t₂ : Unit → m α) : m α :=
   mTryCatch t₁ fun _ ↦ t₂ ()
 
-instance : OrElse (m α) where
+instance (priority := low) : OrElse (m α) where
   orElse := MeasurableSpaceMonadExcept.orElse
 
 /--
