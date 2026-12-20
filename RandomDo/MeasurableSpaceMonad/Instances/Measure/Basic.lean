@@ -308,34 +308,46 @@ theorem le_lintegral_mRepeatM_of_tendsto {f : α → Measure (α ⊕ β)} [Nonem
   exact ge_of_tendsto' hlim
     (fun n ↦ le_lintegral_repeatMUpTo_add_repeatMContinue I Q R hf hQ hR hIR step n a)
 
+theorem repeatMContinue_bind {f : α → Measure (α ⊕ β)} (hf : Measurable f) (n : ℕ) (a : α) :
+    (repeatMContinue f n a).bind f =
+      (repeatMExit f n a).map Sum.inr + (repeatMContinue f (n + 1) a).map Sum.inl := by
+  induction n generalizing a <;>
+    simp (disch := fun_prop) only [repeatMExit, mBind_def, repeatMContinue_succ,
+      map_bind, ← bind_add_right]
+  case zero =>
+    rw [repeatMContinue_zero, dirac_bind hf]
+    refine bind_dirac.symm.trans ?_
+    congr 1 with (a' | b) <;> simp (disch := fun_prop) [mPure]
+  case succ n ih =>
+    rw [bind_bind (by fun_prop) hf.aemeasurable]
+    congr 1 with (a' | b) <;> simp [ih]
+
 theorem repeatMExit_add_repeatMContinue_succ {f : α → Measure (α ⊕ β)} (hf : Measurable f)
     (n : ℕ) (a : α) :
     repeatMExit f n a Set.univ + repeatMContinue f (n + 1) a Set.univ =
       ∫⁻ x, f x Set.univ ∂repeatMContinue f n a := by
-  induction n generalizing a
-  all_goals
-    simp (disch := fun_prop (disch := simp)) only [repeatMExit, mBind_def, bind_apply .univ,
-      repeatMContinue_succ_apply hf _ a .univ, ← lintegral_add_left, repeatMContinue_zero,
-      lintegral_dirac', ← lintegral_one (μ := f a), lintegral_repeatMContinue_succ hf]
-    exact lintegral_congr fun t ↦ by cases t <;> simp [*]
+  simp [← bind_apply .univ hf.aemeasurable, repeatMContinue_bind hf,
+    map_apply measurable_inr, map_apply measurable_inl]
 
 theorem repeatMExit_add_repeatMContinue_succ_le {f : α → Measure (α ⊕ β)} (hf : Measurable f)
-    (hsub : ∀ a, f a Set.univ ≤ 1) (n : ℕ) (a : α) :
+    (n : ℕ) (a : α) (hsub : ∀ᵐ x ∂repeatMContinue f n a, f x Set.univ ≤ 1) :
     repeatMExit f n a Set.univ + repeatMContinue f (n + 1) a Set.univ ≤
       repeatMContinue f n a Set.univ := by
-  grw [repeatMExit_add_repeatMContinue_succ hf, ← lintegral_one, lintegral_mono hsub]
+  rw [repeatMExit_add_repeatMContinue_succ hf, ← lintegral_one]
+  exact lintegral_mono_ae hsub
 
 theorem repeatMContinue_apply_univ {f : α → Measure (α ⊕ β)} (hf : Measurable f)
-    (hprob : ∀ a, f a Set.univ = 1) (n : ℕ) (a : α) :
+    (n : ℕ) (a : α) (hprob : ∀ᵐ x ∂repeatMContinue f n a, f x Set.univ = 1) :
     repeatMContinue f n a Set.univ =
       repeatMExit f n a Set.univ + repeatMContinue f (n + 1) a Set.univ := by
-  simp [repeatMExit_add_repeatMContinue_succ hf, hprob]
+  rw [repeatMExit_add_repeatMContinue_succ hf, ← lintegral_one]
+  exact (lintegral_congr_ae hprob).symm
 
 theorem antitone_repeatMContinue_apply_univ {f : α → Measure (α ⊕ β)} (hf : Measurable f)
     (hsub : ∀ a, f a Set.univ ≤ 1) (a : α) :
     Antitone fun n ↦ repeatMContinue f n a Set.univ :=
   antitone_nat_of_succ_le fun n ↦
-    le_add_self.trans (repeatMExit_add_repeatMContinue_succ_le hf hsub n a)
+    le_add_self.trans (repeatMExit_add_repeatMContinue_succ_le hf n a (.of_forall hsub))
 
 theorem repeatMUpTo_add_repeatMContinue_le_one {f : α → Measure (α ⊕ β)} (hf : Measurable f)
     (hsub : ∀ a, f a Set.univ ≤ 1) (n : ℕ) (a : α) :
@@ -344,7 +356,7 @@ theorem repeatMUpTo_add_repeatMContinue_le_one {f : α → Measure (α ⊕ β)} 
   | zero => simp
   | succ n ih =>
     rw [repeatMUpTo_succ_eq_add, add_apply, add_assoc]
-    grw [repeatMExit_add_repeatMContinue_succ_le hf hsub, ih]
+    grw [repeatMExit_add_repeatMContinue_succ_le hf n a (.of_forall hsub), ih]
 
 theorem repeatMUpTo_add_repeatMContinue {f : α → Measure (α ⊕ β)} (hf : Measurable f)
     (hprob : ∀ a, f a Set.univ = 1) (n : ℕ) (a : α) :
@@ -352,7 +364,8 @@ theorem repeatMUpTo_add_repeatMContinue {f : α → Measure (α ⊕ β)} (hf : M
   induction n with
   | zero => simp
   | succ n ih =>
-    rw [repeatMUpTo_succ_eq_add, add_apply, add_assoc, ← repeatMContinue_apply_univ hf hprob, ih]
+    rw [repeatMUpTo_succ_eq_add, add_apply, add_assoc,
+      ← repeatMContinue_apply_univ hf n a (.of_forall hprob), ih]
 
 theorem repeatMUpTo_apply_univ_le_one {f : α → Measure (α ⊕ β)} (hf : Measurable f)
     (hsub : ∀ a, f a Set.univ ≤ 1) (n : ℕ) (a : α) : repeatMUpTo f n a Set.univ ≤ 1 :=

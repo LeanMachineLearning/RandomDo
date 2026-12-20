@@ -189,8 +189,7 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
       (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [
         ``Measurable.mForIn_pure_of_mem, ``Measurable.mForIn_pure, ``Measurable.mForIn_loop]
         [self, self, finite]) ++
-      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.mForIn_list_comp,
-        ``Measurable.mForIn_array_comp, ``Measurable.mForIn_vector_comp]
+      (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn [``Measurable.mForIn_pure_comp]
         [self, self, self, finite]) ++
       (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' [``Measurable.mForIn'_pure_fixed]
         [self, self]) ++

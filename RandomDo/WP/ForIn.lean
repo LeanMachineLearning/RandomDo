@@ -212,41 +212,6 @@ variable [LawfulMeasurableSpaceMonad m] [Lean.Order.CompleteLattice Pred] [Measu
   [MeasurableSpaceMonadicWP m Pred EPred] [MeasurableSpaceMonadicWP.IsLaxDistrib m]
 
 @[spec default + 10]
-theorem Spec.mForIn_pure_earlyReturn {ρ : Type w}
-    [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α] [PureMeasurableSpaceForIn m ρ α]
-    {xs : ρ} {init : β} {f : α → Option γ × β → m (ForInStep (Option γ × β))}
-    (inv : Invariant α β Pred)
-    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
-    (hinv : Measurable (inv (ForIn.toList xs) []))
-    (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
-    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
-    (step : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) b,
-      ⦃ inv pref (cur :: suff) b ⦄ f cur (none, b)
-      ⦃ fun r ↦ match r with
-          | .yield (none, b') => inv (pref ++ [cur]) suff b'
-          | .done (none, b') => inv (ForIn.toList xs) [] b'
-          | .done (some x, b') => wp (kRet (some x, b') x) post epost
-          | .yield (some _, _) => ⊥; epost ⦄)
-    (exit : ∀ b, ⦃ inv (ForIn.toList xs) [] b ⦄ k (none, b) ⦃ post; epost ⦄) :
-    ⦃ inv [] (ForIn.toList xs) init ⦄
-    (mForIn xs (none, init) f >>=ₘ fun s ↦
-      Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
-    ⦃ post; epost ⦄ := by
-  let inv' : Invariant α (Option γ × β) Pred := fun pref suff s ↦
-    match s.1, suff with
-    | none, _ => inv pref suff s.2
-    | some x, [] => wp (kRet s x) post epost
-    | some _, _ :: _ => ⊥
-  refine Triple.mBind_earlyReturn (mid := inv' (ForIn.toList xs) [])
-    (Spec.mForIn_pure inv' hf
-      (measurable_fun_option_prod hinv ((measurable_wp hpost _).comp hkRet))
-      ?_) (fun _ _ ↦ PartialOrder.rel_refl) exit hkRet hk hpost
-  rintro pref cur suff h ⟨_ | x, b⟩
-  · refine ⟨Triple.entails_wp_of_post (step pref cur suff h b) ?_⟩
-    rintro (⟨_ | x, b'⟩ | ⟨_ | x, b'⟩) <;> first | exact PartialOrder.rel_refl | exact bot_le _
-  · exact ⟨bot_le _⟩
-
-@[spec default + 10]
 theorem Spec.mForIn'_pure_earlyReturn {ρ : Type w}
     {d : Membership α ρ} [MeasurableSpaceForIn' m ρ α d]
     [ForIn Id ρ α] [LawfulMemForInId ρ α] [PureMeasurableSpaceForIn' m ρ α]
@@ -283,6 +248,33 @@ theorem Spec.mForIn'_pure_earlyReturn {ρ : Type w}
   · refine ⟨Triple.entails_wp_of_post (step pref cur suff h b) ?_⟩
     rintro (⟨_ | x, b'⟩ | ⟨_ | x, b'⟩) <;> first | exact PartialOrder.rel_refl | exact bot_le _
   · exact ⟨bot_le _⟩
+
+@[spec default + 10]
+theorem Spec.mForIn_pure_earlyReturn {ρ : Type w}
+    [MeasurableSpaceForIn m ρ α] [ForIn Id ρ α] [PureMeasurableSpaceForIn m ρ α]
+    {xs : ρ} {init : β} {f : α → Option γ × β → m (ForInStep (Option γ × β))}
+    (inv : Invariant α β Pred)
+    (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
+    (hinv : Measurable (inv (ForIn.toList xs) []))
+    (hkRet : Measurable fun p : γ × β ↦ kRet (some p.1, p.2) p.1)
+    (hk : Measurable fun b ↦ k (none, b)) (hpost : Measurable post)
+    (step : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) b,
+      ⦃ inv pref (cur :: suff) b ⦄ f cur (none, b)
+      ⦃ fun r ↦ match r with
+          | .yield (none, b') => inv (pref ++ [cur]) suff b'
+          | .done (none, b') => inv (ForIn.toList xs) [] b'
+          | .done (some x, b') => wp (kRet (some x, b') x) post epost
+          | .yield (some _, _) => ⊥; epost ⦄)
+    (exit : ∀ b, ⦃ inv (ForIn.toList xs) [] b ⦄ k (none, b) ⦃ post; epost ⦄) :
+    ⦃ inv [] (ForIn.toList xs) init ⦄
+    (mForIn xs (none, init) f >>=ₘ fun s ↦
+      Break.runK s.1 (fun _ ↦ k s) (fun x ↦ kRet s x))
+    ⦃ post; epost ⦄ := by
+  rw [PureMeasurableSpaceForIn.mForIn_eq xs _ f hf]
+  have h := Spec.mForIn'_pure_earlyReturn (xs := ForIn.toList xs) (init := init)
+    (f := fun a _ ↦ f a) (kRet := kRet) (k := k) (post := post) (epost := epost) inv hf
+  simp only [ForIn.toList_list] at h
+  exact h hinv hkRet hk hpost step exit
 
 end ForIn
 

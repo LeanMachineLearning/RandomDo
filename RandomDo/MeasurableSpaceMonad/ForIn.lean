@@ -30,12 +30,12 @@ Authors: Sebastian Graf
 module
 
 public import RandomDo.MeasurableSpaceMonad.Defs
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Embedding
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Option
 public import Init.Internal.Order.While
 
 import RandomDo.RDo.Core
-import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 
 /-!
 # Iteration in measurable space monads
@@ -276,12 +276,14 @@ instance {m : Type u → Type v} [Monad m] [Lean.Order.MonadTail m]
 variable {β : Type u} [MeasurableSpace β] [MeasurableSpaceMonad m]
 
 /-- Turn a `ForInStep` loop body into a step of `mRepeatM`. -/
-@[inline] def _root_.Lean.Loop.mForIn.step (f : β → m (ForInStep β)) (b : β) : m (β ⊕ β) :=
-  f b >>=ₘ fun
-    | .done b' => mPure (.inr b')
-    | .yield b' => mPure (.inl b')
+@[inline] def _root_.Lean.Loop.mForIn.step (f : β → m (ForInStep β)) (b : β) : m (β ⊕ β) := rdo
+  match ← f b with
+  | .done b' => return (.inr b')
+  | .yield b' => return (.inl b')
 
-/-- Run the loop underlying `repeat` and `while` in `rdo` notation.
+/-- In `rdo` notation, `while` and `repeat` expand to `for _ in Lean.Loop.mk rdo ...`.
+Starting from `init`, the loop runs `f ()` on the current state. If the result is `.yield b`,
+the loop continues with state `b`. If the result is `.done b`, the loop returns `b`.
 Analogue of core's `Lean.Loop.forIn`. -/
 @[inline] protected def _root_.Lean.Loop.mForIn [MeasurableSpaceLoop m]
     (_ : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β)) : m β :=
@@ -300,11 +302,6 @@ instance [MeasurableSpaceLoop m] : MeasurableSpaceForIn m Lean.Loop Unit where
   · exact hloop
 
 variable [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
-
-@[fun_prop] theorem measurable_mRepeatM_body {α : Type u} [MeasurableSpace α]
-    {f : α → m (α ⊕ β)} {recur : α → m β} (hf : Measurable f) (hr : Measurable recur) :
-    Measurable (mRepeatM.body f recur) := by
-  fun_prop [mRepeatM.body]
 
 @[fun_prop] theorem measurable_mForIn_step {f : β → m (ForInStep β)} (hf : Measurable f) :
     Measurable (Lean.Loop.mForIn.step f) := by

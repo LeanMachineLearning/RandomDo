@@ -13,12 +13,17 @@ import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 /-!
 # The mass of `rdo` programs
 
-A `for` loop over a pure collection preserves probability if each step does. If the steps
-have mass at most one, so does the loop. The latter bound also holds for `while` and `repeat`
-loops, even when they do not terminate.
+This file proves that `for` loops over pure collections in the `Measure` monad have mass at
+most `1` if each step has mass at most `1`, and give a probability measure if each step does.
+The mass bound also holds for `while` and `repeat` loops, even when they do not terminate.
 
-The proofs apply `mForIn'_pure_induction` and `mForIn_pure_induction` to the corresponding
-properties of `Measure.bind`. These lemmas are used by `rdo_subprob` and `rdo_prob`.
+The corresponding results for `Measure.bind` are `MeasureTheory.Measure.bind_apply_univ_le_one`
+and `MeasureTheory.isProbabilityMeasure_bind`. Both require the continuation to be almost
+everywhere measurable. For loops, we ensure this by requiring the body to be measurable in
+the loop state.
+
+These results are used by `rdo_subprob` and `rdo_prob`. We prove them for both `mForIn` and
+`mForIn'`, whose body may also use the proof that the current element belongs to the collection.
 -/
 
 @[expose] public section
@@ -49,7 +54,7 @@ theorem isProbabilityMeasure_mForIn'_pure [d : Membership ι ρ] [LawfulMemForIn
     (hf : ∀ a (ha : a ∈ xs), Measurable (f a ha))
     (hprob : ∀ a (ha : a ∈ xs) s, IsProbabilityMeasure (f a ha s)) :
     IsProbabilityMeasure (mForIn' xs b f) :=
-  mForIn'_pure_induction (m := Measure) (IsProbabilityMeasure ·) (fun _ ↦ inferInstance)
+  mForIn'_pure_induction IsProbabilityMeasure (fun _ ↦ inferInstance)
     (fun _ hη h ↦ isProbabilityMeasure_bind hη.aemeasurable (.of_forall h)) hf hprob
 
 variable [MeasurableSpaceForIn Measure ρ ι] [PureMeasurableSpaceForIn Measure ρ ι]
@@ -66,7 +71,7 @@ theorem isProbabilityMeasure_mForIn_pure
     (hf : ∀ a ∈ ForIn.toList xs, Measurable (f a))
     (hprob : ∀ a ∈ ForIn.toList xs, ∀ s, IsProbabilityMeasure (f a s)) :
     IsProbabilityMeasure (mForIn xs b f) :=
-  mForIn_pure_induction (m := Measure) (IsProbabilityMeasure ·) (fun _ ↦ inferInstance)
+  mForIn_pure_induction IsProbabilityMeasure (fun _ ↦ inferInstance)
     (fun _ hη h ↦ isProbabilityMeasure_bind hη.aemeasurable (.of_forall h)) hf hprob
 
 variable [Membership ι ρ] [LawfulMemForInId ρ ι]

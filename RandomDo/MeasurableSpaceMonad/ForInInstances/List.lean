@@ -37,8 +37,7 @@ notation, together with its laws and measurability lemmas. It also implements th
 `PureMeasurableSpaceForIn` and `PureMeasurableSpaceForIn'` which are the analogues of core Lean's
 `Std.Internal.PureForIn` and `Std.Internal.PureForIn'`, and assert that iteration over the given
 `MeasurableSpaceForIn` or `MeasurableSpaceForIn'` instance produces its elements without monadic
-effects. The measurability and induction lemmas for these classes apply to any collection
-whose loop agrees with traversing its list of elements.
+effects.
 -/
 
 @[expose] public section
@@ -380,6 +379,10 @@ variable {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpac
 section Measurability
 
 variable {γ : Type*} [MeasurableSpace γ] {b : γ → σ}
+
+@[fun_prop] theorem Std.Internal.ForIn.measurable_toList_list [MeasurableSpace ι] :
+    Measurable (ForIn.toList : List ι → List ι) :=
+  measurable_id.congr fun xs ↦ (ForIn.toList_list xs).symm
 
 @[fun_prop] theorem Measurable.mForIn'_pure_fixed [d : Membership ι ρ] [LawfulMemForInId ρ ι]
     [MeasurableSpaceForIn' m ρ ι d] [PureMeasurableSpaceForIn' m ρ ι]

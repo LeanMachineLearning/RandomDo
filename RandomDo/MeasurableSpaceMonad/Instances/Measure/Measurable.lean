@@ -19,17 +19,6 @@ This file provides `fun_prop` lemmas for programs in the `Measure` monad. When a
 occurs in both a draw and its continuation, the lemmas require the draw to have finite mass.
 For a loop with a fixed body, varying the initial state needs no such assumption.
 
-## Main results
-* `Measurable.mBind`: Binding a measurable family of finite measures with a family that is
-  measurable in the parameter and in the bound variable is measurable.
-* `Measurable.mForIn_pure` and `Measurable.mForIn'_pure` apply to a fixed collection such as a
-  list, array or vector. Both the initial state and the body may depend on the parameter.
-* `Measurable.mRepeatM`: Measurability of a loop whose state and result types may differ.
-  `Measurable.mForIn_loop` specializes this to `while` and `repeat` loops in `rdo`.
-  When only the initial state varies, `Measurable.mForIn_loop_fixed` needs no finiteness assumption.
-* `Measurable.mForIn_list_comp` also allows the list to depend on the parameter. The body
-  must be measurable jointly in the parameter, the element and the state.
-
 ## Implementation notes
 
 The finiteness of a measure `μ` is stated as `μ univ ≠ ∞` rather than `IsFiniteMeasure μ`:
@@ -69,8 +58,8 @@ parameter when its initial state and body are measurable in the parameter and it
 private lemma mForIn'_list {as : List ι} {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
     (hb : Measurable b) (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
     (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn' (m := Measure) as (b c) (f c) := by
-  suffices h : Measurable fun p : γ × σ ↦ mForIn' (m := Measure) as p.2 (f p.1) from
+    Measurable fun c ↦ mForIn' as (b c) (f c) := by
+  suffices h : Measurable fun p : γ × σ ↦ mForIn' as p.2 (f p.1) from
     h.comp (measurable_id.prodMk hb)
   induction as with
   | nil => exact measurable_mPure.comp measurable_snd
@@ -120,6 +109,26 @@ lemma mForIn_pure_of_mem [Membership ι ρ] [LawfulMemForInId ρ ι]
   simp only [← LawfulMemForInId.mem_toList_iff (xs := as)] at hf hfin
   exact mForIn_pure hb hf hfin
 
+/-- A loop over a varying collection depends measurably on the parameter if its list of elements
+and initial state do, and the body is jointly measurable in the parameter, element and state
+and has finite mass. -/
+@[fun_prop]
+lemma mForIn_pure_comp [MeasurableSpace ι] {xs : γ → ρ}
+    (hxs : Measurable fun c ↦ ForIn.toList (xs c)) (hb : Measurable b)
+    (hf : Measurable fun p : γ × ι × σ ↦ f p.1 p.2.1 p.2.2)
+    (hfin : ∀ c a s, f c a s Set.univ ≠ ∞) :
+    Measurable fun c ↦ mForIn (xs c) (b c) (f c) := by
+  have heq c := PureMeasurableSpaceForIn.mForIn_eq (xs c) (b c) (f c)
+    (fun a _ ↦ hf.comp (f := fun s ↦ (c, a, s)) (by fun_prop))
+  simp_rw [heq]
+  have : Measurable fun q : (γ × σ) × List ι ↦ mForIn q.2 q.1.2 (f q.1.1) := by
+    refine measurable_of_prodList fun n ↦ ?_
+    simp only [List.ofFn_eq_map, List.mForIn_map]
+    exact Measurable.mForIn_pure (by fun_prop) (fun i _ ↦ hf.comp
+      (f := fun p : ((γ × σ) × (Fin n → ι)) × σ ↦ (p.1.1.1, p.1.2 i, p.2)) (by fun_prop))
+      fun _ _ _ _ ↦ hfin _ _ _
+  exact this.comp ((measurable_id.prodMk hb).prodMk hxs)
+
 /-- The measure of results returned after exactly `n` continuations depends measurably on the
 parameter if the initial state and body do and each step has finite mass. -/
 @[fun_prop]
@@ -159,7 +168,7 @@ whose body is finite, is measurable in the parameter. -/
 @[fun_prop]
 lemma mForIn_loop {f : γ → Unit → σ → Measure (ForInStep σ)} (hb : Measurable b)
     (hf : Measurable fun p : γ × σ ↦ f p.1 () p.2) (hfin : ∀ c s, f c () s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn (m := Measure) Lean.Loop.mk (b c) (f c) := by
+    Measurable fun c ↦ mForIn Lean.Loop.mk (b c) (f c) := by
   rcases isEmpty_or_nonempty γ with h | h
   · exact measurable_of_empty _
   have : Nonempty σ := h.map b
@@ -167,42 +176,6 @@ lemma mForIn_loop {f : γ → Unit → σ → Measure (ForInStep σ)} (hb : Meas
   · simp only [Measure.mForIn_step_eq_map]
     exact (Measure.measurable_map _ (MeasurableEquiv.forInStepEquivSum σ).measurable).comp hf
   · simp [Measure.mForIn_step_apply_univ, hfin]
-
-section VaryingCollection
-
-variable [MeasurableSpace ι]
-
-/-- A `for` loop over a list read off the parameter is measurable in the parameter, when its body
-is measurable jointly in the parameter and in the element, and finite. -/
-@[fun_prop]
-lemma mForIn_list_comp {as : γ → List ι} (has : Measurable as) (hb : Measurable b)
-    (hf : Measurable fun p : (γ × ι) × σ ↦ f p.1.1 p.1.2 p.2)
-    (hfin : ∀ c a s, f c a s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn (m := Measure) (as c) (b c) (f c) := by
-  have : Measurable fun q : (γ × σ) × List ι ↦ mForIn (m := Measure) q.2 q.1.2 (f q.1.1) := by
-    refine measurable_of_prodList fun n ↦ ?_
-    simp only [List.ofFn_eq_map, List.mForIn_map]
-    exact Measurable.mForIn_pure (by fun_prop) (fun i _ ↦ hf.comp
-      (f := fun p : ((γ × σ) × (Fin n → ι)) × σ ↦ ((p.1.1.1, p.1.2 i), p.2)) (by fun_prop))
-      fun _ _ _ _ ↦ hfin _ _ _
-  exact this.comp (f := fun c ↦ ((c, b c), as c)) (by fun_prop)
-
-@[fun_prop]
-lemma mForIn_array_comp {as : γ → Array ι} (has : Measurable as) (hb : Measurable b)
-    (hf : Measurable fun p : (γ × ι) × σ ↦ f p.1.1 p.1.2 p.2)
-    (hfin : ∀ c a s, f c a s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn (m := Measure) (as c) (b c) (f c) := by
-  simp_rw [← Array.mForIn_toList]
-  exact mForIn_list_comp (measurable_toList.comp has) hb hf hfin
-
-@[fun_prop]
-lemma mForIn_vector_comp {n : ℕ} {as : γ → Vector ι n} (has : Measurable as) (hb : Measurable b)
-    (hf : Measurable fun p : (γ × ι) × σ ↦ f p.1.1 p.1.2 p.2)
-    (hfin : ∀ c a s, f c a s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn (m := Measure) (as c) (b c) (f c) :=
-  mForIn_array_comp (by fun_prop) hb hf hfin
-
-end VaryingCollection
 
 end Loops
 
