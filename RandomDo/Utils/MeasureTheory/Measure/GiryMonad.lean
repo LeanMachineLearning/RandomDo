@@ -45,6 +45,13 @@ theorem measurable_sum {ι : Type*} [Countable ι] :
   simp only [Measure.sum_apply _ hs]
   fun_prop
 
+theorem bind_add_right {β : Type*} [MeasurableSpace β] {μ : Measure α} {f g : α → Measure β}
+    (hf : AEMeasurable f μ) (hg : AEMeasurable g μ) :
+    μ.bind (f + g) = μ.bind f + μ.bind g := by
+  ext s hs
+  rw [bind_apply hs (hf.add hg), add_apply, bind_apply hs hf, bind_apply hs hg]
+  exact lintegral_add_left' ((measurable_coe hs).comp_aemeasurable hf) _
+
 /-- Binding a measure of mass at most `1` with an almost everywhere measurable family of measures of
 mass at most `1` gives a measure of mass at most `1`. Compare `isProbabilityMeasure_bind`. -/
 theorem bind_apply_univ_le_one {β : Type*} [MeasurableSpace β] {μ : Measure α}

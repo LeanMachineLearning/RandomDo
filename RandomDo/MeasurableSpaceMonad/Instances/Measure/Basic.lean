@@ -311,23 +311,23 @@ theorem le_lintegral_mRepeatM_of_tendsto {f : α → Measure (α ⊕ β)} [Nonem
 theorem repeatMContinue_bind {f : α → Measure (α ⊕ β)} (hf : Measurable f) (n : ℕ) (a : α) :
     (repeatMContinue f n a).bind f =
       (repeatMExit f n a).map Sum.inr + (repeatMContinue f (n + 1) a).map Sum.inl := by
-  refine ext_of_lintegral _ fun Q hQ ↦ ?_
-  rw [lintegral_bind hf.aemeasurable hQ.aemeasurable, lintegral_add_measure,
-    lintegral_map hQ measurable_inr, lintegral_map hQ measurable_inl]
-  induction n generalizing a
-  all_goals
-    simp (disch := fun_prop) only [repeatMExit, mBind_def, lintegral_bind,
-      lintegral_repeatMContinue_succ hf _ a, ← lintegral_add_left, repeatMContinue_zero,
-      lintegral_dirac']
-    exact lintegral_congr fun t ↦ by
-      cases t <;> simp (disch := fun_prop) [mPure, lintegral_dirac', *]
+  induction n generalizing a <;>
+    simp (disch := fun_prop) only [repeatMExit, mBind_def, repeatMContinue_succ,
+      map_bind, ← bind_add_right]
+  case zero =>
+    rw [repeatMContinue_zero, dirac_bind hf]
+    refine bind_dirac.symm.trans ?_
+    congr 1 with (a' | b) <;> simp (disch := fun_prop) [mPure]
+  case succ n ih =>
+    rw [bind_bind (by fun_prop) hf.aemeasurable]
+    congr 1 with (a' | b) <;> simp [ih]
 
 theorem repeatMExit_add_repeatMContinue_succ {f : α → Measure (α ⊕ β)} (hf : Measurable f)
     (n : ℕ) (a : α) :
     repeatMExit f n a Set.univ + repeatMContinue f (n + 1) a Set.univ =
       ∫⁻ x, f x Set.univ ∂repeatMContinue f n a := by
-  rw [← bind_apply .univ hf.aemeasurable, repeatMContinue_bind hf]
-  simp [map_apply measurable_inr, map_apply measurable_inl]
+  simp [← bind_apply .univ hf.aemeasurable, repeatMContinue_bind hf,
+    map_apply measurable_inr, map_apply measurable_inl]
 
 theorem repeatMExit_add_repeatMContinue_succ_le {f : α → Measure (α ⊕ β)} (hf : Measurable f)
     (hsub : ∀ a, f a Set.univ ≤ 1) (n : ℕ) (a : α) :
