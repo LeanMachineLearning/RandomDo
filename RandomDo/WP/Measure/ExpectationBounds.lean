@@ -137,6 +137,7 @@ noncomputable instance : Lean.Order.CompleteLattice ExpectationBounds where
 open scoped Lean.Order
 
 attribute [vcgen_simp] le_top zero_le
+attribute [scoped grind norm] le_top zero_le lb_ite ub_ite
 
 @[grind norm, vcgen_simp] theorem le_and_ge_iff (x y : ℝ≥0∞) :
     x ≤ y ∧ y ≤ x ↔ x = y := le_antisymm_iff.symm

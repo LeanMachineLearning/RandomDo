@@ -216,6 +216,8 @@ end Std.WP.Triple
 
 namespace MeasureTheory.WP
 
+attribute [scoped vcgen_simp] Option.elim_none Option.elim_some
+
 section
 
 variable [MeasurableSpaceMonadicWP.IsLaxDistrib m]
