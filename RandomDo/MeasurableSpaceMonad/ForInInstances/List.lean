@@ -244,17 +244,10 @@ theorem mForIn'_eq_mFoldlM {l : List α} (f : (a : α) → a ∈ l → β → m 
 end
 
 @[simp] theorem idRun_mForIn'_yield_eq_foldl
-    (l : List α) (f : (a : α) → a ∈ l → β → Id β) (init : β) :
-    (mForIn' (m := MId) l init
-      (fun a h b ↦ ForInStep.yield <$>ₘ f a h b)).run =
+    (l : List α) (f : (a : α) → a ∈ l → β → MId β) (init : β) :
+    (mForIn' l init (fun a h b ↦ ForInStep.yield <$>ₘ f a h b)).run =
       l.attach.foldl (fun b ⟨a, h⟩ ↦ f a h b |>.run) init := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a as ih =>
-    rw [mForIn'_cons]
-    dsimp [mMap, mBind, mPure, bind, pure, Id.run] at *
-    simp only [attach_cons, foldl_cons, foldl_map]
-    exact ih (fun a h ↦ f a (mem_cons_of_mem _ h)) (f a mem_cons_self init)
+  induction l generalizing init <;> simp [foldl_map, *]
 
 @[simp, grind =] theorem mForIn'_map {α' : Type x}
     {l : List α} (g : α → α')
@@ -320,16 +313,10 @@ theorem mForIn_eq_mFoldlM {l : List α} (f : α → β → m (ForInStep β)) (in
 end
 
 @[simp] theorem idRun_mForIn_yield_eq_foldl
-    (l : List α) (f : α → β → Id β) (init : β) :
-    (mForIn (m := MId) l init
-      (fun a b ↦ ForInStep.yield <$>ₘ f a b)).run =
+    (l : List α) (f : α → β → MId β) (init : β) :
+    (mForIn l init (fun a b ↦ ForInStep.yield <$>ₘ f a b)).run =
       l.foldl (fun b a ↦ f a b |>.run) init := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a as ih =>
-    rw [mForIn_cons]
-    dsimp [mMap, mBind, mPure, bind, pure, Id.run] at *
-    exact ih (f a init)
+  induction l generalizing init <;> simp [*]
 
 @[simp, grind =] theorem mForIn_map {α' : Type x}
     {l : List α} {g : α → α'} {f : α' → β → m (ForInStep β)} {init : β} :

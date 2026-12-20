@@ -61,7 +61,6 @@ On a `for` loop the clause is `invariant pref suff a b c => e`, with `pref` boun
 consumed so far and `suff` to the elements remaining. On a `repeat` or `while` loop it is
 `invariant exit a b c => e`, with `exit` bound to whether the loop has left. Any further binders,
 here `a b c`, bind the arguments of the assertion itself, such as the state of a state monad.
-
 Analogue of `do` notation's `Lean.Parser.Term.doLoopInvariant`.
 -/
 def rdoLoopInvariant := leading_parser
@@ -105,8 +104,9 @@ until at least one of them is exhausted. The types of `e2` etc. must implement t
   "while " >> withForbiddens #["rdo", "invariant", "decreasing"] doIfCond >>
     optional rdoLoopInvariant >> optional rdoLoopDecreasing >> " rdo " >> doSeq
 
-/-- An `rdo` loop with a final test.
-Analogue of `do` notation's `Lean.Parser.Term.doRepeatUntil`. -/
+/--
+An `rdo` loop with a final test. Analogue of `do` notation's `Lean.Parser.Term.doRepeatUntil`.
+-/
 @[scoped doElem_parser default + 1] def rdoRepeatUntil := leading_parser
   "repeat " >> "rdo " >>
     withForbidden "do" (optional rdoLoopInvariant >> optional rdoLoopDecreasing) >> doSeq >>
@@ -463,8 +463,8 @@ Analogue of the `for` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofE
       else bindMutVarsFromTuple loopMutVarNames postS.fvarId! dec.continueWithUnit
   mkBindApp σ γ mForIn rest
 
-/-- Infer the control effects of `repeat rdo`. Analogue of the `repeat` case in `do`
-notation's `Lean.Elab.Do.InferControlInfo.ofElem`. -/
+/-- Infer the control effects of `repeat rdo`.
+Analogue of the `repeat` case in `do` notation's `Lean.Elab.Do.InferControlInfo.ofElem`. -/
 @[doElem_control_info rdoRepeat] def controlInfoRDoRepeat : ControlInfoHandler := fun stx => do
   let `(rdoRepeat| repeat rdo $[$_:rdoLoopInvariant]? $[$_:rdoLoopDecreasing]? $bodySeq) := stx
     | throwUnsupportedSyntax
@@ -498,8 +498,9 @@ notation's `Lean.Elab.Do.InferControlInfo.ofElem`. -/
         if $cond:doIfCond then $seq else break)
   | _ => Macro.throwUnsupported
 
-/-- Expand `repeat rdo ... until`.
-Analogue of `do` notation's `Lean.Elab.Do.expandDoRepeatUntil`. -/
+/--
+Expand `repeat rdo ... until`. Analogue of `do` notation's `Lean.Elab.Do.expandDoRepeatUntil`.
+-/
 @[macro rdoRepeatUntil] def expandRDoRepeatUntil : Macro
   | `(rdoRepeatUntil| repeat%$tk rdo $[$inv?:rdoLoopInvariant]? $[$dec?:rdoLoopDecreasing]?
       $seq until $cond) =>

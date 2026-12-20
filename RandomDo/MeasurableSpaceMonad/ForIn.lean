@@ -172,7 +172,6 @@ Monadic iteration in `rdo` blocks, using the `for x in xs rdo ...` notation.
 
 The parameter `m` is the monad of the `rdo` block in which iteration is performed, `ρ` is the type
 of the collection being iterated over, and `α` is the type of elements.
-
 This is the measurable space analogue of `ForIn`.
 -/
 class MeasurableSpaceForIn (m : (α : Type u) → [MeasurableSpace α] → Type v)
@@ -191,17 +190,15 @@ notation.
 
 The parameter `m` is the monad of the `rdo` block in which iteration is performed, `ρ` is the type
 of the collection being iterated over, `α` is the type of elements, and `d` is the specific
-membership predicate to provide.
-
-This is the measurable space analogue of `ForIn'`.
+membership predicate to provide. This is the measurable space analogue of `ForIn'`.
 -/
 class MeasurableSpaceForIn' (m : (α : Type u) → [MeasurableSpace α] → Type v)
     (ρ : Type uρ) (α : outParam (Type uα)) (d : outParam (Membership α ρ)) where
   /--
   Monadically iterates over the contents of a collection `xs`, with a local state `b` and the
   possibility of early termination. At each iteration, the body of the loop is provided with a
-  proof that the current element is in the collection. This is the measurable space analogue of
-  `ForIn'.forIn'`.
+  proof that the current element is in the collection.
+  This is the measurable space analogue of `ForIn'.forIn'`.
   -/
   mForIn' {β : Type u} [MeasurableSpace β] (xs : ρ) (b : β)
     (f : (a : α) → a ∈ xs → β → m (ForInStep β)) : m β
