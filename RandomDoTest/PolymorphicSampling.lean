@@ -1,6 +1,6 @@
 module
 
-public import RandomDoTest.RDoMeasurable
+public import RandomDo
 public meta import RandomDo
 import Batteries.Data.Float.Basic
 import Lean.Elab.Command
@@ -12,9 +12,8 @@ set_option linter.style.header false
 
 The programs of `Test.Computable`, written once over an arbitrary `MeasurableSpaceMonad` `m` and
 drawing through the distributions of `RandomDo.Polymorphic.Distributions`. Read at `m := Measure`,
-each one is the program of `Test.RDoMeasurable` when there is one, a program with a parameter is
-measurable in it, checked by `rdo_measurable`, and a probability measure under the conditions on
-the parameters of its distributions, checked by `rdo_prob`. Run at
+a program with a parameter is measurable in it, checked by `rdo_measurable`, and a probability
+measure under the conditions on the parameters of its distributions, checked by `rdo_prob`. Run at
 `m := VariatesIO`, it samples.
 -/
 
@@ -68,10 +67,6 @@ def centred [HasGaussian m R R R] (c : R) : m R := rdo
   let x ← gaussian c (1 : R)
   return x
 
-example : centred (m := Measure) (R := ℝ) = Test.RDoMeasurable.centred := by
-  funext c
-  simp [centred, Test.RDoMeasurable.centred]
-
 example : Measurable (centred (m := Measure) (R := ℝ)) := by rdo_measurable
 
 run_cmd logPolymorphic (centred (m := VariatesIO) (R := Float) 20)
@@ -83,10 +78,6 @@ def branchOn [LT R] [DecidableLT R] [HasGaussian m R R R] (c : R) : m R := rdo
   else
     let x ← gaussian (0 : R) (1 : R)
     return x
-
-example : branchOn (m := Measure) (R := ℝ) = Test.RDoMeasurable.branchOn := by
-  funext c
-  simp [branchOn, Test.RDoMeasurable.branchOn]
 
 example : Measurable (branchOn (m := Measure) (R := ℝ)) := by rdo_measurable
 

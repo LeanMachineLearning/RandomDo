@@ -62,6 +62,24 @@ syntax (name := rdoProb) "rdo_prob" optConfig : tactic
 
 /-! ### The rules -/
 
+/-- The rules of a property of measures, such as being a probability measure, that goes through a
+bind by the tactic `bind`, through a `for` loop by the lemmas `forIn`, or `forIn'` when its body
+reads the membership of the element, and through an `if` or a `match` by cases. The tactic `self`
+proves the property of a smaller program, and `measurable` the measurability of what follows a
+draw. -/
+def massRules (self measurable bind : TSyntax `tactic) (forIn forIn' : List Name) :
+    MetaM (List Rule) := do
+  let split ← `(tactic| split)
+  return [
+    { appliesTo := Rule.headIs ``MeasurableSpaceBind.mBind, step := bind,
+      goals := [self, measurable, self] },
+    { appliesTo := fun n ↦ return n == ``ite || n == ``dite || (← isMatcher n), step := split,
+      rest := self },
+    { appliesTo := Rule.headIs ``Break.runK, step := ← `(tactic| (unfold Break.runK; split)),
+      rest := self }] ++
+    (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn forIn [measurable, self]) ++
+    (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' forIn' [measurable, self])
+
 /-- The spec of `rdo_prob`, whose calls to the `rdo` tactics take the options `cfg`. -/
 def probSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
   let probability ← `(tactic| first | assumption | (norm_num; done))

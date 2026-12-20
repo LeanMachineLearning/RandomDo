@@ -9,20 +9,19 @@ public meta import Mathlib.Tactic.FunProp
 public meta import Mathlib.Tactic.Measurability
 public meta import Mathlib.Util.AddRelatedDecl
 public meta import RandomDo.Tactic.Core
-public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
+public meta import RandomDo.Tactic.RDoSubprob.Basic
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable
 
 /-!
-# The `rdo_subprob` and `rdo_measurable` tactics
+# The `rdo_measurable` tactic
 
-`rdo_subprob` proves a goal `prog Set.univ ≤ 1` for an `rdo` program in the `Measure` monad, and
-`rdo_measurable` a goal `Measurable prog`. They run the engine of `RandomDo.Tactic.Core` with the
-lemmas of `RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass` and of
-`RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable`, and hand back the goals they cannot
-prove. The leaves of `rdo_measurable` are proved by `fun_prop`.
+`rdo_measurable` proves a goal `Measurable prog` for an `rdo` program in the `Measure` monad. It
+runs the engine of `RandomDo.Tactic.Core` with the lemmas of
+`RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable`, and hands back the goals it cannot
+prove. The leaves are proved by `fun_prop`.
 
-The two tactics call each other: `rdo_measurable` needs the finiteness of the measures a program
-binds, and `rdo_subprob` the measurability of what follows a draw.
+`rdo_measurable` needs the finiteness of the measures a program binds. It proves that their mass is
+at most `1` with `rdo_subprob`, then proves the measurability goals that `rdo_subprob` hands back.
 
 The attribute `@[rdo_measurable]` adds the lemma `measurable_prog` for a program `prog`, and
 registers it with `fun_prop`.
@@ -33,17 +32,6 @@ public meta section
 open Lean Meta Elab Tactic Mathlib.Tactic MeasureTheory
 
 namespace RDo.Tactic
-
-/-- `rdo_subprob` proves that an `rdo` program in the `Measure` monad has mass at most `1`, that
-is, a goal `prog Set.univ ≤ 1`, without asking its loops to terminate. It closes the draws with
-`prob_le_one` or with a hypothesis, and hands back the goals it cannot prove. A condition on a
-value `x` drawn from `μ` is handed back as a goal `∀ᵐ x ∂μ, P x`.
-
-* `rdo_subprob (fuel := n)` looks through up to `n` definitions heading each program, `8` by
-  default.
-* On a goal `∀ᶠ x in l, prog x Set.univ ≤ 1`, `rdo_subprob` proves the property for a variable
-  `x`, and hands back what it cannot prove under `∀ᶠ x in l`. -/
-syntax (name := rdoSubprob) "rdo_subprob" optConfig : tactic
 
 /-- `rdo_measurable` proves that an `rdo` program in the `Measure` monad depends measurably on its
 parameter, that is, a goal `Measurable prog`.
@@ -79,41 +67,6 @@ syntax (name := rdoMeasurable) "rdo_measurable" optConfig (" [" ident,* "]")? : 
 
 /-! ### The rules -/
 
-/-- The rules of a property of measures, such as having mass at most `1`, that goes through a bind
-by the tactic `bind`, through a `for` loop by the lemmas `forIn`, or `forIn'` when its body reads
-the membership of the element, and through an `if` or a `match` by cases. The tactic `self` proves
-the property of a smaller program, and `measurable` the measurability of what follows a draw. -/
-def massRules (self measurable bind : TSyntax `tactic) (forIn forIn' : List Name) :
-    MetaM (List Rule) := do
-  let split ← `(tactic| split)
-  return [
-    { appliesTo := Rule.headIs ``MeasurableSpaceBind.mBind, step := bind,
-      goals := [self, measurable, self] },
-    { appliesTo := fun n ↦ return n == ``ite || n == ``dite || (← isMatcher n), step := split,
-      rest := self },
-    { appliesTo := Rule.headIs ``Break.runK, step := ← `(tactic| (unfold Break.runK; split)),
-      rest := self }] ++
-    (← Rule.ofLemmas ``MeasurableSpaceForIn.mForIn forIn [measurable, self]) ++
-    (← Rule.ofLemmas ``MeasurableSpaceForIn'.mForIn' forIn' [measurable, self])
-
-/-- The spec of `rdo_subprob`, whose calls to the `rdo` tactics take the options `cfg`. -/
-def subprobSpec (cfg : TSyntax ``Parser.Term.optConfig) : MetaM Spec := do
-  return {
-    name := "rdo_subprob"
-    program? := fun e ↦ do
-      let_expr LE.le _ _ lhs _ := e | return none
-      let_expr DFunLike.coe F _ _ _ μ _ := lhs | return none
-      return if F.isAppOf ``Measure then some μ else none
-    rules := ← massRules (← `(tactic| rdo_subprob $cfg))
-      (measurable := ← `(tactic| rdo_measurable $cfg))
-      (bind := ← `(tactic|
-        refine Measure.bind_apply_univ_le_one ?_ (Measurable.aemeasurable ?_) ?_))
-      (forIn := [``Measure.mForIn_list_apply_univ_le_one, ``Measure.mForIn_array_apply_univ_le_one,
-        ``Measure.mForIn_vector_apply_univ_le_one, ``Measure.mForIn_loop_apply_univ_le_one])
-      (forIn' := [``Measure.mForIn'_list_apply_univ_le_one,
-        ``Measure.mForIn'_array_apply_univ_le_one, ``Measure.mForIn'_vector_apply_univ_le_one])
-    leaf := ← `(tactic| first | exact prob_le_one | solve_by_elim only [*]) }
-
 /-- Take apart a goal `Measurable fun a ↦ match d a, … with …`, where the value `d a` matched on
 depends on `a`, by `measurable_bind_of_countable`. Return the goals that the function is measurable
 for each value `i` matched on, `∀ i, Measurable fun a ↦ match i, … with …`, and that `d` is
@@ -148,7 +101,9 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
   let finite ← `(tactic| (intros; first
     | exact measure_ne_top _ _
     | solve_by_elim only [*]
-    | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob $cfg; done)))
+    | (refine ne_top_of_le_ne_top ENNReal.one_ne_top ?_; rdo_subprob [$ids,*]
+       all_goals $self:tactic
+       done)))
   let setOf ← `(tactic| (apply Measurable.setOf; fun_prop))
   /- A `match` on a value that varies is split once this value is fixed. The rules first fix the
   second or the first component of the pair the program reads, when it has a countable type: the
@@ -189,10 +144,6 @@ def measurableSpec (cfg : TSyntax ``Parser.Term.optConfig) (ids : Array Ident) :
     leaf := ← `(tactic| first
       | fun_prop (disch := first | $setOf:tactic | ($finite:tactic; done) | measurability) [$ids,*]
       | exact measurable_of_countable _) }
-
-elab_rules : tactic
-  | `(tactic| rdo_subprob $cfg:optConfig) => do
-    evalRDo (← subprobSpec cfg) (← elabRDoConfig cfg)
 
 elab_rules : tactic
   | `(tactic| rdo_measurable $cfg:optConfig $[[$ids?,*]]?) => do
