@@ -506,7 +506,7 @@ variable [MeasurableSpaceLoop m] [LawfulMeasurableSpaceLoop m]
   refine iSup_le _ _ fun n ↦ ?_
   induction n using measure.wf.induction generalizing init with
   | h n ih =>
-    rw [LawfulMeasurableSpaceLoop.mRepeatM_eq hf init]
+    rw [LawfulMeasurableSpaceLoop.mRepeatM_eq hf hloop init]
     apply Triple.le_wp
     refine Triple.mBind (f init) _ _ (step init n) ?_ (by fun_prop) hinv
     rintro (a' | b)

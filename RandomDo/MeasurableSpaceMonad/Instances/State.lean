@@ -536,25 +536,15 @@ returns a value, discarding the final state.
 
 namespace MStateT
 
-variable {σ : Type u} [MeasurableSpace σ] {m : Type u → Type v} {α : Type u} [MeasurableSpace α]
+variable {σ : Type u} [MeasurableSpace σ] {m : Type u → Type v}
 
-instance [MeasurableSpace (Monad.toMeasurableSpaceMonad m (α × σ))] :
-    MeasurableSpace (Monad.toMeasurableSpaceMonad (StateT σ m) α) :=
-  inferInstanceAs (MeasurableSpace (MStateT σ (Monad.toMeasurableSpaceMonad m) α))
+instance [Monad m] : MeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMonad m)) where
+  mRepeatM := repeatM (m := StateT σ m)
 
-instance [Monad m] : MeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMonad m)) :=
-  inferInstanceAs (MeasurableSpaceLoop (Monad.toMeasurableSpaceMonad (StateT σ m)))
-
-variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (Monad.toMeasurableSpaceMonad m γ)]
-
-instance [Monad m] [Lean.Order.MonadTail m] :
-    LawfulMeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMonad m)) :=
-  inferInstanceAs (LawfulMeasurableSpaceLoop (Monad.toMeasurableSpaceMonad (StateT σ m)))
-
-instance [Monad m] [LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m)]
-    [Countable σ] [MeasurableSingletonClass σ] :
-    LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad (StateT σ m)) :=
-  inferInstanceAs (LawfulMeasurableSpaceMonad (MStateT σ (Monad.toMeasurableSpaceMonad m)))
+instance [Monad m] [Lean.Order.MonadTail m]
+    [∀ γ, [MeasurableSpace γ] → MeasurableSpace (Monad.toMeasurableSpaceMonad m γ)] :
+    LawfulMeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMonad m)) where
+  mRepeatM_eq _ _ a := repeatM.Internal.eq_of_monadTail (m := StateT σ m) a
 
 end MStateT
 

@@ -132,7 +132,7 @@ theorem repeatMBody_mRepeatM [Nonempty β] {f : α → Measure (α ⊕ β)} (hf 
   exact lintegral_congr fun t ↦ by cases t <;> simp [mRepeatM_eq_sum, hs]
 
 instance : LawfulMeasurableSpaceLoop Measure where
-  mRepeatM_eq hf a := by
+  mRepeatM_eq hf _ a := by
     refine (congrFun (repeatMBody_mRepeatM hf) a).symm.trans ?_
     exact MeasurableSpaceBind.mBind_congr fun t ↦ by cases t <;> rfl
 
