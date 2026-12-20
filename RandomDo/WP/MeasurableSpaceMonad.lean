@@ -240,11 +240,9 @@ variable [MeasurableSpaceMonadicWP.IsLaxDistrib m]
 
 end
 
--- Why require `IsDistrib` when the proofs only need `IsLaxDistrib`?
--- Consider the `return x` branch of `if b then return x else return y`. The specs below
--- make `vcgen` ask us to prove `post x` directly. With `IsDistrib`, this is equivalent to
--- verifying `return x`. With only `IsLaxDistrib`, a user-supplied spec for `mPure` could
--- let us verify `return x` without proving `post x`, but `vcgen` would skip that spec.
+-- The next three proofs only need `IsLaxDistrib`. We require `IsDistrib` because `vcgen`
+-- uses `post a` directly for each `mPure a` branch, skipping any spec supplied for `mPure`.
+-- With only `IsLaxDistrib`, `post a` can be strictly stronger than `wp (mPure a) post epost`.
 variable [MeasurableSpaceMonadicWP.IsDistrib m] {post : β → Pred}
 
 @[spec default + 20]
