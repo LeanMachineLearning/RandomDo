@@ -30,12 +30,12 @@ Authors: Sebastian Graf
 module
 
 public import RandomDo.MeasurableSpaceMonad.Defs
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Embedding
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Option
 public import Init.Internal.Order.While
 
 import RandomDo.RDo.Core
-import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 
 /-!
 # Iteration in measurable space monads
