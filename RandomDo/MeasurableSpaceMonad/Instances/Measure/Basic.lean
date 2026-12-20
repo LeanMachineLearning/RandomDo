@@ -26,20 +26,17 @@ which gives a `Measure` interpretation for unbounded loops (`while` or `repeat` 
 * `Measure.repeatMUpTo f n`: the measure of the results returned within `n` steps.
 * `Measure.repeatMContinue f n`: the measure of the states still in the loop after `n` steps.
 * `Measure.loop`: the measure of the output of loop runs that terminate.
-* `Measure.loopExit`, `Measure.loopUpTo` and `Measure.loopContinue`: the corresponding measures
+* `Measure.loopExit` and `Measure.loopContinue`: the measures of exiting and continuing runs
   for `while` and `repeat` loops with a `ForInStep` body.
 
 ## Implementation details
 
-The `MeasurableSpaceLoop` instance for `Measure` defines `mRepeatM` by summing the measures
-of the results at each possible exit time. For `while` and `repeat` this gives `Measure.loop`.
-
-For a measurable body `f`, iterating `repeatMBody f` from the zero function gives `repeatMUpTo f n`
-after `n` steps. The supremum of these approximations is `mRepeatM f`, the least measurable
-solution of the loop equation (`mRepeatM_isLeast`).
-
-When each step is a probability measure, the total mass of the resulting measure is the
-probability that the loop terminates, and the complement is the probability that it does not.
+The `MeasurableSpaceLoop` instance for `Measure` defines `mRepeatM` by summing `Measure.repeatMExit`
+over all possible exit times. For `while` and `repeat`, this gives `Measure.loop`, which is the
+measure of the output of loop runs that terminate. This means that it is always defined, but
+in a probabilistic interpretation (where each step is a probability measure) the total mass
+of the resulting measure is the probability that the loop terminates, and the complement is the
+probability that the loop does not terminate.
 
 ## References
 
@@ -128,12 +125,9 @@ theorem monotoneOn_repeatMBody (f : α → Measure (α ⊕ β)) :
 
 theorem repeatMBody_mRepeatM [Nonempty β] {f : α → Measure (α ⊕ β)} (hf : Measurable f) :
     repeatMBody f (mRepeatM f) = mRepeatM f := by
-  funext a
-  ext s hs
-  symm
+  ext a s hs
   rw [mRepeatM_eq_sum, Measure.sum_apply _ hs, tsum_eq_zero_add' CompleteLattice.summable]
-  simp only [repeatMExit, repeatMBody, mBind, mPure]
-  simp (disch := fun_prop) only [bind_apply hs]
+  simp (disch := fun_prop) only [repeatMBody, repeatMExit, mBind_def, bind_apply hs]
   rw [← lintegral_tsum (by fun_prop), ← lintegral_add_left (by fun_prop)]
   exact lintegral_congr fun t ↦ by cases t <;> simp [mRepeatM_eq_sum, hs]
 
@@ -349,8 +343,7 @@ theorem isProbabilityMeasure_mRepeatM_iff_tendsto_repeatMUpTo (f : α → Measur
   rw [isProbabilityMeasure_iff]
   constructor
   · intro h
-    rw [← h]
-    exact tendsto_repeatMUpTo_apply f a Set.univ
+    simp [← h, tendsto_repeatMUpTo_apply]
   · exact tendsto_nhds_unique (tendsto_repeatMUpTo_apply f a Set.univ)
 
 theorem tendsto_repeatMContinue_apply_univ {f : α → Measure (α ⊕ β)} (hf : Measurable f)
@@ -379,6 +372,15 @@ variable {α β : Type*} [MeasurableSpace α]
       ForInStep.elim (fun a ↦ ∫⁻ x, Q x ∂done a) (fun a ↦ ∫⁻ x, Q x ∂yield a) t := by
   cases t <;> rfl
 
+theorem mForIn_step_eq_map (f : α → Measure (ForInStep α)) (a : α) :
+    Lean.Loop.mForIn.step f a = (f a).map (MeasurableEquiv.forInStepEquivSum α) := by
+  rw [← bind_dirac_eq_map _ (MeasurableEquiv.forInStepEquivSum α).measurable]
+  exact MeasurableSpaceBind.mBind_congr fun t ↦ by cases t <;> rfl
+
+theorem mForIn_step_apply_univ (f : α → Measure (ForInStep α)) (a : α) :
+    Lean.Loop.mForIn.step f a Set.univ = f a Set.univ := by
+  rw [mForIn_step_eq_map, MeasurableEquiv.map_apply, Set.preimage_univ]
+
 /-- The measure of the output of loop runs exiting at step `n + 1`. -/
 noncomputable def loopExit (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) : Measure α :=
   repeatMExit (Lean.Loop.mForIn.step f) n b
@@ -403,21 +405,6 @@ theorem loopExit_succ {f : α → Measure (ForInStep α)} (hf : Measurable f) (n
     (n : ℕ) : Measurable (loopExit f n) :=
   measurable_repeatMExit (measurable_mForIn_step hf) n
 
-theorem lintegral_loopExit_zero (f : α → Measure (ForInStep α)) (b : α)
-    {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
-    ∫⁻ a, Q a ∂loopExit f 0 b = ∫⁻ t, ForInStep.elim Q 0 t ∂f b := by
-  simp only [loopExit_zero, mBind, mPure]
-  rw [lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp [lintegral_dirac' _ hQ]
-
-theorem lintegral_loopExit_succ {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (n : ℕ) (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
-    ∫⁻ a, Q a ∂loopExit f (n + 1) b =
-      ∫⁻ t, ForInStep.elim 0 (fun a ↦ ∫⁻ x, Q x ∂loopExit f n a) t ∂f b := by
-  simp only [loopExit_succ hf, mBind]
-  rw [lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp
-
 /-- Run a measure-valued loop, summing the contributions of all finite exit times. -/
 noncomputable def loop (f : α → Measure (ForInStep α)) (b : α) : Measure α :=
   sum fun n ↦ loopExit f n b
@@ -435,90 +422,6 @@ theorem loop_eq {f : α → Measure (ForInStep α)} (hf : Measurable f) (b : α)
       | .done b' => return b'
       | .yield b' => loop f b') :=
   LawfulMeasurableSpaceLoop.mForIn_eq Lean.Loop.mk b f hf (measurable_loop hf)
-
-theorem lintegral_loop {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
-    ∫⁻ a, Q a ∂loop f b =
-      ∫⁻ t, ForInStep.elim Q (fun a ↦ ∫⁻ x, Q x ∂loop f a) t ∂f b := by
-  rw [loop_eq hf]
-  simp only [mBind, mPure]
-  rw [lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp [lintegral_dirac' _ hQ]
-
-/-- The measure of the output of loop runs exiting within the first `n` steps. -/
-noncomputable def loopUpTo (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) : Measure α :=
-  repeatMUpTo (Lean.Loop.mForIn.step f) n b
-
-@[simp] theorem loopUpTo_zero (f : α → Measure (ForInStep α)) (b : α) :
-    loopUpTo f 0 b = 0 :=
-  repeatMUpTo_zero (Lean.Loop.mForIn.step f) b
-
-theorem loopUpTo_succ_eq_add (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) :
-    loopUpTo f (n + 1) b = loopUpTo f n b + loopExit f n b :=
-  repeatMUpTo_succ_eq_add (Lean.Loop.mForIn.step f) n b
-
-theorem loopUpTo_apply (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) (s : Set α) :
-    loopUpTo f n b s = ∑ k ∈ Finset.range n, loopExit f k b s :=
-  repeatMUpTo_apply (Lean.Loop.mForIn.step f) n b s
-
-theorem lintegral_loopUpTo (f : α → Measure (ForInStep α)) (n : ℕ) (b : α)
-    (Q : α → ℝ≥0∞) :
-    ∫⁻ a, Q a ∂loopUpTo f n b = ∑ k ∈ Finset.range n, ∫⁻ a, Q a ∂loopExit f k b :=
-  lintegral_repeatMUpTo (Lean.Loop.mForIn.step f) n b Q
-
-theorem monotone_loopUpTo (f : α → Measure (ForInStep α)) (b : α) :
-    Monotone (fun n ↦ loopUpTo f n b) :=
-  monotone_repeatMUpTo (Lean.Loop.mForIn.step f) b
-
-@[fun_prop] theorem measurable_loopUpTo {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (n : ℕ) : Measurable (loopUpTo f n) :=
-  measurable_repeatMUpTo (measurable_mForIn_step hf) n
-
-theorem loopUpTo_succ {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (n : ℕ) (b : α) :
-    loopUpTo f (n + 1) b = (f b).bind (fun t ↦ match t with
-      | .done a => dirac a
-      | .yield a => loopUpTo f n a) := by
-  rw [loopUpTo, repeatMUpTo_succ (measurable_mForIn_step hf), repeatMBody,
-    Lean.Loop.mForIn.step_mBind _ _ (by fun_prop)]
-  rfl
-
-theorem lintegral_loopUpTo_succ {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (n : ℕ) (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
-    ∫⁻ a, Q a ∂loopUpTo f (n + 1) b =
-      ∫⁻ t, ForInStep.elim Q (fun a ↦ ∫⁻ x, Q x ∂loopUpTo f n a) t ∂f b := by
-  rw [loopUpTo_succ hf, lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp [lintegral_dirac' _ hQ]
-
-theorem loopUpTo_le_loop (f : α → Measure (ForInStep α)) (n : ℕ) (b : α) :
-    loopUpTo f n b ≤ loop f b := by
-  have : Nonempty α := ⟨b⟩
-  exact repeatMUpTo_le_mRepeatM (Lean.Loop.mForIn.step f) n b
-
-theorem loop_eq_iSup_loopUpTo (f : α → Measure (ForInStep α)) (b : α) :
-    loop f b = ⨆ n, loopUpTo f n b := by
-  have : Nonempty α := ⟨b⟩
-  exact mRepeatM_eq_iSup_repeatMUpTo (Lean.Loop.mForIn.step f) b
-
-theorem tendsto_loopUpTo_apply (f : α → Measure (ForInStep α)) (b : α) (s : Set α) :
-    Tendsto (fun n ↦ loopUpTo f n b s) atTop (𝓝 (loop f b s)) := by
-  have : Nonempty α := ⟨b⟩
-  exact tendsto_repeatMUpTo_apply (Lean.Loop.mForIn.step f) b s
-
-theorem tendsto_lintegral_loopUpTo (f : α → Measure (ForInStep α)) (b : α) (Q : α → ℝ≥0∞) :
-    Tendsto (fun n ↦ ∫⁻ a, Q a ∂loopUpTo f n b) atTop (𝓝 (∫⁻ a, Q a ∂loop f b)) := by
-  have : Nonempty α := ⟨b⟩
-  exact tendsto_lintegral_repeatMUpTo (Lean.Loop.mForIn.step f) b Q
-
-theorem loop_le_of_prefixed {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    {g : α → Measure α} (hg : Measurable g)
-    (h : ∀ b, (f b).bind (fun t ↦ match t with
-      | .done a => dirac a
-      | .yield a => g a) ≤ g b) (b : α) : loop f b ≤ g b := by
-  have : Nonempty α := ⟨b⟩
-  refine mRepeatM_le_of_prefixed (measurable_mForIn_step hf) hg (fun a ↦ ?_) b
-  rw [repeatMBody, Lean.Loop.mForIn.step_mBind _ _ (by fun_prop)]
-  exact h a
 
 -- Defining this directly keeps `loopContinue_succ` valid without assuming `Measurable f`.
 /-- The measure of loop states reached by runs which have not exited after `n` steps. -/
@@ -558,8 +461,9 @@ theorem loopContinue_succ_apply {f : α → Measure (ForInStep α)} (hf : Measur
     (n : ℕ) (b : α) {s : Set α} (hs : MeasurableSet s) :
     loopContinue f (n + 1) b s =
       ∫⁻ t, ForInStep.elim 0 (fun a ↦ loopContinue f n a s) t ∂f b := by
-  rw [loopContinue_succ, bind_apply hs (by fun_prop (maxTransitionDepth := 2))]
-  exact lintegral_congr fun t ↦ by cases t <;> simp
+  rw [loopContinue_eq_repeatMContinue hf, repeatMContinue_succ_apply (measurable_mForIn_step hf)
+    n b hs, mForIn_step_eq_map, lintegral_map_equiv]
+  exact lintegral_congr fun t ↦ by cases t <;> rfl
 
 theorem loopContinue_succ_apply_univ {f : α → Measure (ForInStep α)} (hf : Measurable f)
     (n : ℕ) (b : α) :
@@ -571,76 +475,9 @@ theorem lintegral_loopContinue_succ {f : α → Measure (ForInStep α)} (hf : Me
     (n : ℕ) (b : α) {Q : α → ℝ≥0∞} (hQ : Measurable Q) :
     ∫⁻ a, Q a ∂loopContinue f (n + 1) b =
       ∫⁻ t, ForInStep.elim 0 (fun a ↦ ∫⁻ x, Q x ∂loopContinue f n a) t ∂f b := by
-  rw [loopContinue_succ, lintegral_bind (by fun_prop (maxTransitionDepth := 2)) (by fun_prop)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp
-
-private theorem step_apply_univ (f : α → Measure (ForInStep α)) (b : α) :
-    Lean.Loop.mForIn.step f b Set.univ = f b Set.univ := by
-  simp only [Lean.Loop.mForIn.step, mBind, mPure]
-  rw [bind_apply .univ (by fun_prop (maxTransitionDepth := 2)), ← lintegral_one (μ := f b)]
-  exact lintegral_congr fun t ↦ by cases t <;> simp
-
-theorem loopUpTo_add_loopContinue_le_one {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (hsub : ∀ a, f a Set.univ ≤ 1) (n : ℕ) (b : α) :
-    loopUpTo f n b Set.univ + loopContinue f n b Set.univ ≤ 1 := by
-  rw [loopContinue_eq_repeatMContinue hf]
-  exact repeatMUpTo_add_repeatMContinue_le_one (measurable_mForIn_step hf)
-    (by simp [step_apply_univ, hsub]) n b
-
-theorem loopUpTo_apply_univ_le_one {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (hsub : ∀ a, f a Set.univ ≤ 1) (n : ℕ) (b : α) : loopUpTo f n b Set.univ ≤ 1 :=
-  le_self_add.trans (loopUpTo_add_loopContinue_le_one hf hsub n b)
-
-theorem loopContinue_apply_univ_le_one {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (hsub : ∀ a, f a Set.univ ≤ 1) (n : ℕ) (b : α) : loopContinue f n b Set.univ ≤ 1 :=
-  le_add_self.trans (loopUpTo_add_loopContinue_le_one hf hsub n b)
-
-theorem loop_apply_univ_le_one {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (hsub : ∀ a, f a Set.univ ≤ 1) (b : α) : loop f b Set.univ ≤ 1 := by
-  have : Nonempty α := ⟨b⟩
-  exact mRepeatM_apply_univ_le_one (measurable_mForIn_step hf) (by simp [step_apply_univ, hsub]) b
-
-theorem antitone_loopContinue_apply_univ {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (hsub : ∀ a, f a Set.univ ≤ 1) (b : α) :
-    Antitone fun n ↦ loopContinue f n b Set.univ := by
-  rw [loopContinue_eq_repeatMContinue hf]
-  exact antitone_repeatMContinue_apply_univ (measurable_mForIn_step hf)
-    (by simp [step_apply_univ, hsub]) b
-
-theorem loopUpTo_add_loopContinue {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (hprob : ∀ a, f a Set.univ = 1) (n : ℕ) (b : α) :
-    loopUpTo f n b Set.univ + loopContinue f n b Set.univ = 1 := by
-  rw [loopContinue_eq_repeatMContinue hf]
-  exact repeatMUpTo_add_repeatMContinue (measurable_mForIn_step hf)
-    (by simp [step_apply_univ, hprob]) n b
-
-theorem loopContinue_apply_univ {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (hprob : ∀ a, f a Set.univ = 1) (n : ℕ) (b : α) :
-    loopContinue f n b Set.univ = loopExit f n b Set.univ + loopContinue f (n + 1) b Set.univ := by
-  rw [loopContinue_eq_repeatMContinue hf]
-  exact repeatMContinue_apply_univ (measurable_mForIn_step hf)
-    (by simp [step_apply_univ, hprob]) n b
-
-theorem loopContinue_apply_univ_eq_sub {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (hprob : ∀ a, f a Set.univ = 1) (n : ℕ) (b : α) :
-    loopContinue f n b Set.univ = 1 - loopUpTo f n b Set.univ := by
-  rw [loopContinue_eq_repeatMContinue hf]
-  exact repeatMContinue_apply_univ_eq_sub (measurable_mForIn_step hf)
-    (by simp [step_apply_univ, hprob]) n b
-
-theorem isProbabilityMeasure_loop_iff_tendsto_loopUpTo (f : α → Measure (ForInStep α))
-    (b : α) : IsProbabilityMeasure (loop f b) ↔
-      Tendsto (fun n ↦ loopUpTo f n b Set.univ) atTop (𝓝 1) := by
-  have : Nonempty α := ⟨b⟩
-  exact isProbabilityMeasure_mRepeatM_iff_tendsto_repeatMUpTo (Lean.Loop.mForIn.step f) b
-
-theorem tendsto_loopContinue_apply_univ {f : α → Measure (ForInStep α)} (hf : Measurable f)
-    (hprob : ∀ a, f a Set.univ = 1) (b : α) :
-    Tendsto (fun n ↦ loopContinue f n b Set.univ) atTop (𝓝 (1 - loop f b Set.univ)) := by
-  have : Nonempty α := ⟨b⟩
-  rw [loopContinue_eq_repeatMContinue hf]
-  exact tendsto_repeatMContinue_apply_univ (measurable_mForIn_step hf)
-    (by simp [step_apply_univ, hprob]) b
+  rw [loopContinue_eq_repeatMContinue hf, lintegral_repeatMContinue_succ (measurable_mForIn_step hf)
+    n b hQ, mForIn_step_eq_map, lintegral_map_equiv]
+  exact lintegral_congr fun t ↦ by cases t <;> rfl
 
 theorem isProbabilityMeasure_loop_iff_tendsto_loopContinue {f : α → Measure (ForInStep α)}
     (hf : Measurable f) (hprob : ∀ a, f a Set.univ = 1) (b : α) :
@@ -649,18 +486,7 @@ theorem isProbabilityMeasure_loop_iff_tendsto_loopContinue {f : α → Measure (
   have : Nonempty α := ⟨b⟩
   rw [loopContinue_eq_repeatMContinue hf]
   exact isProbabilityMeasure_mRepeatM_iff_tendsto_repeatMContinue (measurable_mForIn_step hf)
-    (by simp [step_apply_univ, hprob]) b
-
-theorem tendsto_loopContinue_apply_univ_done {g : α → α} (b : α) :
-    Tendsto (fun n ↦ loopContinue (fun a ↦ dirac (.done (g a))) n b Set.univ) atTop (𝓝 0) := by
-  have h (n : ℕ) (b : α) : loopContinue (fun a ↦ dirac (.done (g a))) (n + 1) b = 0 := by
-    induction n generalizing b with
-    | zero => simp (disch := fun_prop) [loopContinue_succ, loopContinue_zero]
-    | succ n ih =>
-      rw [loopContinue_succ]
-      simp (disch := fun_prop) [ih, dirac_bind]
-  rw [← tendsto_add_atTop_iff_nat 1]
-  simp [h]
+    (by simp [mForIn_step_apply_univ, hprob]) b
 
 end Measure
 

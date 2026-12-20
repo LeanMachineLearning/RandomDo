@@ -26,7 +26,8 @@ finite, so the lemmas for `let x ← _` and for loops ask for the finiteness of 
   in the parameter and whose body is finite, is measurable in the parameter. Its body may read the
   membership of the element, as in `for h : x in xs`. `Measurable.mForIn_list` is the case of a body
   that does not.
-* `Measurable.mForIn_loop`: `Measurable.mForIn_list` for a `while` or `repeat` loop.
+* `Measurable.mRepeatM`: Measurability of a loop whose state and result types may differ.
+  `Measurable.mForIn_loop` specializes this to `while` and `repeat` loops in `rdo`.
 * `Measurable.mForIn_list_comp`: The statement of `Measurable.mForIn_list` for a loop over a list
   read off the parameter. The body is then asked to be measurable jointly in the parameter and in
   the element.
@@ -65,53 +66,24 @@ section Loops
 
 variable {b : γ → σ} {f : γ → ι → σ → Measure (ForInStep σ)}
 
-/-- The second half of one iteration of a loop: a case analysis on the step `done b` or
-`yield b`, whose two branches are measurable in the parameter and in `b`. The continuation `η` is
-left arbitrary and only asked to agree with that case analysis, so that it can be a `match`. -/
-private lemma loop_step {δ : Type*} [MeasurableSpace δ] {η : γ × ForInStep σ → δ}
-    {done yield : γ → σ → δ}
-    (hdone : Measurable fun p : γ × σ ↦ done p.1 p.2)
-    (hyield : Measurable fun p : γ × σ ↦ yield p.1 p.2)
-    (hd : ∀ c b, η (c, .done b) = done c b) (hy : ∀ c b, η (c, .yield b) = yield c b) :
-    Measurable η := by
-  refine (measurable_snd.forInStepCasesOn (done := fun q ↦ done q.1) (yield := fun q ↦ yield q.1)
-    (hdone.comp (f := fun p : (γ × ForInStep σ) × σ ↦ (p.1.1, p.2)) (by fun_prop))
-    (hyield.comp (f := fun p : (γ × ForInStep σ) × σ ↦ (p.1.1, p.2)) (by fun_prop))).congr ?_
-  rintro ⟨c, s⟩
-  cases s with
-  | done b => exact (hd c b).symm
-  | yield b => exact (hy c b).symm
-
-/-- `mForIn'_list`, with the initial state of the loop as a second parameter. -/
-private lemma mForIn'_list_state {as : List ι}
-    {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
-    (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
-    (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
-    Measurable fun p : γ × σ ↦ mForIn' (m := Measure) as p.2 (f p.1) := by
-  induction as with
-  | nil =>
-    simp only [List.mForIn'_nil]
-    fun_prop
-  | cons a as ih =>
-    simp only [List.mForIn'_cons]
-    refine Measurable.mBind (hf a List.mem_cons_self)
-      (fun p ↦ hfin a List.mem_cons_self p.1 p.2) ?_
-    refine loop_step (done := fun _ b ↦ mPure b)
-      (yield := fun p b ↦
-        mForIn' (m := Measure) as b fun a' h ↦ f p.1 a' (List.mem_cons_of_mem a h))
-      (by fun_prop) ?_ (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
-    exact (ih (fun a' h ↦ hf a' (List.mem_cons_of_mem a h))
-      fun a' h ↦ hfin a' (List.mem_cons_of_mem a h)).comp
-      (f := fun q : (γ × σ) × σ ↦ (q.1.1, q.2)) (by fun_prop)
-
 /-- A `for` loop over a list, whose body reads the membership of the element, is measurable in the
 parameter when its initial state and body are measurable in the parameter and its body is finite. -/
 @[fun_prop]
 lemma mForIn'_list {as : List ι} {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
     (hb : Measurable b) (hf : ∀ a (ha : a ∈ as), Measurable fun p : γ × σ ↦ f p.1 a ha p.2)
     (hfin : ∀ a (ha : a ∈ as) c s, f c a ha s Set.univ ≠ ∞) :
-    Measurable fun c ↦ mForIn' (m := Measure) as (b c) (f c) :=
-  (mForIn'_list_state hf hfin).comp (f := fun c ↦ (c, b c)) (measurable_id.prodMk hb)
+    Measurable fun c ↦ mForIn' (m := Measure) as (b c) (f c) := by
+  suffices h : Measurable fun p : γ × σ ↦ mForIn' (m := Measure) as p.2 (f p.1) from
+    h.comp (measurable_id.prodMk hb)
+  induction as with
+  | nil => exact measurable_mPure.comp measurable_snd
+  | cons a as ih =>
+    simp only [List.mForIn'_cons]
+    apply Measurable.mBind (hf a (.head ..)) (fun p ↦ hfin a (.head ..) p.1 p.2)
+    apply measurable_fun_prod_forInStep
+    · exact measurable_mPure.comp measurable_snd
+    have htail := ih (fun a' h ↦ hf a' (.tail a h)) fun a' h ↦ hfin a' (.tail a h)
+    exact htail.comp (measurable_fst.fst.prodMk measurable_snd)
 
 @[fun_prop]
 lemma mForIn'_array {as : Array ι} {f : γ → (a : ι) → a ∈ as → σ → Measure (ForInStep σ)}
@@ -154,24 +126,32 @@ lemma mForIn_vector {n : ℕ} {as : Vector ι n} (hb : Measurable b)
     Measurable fun c ↦ mForIn (m := Measure) as (b c) (f c) :=
   mForIn'_vector (f := fun c a _ ↦ f c a) hb hf hfin
 
-/-- `Measure.loopExit` is measurable jointly in the parameter of the body and in the initial state
-of the loop. -/
-private lemma loopExit_state {g : γ → σ → Measure (ForInStep σ)}
-    (hg : Measurable fun p : γ × σ ↦ g p.1 p.2) (hfin : ∀ c s, g c s Set.univ ≠ ∞) (n : ℕ) :
-    Measurable fun p : γ × σ ↦ Measure.loopExit (g p.1) n p.2 := by
+/-- The measure of results returned after exactly `n` continuations depends measurably on the
+parameter if the initial state and body do and each step has finite mass. -/
+@[fun_prop]
+lemma repeatMExit {init : γ → α} {f : γ → α → Measure (α ⊕ β)}
+    (hi : Measurable init) (hf : Measurable fun p : γ × α ↦ f p.1 p.2)
+    (hfin : ∀ c a, f c a Set.univ ≠ ∞) (n : ℕ) :
+    Measurable fun c ↦ Measure.repeatMExit (f c) n (init c) := by
+  suffices h : Measurable fun p : γ × α ↦ Measure.repeatMExit (f p.1) n p.2 from
+    h.comp (measurable_id.prodMk hi)
   induction n with
   | zero =>
-    simp only [Measure.loopExit_zero]
-    refine Measurable.mBind hg (fun p ↦ hfin p.1 p.2) ?_
-    exact loop_step (done := fun _ b ↦ mPure b) (yield := fun _ _ ↦ 0) (by fun_prop)
-      measurable_const (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
+    simp only [Measure.repeatMExit]
+    exact Measurable.mBind hf (fun p ↦ hfin p.1 p.2) (by fun_prop)
   | succ n ih =>
-    have h (c : γ) : Measurable (g c) := hg.comp (measurable_const.prodMk measurable_id)
-    simp only [fun c ↦ Measure.loopExit_succ (h c)]
-    refine Measurable.mBind hg (fun p ↦ hfin p.1 p.2) ?_
-    exact loop_step (done := fun _ _ ↦ 0) (yield := fun q b ↦ Measure.loopExit (g q.1) n b)
-      measurable_const (ih.comp (f := fun q : (γ × σ) × σ ↦ (q.1.1, q.2)) (by fun_prop))
-      (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
+    apply Measurable.mBind hf (fun p ↦ hfin p.1 p.2)
+    apply measurable_fun_prod_sum
+    · exact ih.comp (f := fun p : (γ × α) × α ↦ (p.1.1, p.2)) (by fun_prop)
+    · exact measurable_const
+
+/-- A loop depends measurably on its parameter if its initial state and body do, and each
+step has finite mass. -/
+@[fun_prop]
+lemma mRepeatM [Nonempty β] {init : γ → α} {f : γ → α → Measure (α ⊕ β)} (hi : Measurable init)
+    (hf : Measurable fun p : γ × α ↦ f p.1 p.2) (hfin : ∀ c a, f c a Set.univ ≠ ∞) :
+    Measurable fun c ↦ mRepeatM (f c) (init c) :=
+  Measure.measurable_sum.comp (Measurable.of_eval fun n ↦ hi.repeatMExit hf hfin n)
 
 /-- A `while` or `repeat` loop, whose initial state and body are measurable in the parameter and
 whose body is finite, is measurable in the parameter. -/
@@ -179,9 +159,13 @@ whose body is finite, is measurable in the parameter. -/
 lemma mForIn_loop {f : γ → Unit → σ → Measure (ForInStep σ)} (hb : Measurable b)
     (hf : Measurable fun p : γ × σ ↦ f p.1 () p.2) (hfin : ∀ c s, f c () s Set.univ ≠ ∞) :
     Measurable fun c ↦ mForIn (m := Measure) Lean.Loop.mk (b c) (f c) := by
-  simp only [Measure.mForIn_eq_loop, Measure.loop]
-  refine Measure.measurable_sum.comp (Measurable.of_eval fun n ↦ ?_)
-  exact (loopExit_state hf hfin n).comp (f := fun c ↦ (c, b c)) (measurable_id.prodMk hb)
+  rcases isEmpty_or_nonempty γ with h | h
+  · exact measurable_of_empty _
+  have : Nonempty σ := h.map b
+  apply Measurable.mRepeatM (f := fun c ↦ Lean.Loop.mForIn.step (f c ())) hb
+  · simp only [Measure.mForIn_step_eq_map]
+    exact (Measure.measurable_map _ (MeasurableEquiv.forInStepEquivSum σ).measurable).comp hf
+  · simp [Measure.mForIn_step_apply_univ, hfin]
 
 section VaryingCollection
 

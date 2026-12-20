@@ -180,7 +180,8 @@ end ForIn
 mass at most `1`, whether or not it terminates. -/
 theorem mForIn_loop_apply_univ_le_one {l : Lean.Loop} {f : Unit → σ → Measure (ForInStep σ)}
     (hf : Measurable (f ())) (hsub : ∀ s, f () s univ ≤ 1) : (mForIn l b f) univ ≤ 1 := by
-  rw [mForIn_eq_loop]
-  exact loop_apply_univ_le_one hf hsub b
+  have : Nonempty σ := ⟨b⟩
+  exact mRepeatM_apply_univ_le_one (measurable_mForIn_step hf)
+    (by simp [mForIn_step_apply_univ, hsub]) b
 
 end MeasureTheory.Measure

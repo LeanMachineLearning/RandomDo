@@ -30,6 +30,7 @@ Authors: Sebastian Graf
 module
 
 public import RandomDo.MeasurableSpaceMonad.Defs
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Embedding
 public import Init.Internal.Order.While
 
 import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
@@ -123,6 +124,26 @@ theorem _root_.Measurable.forInStepElim {done yield : α → β} (hd : Measurabl
     (hy : Measurable yield) : Measurable (ForInStep.elim done yield) :=
   measurable_fun_forInStep hd hy
 
+/-- The measurable equivalence between the step types of `mForIn` and `mRepeatM` when the loop
+state and result have the same type. It sends `.yield a` to `.inl a` (continue) and `.done a`
+to `.inr a` (exit). -/
+def _root_.MeasurableEquiv.forInStepEquivSum (α : Type*) [MeasurableSpace α] :
+    ForInStep α ≃ᵐ α ⊕ α where
+  toFun := ForInStep.elim Sum.inr Sum.inl
+  invFun := Sum.elim ForInStep.yield ForInStep.done
+  left_inv t := by cases t <;> rfl
+  right_inv t := by cases t <;> rfl
+  measurable_toFun := measurable_inr.forInStepElim measurable_inl
+  measurable_invFun := measurable_forInStep_yield.sumElim measurable_forInStep_done
+
+@[fun_prop]
+theorem measurable_fun_prod_forInStep {f : α × ForInStep β → γ}
+    (hd : Measurable fun p : α × β ↦ f (p.1, .done p.2))
+    (hy : Measurable fun p : α × β ↦ f (p.1, .yield p.2)) : Measurable f := by
+  rw [← ((MeasurableEquiv.refl α).prodCongr
+    (MeasurableEquiv.forInStepEquivSum β).symm).measurable_comp_iff]
+  exact measurable_fun_prod_sum hy hd
+
 /-- Extracting the value from either loop step is measurable. -/
 @[fun_prop] theorem measurable_forInStep_value : Measurable (@ForInStep.value β) :=
   measurable_fun_forInStep measurable_id measurable_id
@@ -133,14 +154,9 @@ measurable jointly in the parameter and in the value the step carries. -/
     {done yield : α → β → γ} (hd : Measurable fun p : α × β ↦ done p.1 p.2)
     (hy : Measurable fun p : α × β ↦ yield p.1 p.2) :
     Measurable fun a ↦ ForInStep.casesOn (motive := fun _ ↦ γ) (s a) (done a) (yield a) := by
-  have key : (fun a ↦ ForInStep.casesOn (motive := fun _ ↦ γ) (s a) (done a) (yield a)) =
-      fun a ↦ if (s a).elim (fun _ ↦ true) (fun _ ↦ false) then done a (s a).value
-        else yield a (s a).value := by
-    ext a
-    cases s a <;> simp
-  rw [key]
-  exact Measurable.ite (((measurable_const.forInStepElim measurable_const).comp hs)
-    (measurableSet_singleton true)) (by fun_prop) (by fun_prop)
+  refine Measurable.comp (g := fun p : α × ForInStep β ↦
+    p.2.elim (done p.1) (yield p.1)) ?_ (measurable_id.prodMk hs)
+  exact measurable_fun_prod_forInStep hd hy
 
 end Measurable
 
