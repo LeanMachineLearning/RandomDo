@@ -314,15 +314,10 @@ theorem repeatMExit_add_repeatMContinue_succ {f : α → Measure (α ⊕ β)} (h
       ∫⁻ x, f x Set.univ ∂repeatMContinue f n a := by
   induction n generalizing a
   all_goals
-    simp only [repeatMExit, mBind_def]
-    rw [bind_apply .univ (by fun_prop), repeatMContinue_succ_apply hf _ _ .univ,
-      ← lintegral_add_left (by fun_prop (disch := simp))]
-  case zero =>
-    rw [repeatMContinue_zero, lintegral_dirac' _ (hf.measure_apply .univ), ← lintegral_one]
-    exact lintegral_congr fun t ↦ by cases t <;> simp
-  case succ n ih =>
-    rw [lintegral_repeatMContinue_succ hf n a (hf.measure_apply .univ)]
-    exact lintegral_congr fun t ↦ by cases t <;> simp [ih]
+    simp (disch := fun_prop (disch := simp)) only [repeatMExit, mBind_def, bind_apply .univ,
+      repeatMContinue_succ_apply hf _ a .univ, ← lintegral_add_left, repeatMContinue_zero,
+      lintegral_dirac', ← lintegral_one (μ := f a), lintegral_repeatMContinue_succ hf]
+    exact lintegral_congr fun t ↦ by cases t <;> simp [*]
 
 theorem repeatMExit_add_repeatMContinue_succ_le {f : α → Measure (α ⊕ β)} (hf : Measurable f)
     (hsub : ∀ a, f a Set.univ ≤ 1) (n : ℕ) (a : α) :
