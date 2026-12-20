@@ -240,6 +240,9 @@ variable [MeasurableSpaceMonadicWP.IsLaxDistrib m]
 
 end
 
+-- The next three proofs only need `IsLaxDistrib`. We require `IsDistrib` because `vcgen`
+-- uses `post a` directly for each `mPure a` branch, skipping any spec supplied for `mPure`.
+-- With only `IsLaxDistrib`, `post a` can be strictly stronger than `wp (mPure a) post epost`.
 variable [MeasurableSpaceMonadicWP.IsDistrib m] {post : β → Pred}
 
 @[spec default + 20]
