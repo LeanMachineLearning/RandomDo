@@ -159,7 +159,7 @@ Analogue of core's `ExceptT.bindCont`.
 `>>=ₘ` operator. Analogue of core's `ExceptT.bind`. -/
 @[always_inline, inline] protected def mBind (ma : MExceptT ε m α) (f : α → MExceptT ε m β) :
     MExceptT ε m β :=
-  MExceptT.mk <| ma.run >>=ₘ MExceptT.mBindCont f
+  MExceptT.mk <| ma >>=ₘ MExceptT.mBindCont f
 
 /-- Transforms a successful computation's value using `f`. Typically used via the `<$>ₘ` operator.
 Analogue of core's `ExceptT.map`. -/
@@ -188,8 +188,7 @@ protected def mTryCatch (ma : MExceptT ε m α) (handle : ε → MExceptT ε m �
     | .ok a => mPure (.ok a)
     | .error e => handle e
 
-instance : MeasurableSpaceMonadFunctor m (MExceptT ε m) where
-  mMonadMap f x := f x.run
+instance : MeasurableSpaceMonadFunctor m (MExceptT ε m) := ⟨fun f x ↦ f x⟩
 
 @[always_inline]
 instance : MeasurableSpaceMonad (MExceptT ε m) where
@@ -377,7 +376,7 @@ instance : LawfulMeasurableSpaceMonad (MExceptT ε m) where
     simp only [mPure]
     fun_prop [MExceptT.mPure]
   measurable_mBind := by
-    simp only [mBind]
+    simp only [mBind, MExceptT]
     fun_prop [MExceptT.mBind]
   mBind_mPure_comp _ := MExceptT.mBind_mPure_comp _
   mPure_mBind a f hf := ext (mPure_mBind (.ok a) (measurable_mBindCont hf))

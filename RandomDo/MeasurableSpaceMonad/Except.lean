@@ -199,8 +199,6 @@ variable {m : (α : Type v) → [MeasurableSpace α] → Type w} {α : Type v}
 
 variable [MeasurableSpace (m α)]
 
--- For the instance derived from `MeasurableSpaceMonadExceptOf`, the explicit and inferred
--- operations agree. These rules let `fun_prop` use the same lemmas for both.
 @[fun_prop] theorem measurable_mThrowThe [MeasurableSpaceMonadExceptOf ε m] [MeasurableSpace ε]
     (h : Measurable (mThrow : ε → m α)) : Measurable (mThrowThe ε : ε → m α) := h
 

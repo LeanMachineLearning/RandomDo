@@ -204,8 +204,7 @@ Analogue of core's `StateT.lift`.
 instance : MeasurableSpaceMonadLift m (MStateT σ m) := ⟨MStateT.lift⟩
 
 @[always_inline]
-instance : MeasurableSpaceMonadFunctor m (MStateT σ m) where
-  mMonadMap f x s := f (x.run s)
+instance : MeasurableSpaceMonadFunctor m (MStateT σ m) := ⟨fun f x s ↦ f (x s)⟩
 
 @[always_inline]
 instance (ε) [MeasurableSpaceMonadExceptOf ε m] : MeasurableSpaceMonadExceptOf ε (MStateT σ m) where
