@@ -131,6 +131,10 @@ instance {m : (α : Type u) → [MeasurableSpace α] → Type v} [MeasurableSpac
 @[simp] theorem mMonadLift_self {m : (α : Type u) → [MeasurableSpace α] → Type v}
     {α : Type u} [MeasurableSpace α] (x : m α) : mMonadLift x = x := rfl
 
+@[simp] theorem mLiftM_mId {m : (α : Type u) → [MeasurableSpace α] → Type v}
+    [MeasurableSpacePure m] {α : Type u} [MeasurableSpace α] (x : MId α) :
+    (mLiftM x : m α) = mPure x.run := rfl
+
 /--
 A way to interpret a fully polymorphic function in `m` into `n`. Such a function can be thought of
 as one that may change the effects in `m`, but can't do so based on specific values that are

@@ -204,8 +204,7 @@ Analogue of core's `StateT.lift`.
 instance : MeasurableSpaceMonadLift m (MStateT σ m) := ⟨MStateT.lift⟩
 
 @[always_inline]
-instance : MeasurableSpaceMonadFunctor m (MStateT σ m) where
-  mMonadMap f x s := f (x.run s)
+instance : MeasurableSpaceMonadFunctor m (MStateT σ m) := ⟨fun f x s ↦ f (x s)⟩
 
 @[always_inline]
 instance (ε) [MeasurableSpaceMonadExceptOf ε m] : MeasurableSpaceMonadExceptOf ε (MStateT σ m) where
@@ -225,6 +224,15 @@ instance : MeasurableSpaceMonadControl m (MStateT σ m) where
     let (a, s) ← mLiftM x
     MStateT.set s
     mPure a
+
+@[always_inline]
+instance tryFinally [MeasurableSpaceMonadFinally m] :
+    MeasurableSpaceMonadFinally (MStateT σ m) where
+  mTryFinally' x h s := rdo
+    let ((a, _), (b, s'')) ← mTryFinally' (x s) fun
+      | some (a, s') => h (some a) s'
+      | none => h none s
+    mPure ((a, b), s'')
 
 instance [MeasurableSpaceMonadAttach m] : MeasurableSpaceMonadAttach (MStateT σ m) where
   CanReturn x a := ∃ s s', MeasurableSpaceMonadAttach.CanReturn (x.run s) (a, s')
@@ -288,6 +296,12 @@ theorem measurable_iff {δ : Type*} [MeasurableSpace δ] {f : δ → MStateT σ 
     Measurable (fun p : MStateT σ m α × σ ↦ p.1.run p.2) :=
   measurable_from_prod_countable_left fun s ↦ measurable_run_apply s
 
+@[fun_prop] theorem measurable_mTryCatch [MeasurableSpaceMonad m] {ε : Type*}
+    [MeasurableSpaceMonadExceptOf ε m] {h : ε → MStateT σ m α}
+    (hc : ∀ s, Measurable (fun x : m (α × σ) ↦ mTryCatchThe ε x fun e ↦ (h e).run s)) :
+    Measurable (fun x ↦ mTryCatch x h) :=
+  measurable_of_run fun s ↦ (hc s).comp (measurable_run_apply s)
+
 end
 
 variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
@@ -341,6 +355,11 @@ variable [MeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad m]
 
 @[fun_prop] theorem measurable_lift : Measurable (MStateT.lift : m α → MStateT σ m α) := by
   fun_prop [MStateT.lift]
+
+@[fun_prop] theorem measurable_mThrow {ε : Type*} [MeasurableSpace ε]
+    [MeasurableSpaceMonadExceptOf ε m] (ht : Measurable (mThrowThe ε : ε → m α)) :
+    Measurable (mThrow : ε → MStateT σ m α) :=
+  measurable_lift.comp ht
 
 @[fun_prop] theorem measurable_mMonadLift :
     Measurable (mMonadLift : m α → MStateT σ m α) :=
@@ -536,25 +555,15 @@ returns a value, discarding the final state.
 
 namespace MStateT
 
-variable {σ : Type u} [MeasurableSpace σ] {m : Type u → Type v} {α : Type u} [MeasurableSpace α]
+variable {σ : Type u} [MeasurableSpace σ] {m : Type u → Type v}
 
-instance [MeasurableSpace (Monad.toMeasurableSpaceMonad m (α × σ))] :
-    MeasurableSpace (Monad.toMeasurableSpaceMonad (StateT σ m) α) :=
-  inferInstanceAs (MeasurableSpace (MStateT σ (Monad.toMeasurableSpaceMonad m) α))
+instance [Monad m] : MeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMonad m)) where
+  mRepeatM := repeatM (m := StateT σ m)
 
-instance [Monad m] : MeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMonad m)) :=
-  inferInstanceAs (MeasurableSpaceLoop (Monad.toMeasurableSpaceMonad (StateT σ m)))
-
-variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (Monad.toMeasurableSpaceMonad m γ)]
-
-instance [Monad m] [Lean.Order.MonadTail m] :
-    LawfulMeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMonad m)) :=
-  inferInstanceAs (LawfulMeasurableSpaceLoop (Monad.toMeasurableSpaceMonad (StateT σ m)))
-
-instance [Monad m] [LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad m)]
-    [Countable σ] [MeasurableSingletonClass σ] :
-    LawfulMeasurableSpaceMonad (Monad.toMeasurableSpaceMonad (StateT σ m)) :=
-  inferInstanceAs (LawfulMeasurableSpaceMonad (MStateT σ (Monad.toMeasurableSpaceMonad m)))
+instance [Monad m] [Lean.Order.MonadTail m]
+    [∀ γ, [MeasurableSpace γ] → MeasurableSpace (Monad.toMeasurableSpaceMonad m γ)] :
+    LawfulMeasurableSpaceLoop (MStateT σ (Monad.toMeasurableSpaceMonad m)) where
+  mRepeatM_eq _ _ a := repeatM.Internal.eq_of_monadTail (m := StateT σ m) a
 
 end MStateT
 

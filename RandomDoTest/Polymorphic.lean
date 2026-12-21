@@ -73,9 +73,9 @@ example {σ : Type} [MeasurableSpace σ] [RandomGen σ] {n : Type → Type v} [M
         let b ← Rand.next
         return (a, b) : RandGT σ n (Nat × Nat)).run ⟨s⟩ := rfl
 
--- This checks that the lawful instance is inferred when the base is itself a state transformer.
-example : LawfulMeasurableSpaceMonad
-    (PseudoRandT TestTag Nat (toMeasurableSpaceMonad (RandGT Bool Id))) := inferInstance
+-- This checks that Lean infers the monad laws for a sampler whose base is another sampler.
+example : LawfulMeasurableSpaceMonad (PseudoRandT TestTag Nat (PseudoRandM TestTag Bool)) :=
+  inferInstance
 
 private def weightedSum (xs : List Nat) (draw : m Nat) : m Nat := rdo
   let mut s := 0

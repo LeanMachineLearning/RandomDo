@@ -123,12 +123,10 @@ example (wrap : ∀ {α : Type}, n α → n α) : n Nat := do
   return 2
 
 -- This checks that `do←` currently fails in `rdo` because it requires a core `Monad` instance.
--- The extra measurable space avoids an unrelated error before reaching that failure.
 /-- error: failed to synthesize instance of type class
   Monad m -/
 #guard_msgs (substring := true) in
-example [MeasurableSpace (Except Nat Unit)]
-    (wrap : ∀ {α : Type} [MeasurableSpace α], m α → m α) : m Nat := rdo
+example (wrap : ∀ {α : Type} [MeasurableSpace α], m α → m α) : m Nat := rdo
   wrap do←
     return 1
   return 2
@@ -136,9 +134,9 @@ example [MeasurableSpace (Except Nat Unit)]
 /-! ## Exception handling and finalization
 
 Core uses `MonadExceptOf`/`MonadExcept` for exception handling and `MonadFinally` for cleanup.
-For measurable space monads, use `mTryCatch` or `mTryCatchThe` directly. Core's `elabDoTry`
-in `Lean/Elab/BuiltinDo/TryCatch.lean` still expects a core monad. We have no measurable
-counterpart to `MonadFinally`.
+Core's `elabDoTry` in `Lean/Elab/BuiltinDo/TryCatch.lean` still expects a core monad.
+In `rdo`, use `mTryCatch` or `mTryCatchThe` to handle exceptions and `mTryFinally` or
+`mTryFinally'` to run a finalizer.
 -/
 
 -- This checks that ordinary `do` accepts `try ... catch` with a `MonadExceptOf` instance.
@@ -156,11 +154,11 @@ example [MeasurableSpaceMonadExceptOf Nat m] (x fallback : m Nat) : m Nat := rdo
 example [MonadFinally n] (x : n Nat) (cleanup : n Unit) : n Nat := do
   try x finally cleanup
 
--- This checks that `try ... finally` currently fails for a general measurable space monad.
+-- This checks that `MeasurableSpaceMonadFinally` alone does not enable `try ... finally` in `rdo`.
 /-- error: failed to synthesize instance of type class
   Monad m -/
 #guard_msgs (substring := true) in
-example (x : m Nat) (cleanup : m Unit) : m Nat := rdo
+example [MeasurableSpaceMonadFinally m] (x : m Nat) (cleanup : m Unit) : m Nat := rdo
   try x finally cleanup
 
 end Test.KnownDifferences

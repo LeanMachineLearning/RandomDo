@@ -6,6 +6,7 @@ public import RandomDo.MeasurableSpaceMonad.Except
 public import RandomDo.MeasurableSpaceMonad.ForIn
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.Array
 public import RandomDo.MeasurableSpaceMonad.ForInInstances.List
+public import RandomDo.MeasurableSpaceMonad.Instances.Except
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Basic
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Mass
 public import RandomDo.MeasurableSpaceMonad.Instances.Measure.Measurable
@@ -47,6 +48,7 @@ public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Collections
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Constructions
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Embedding
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Erased
+public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Except
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Float
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.List
 public import RandomDo.Utils.MeasureTheory.MeasurableSpace.Option

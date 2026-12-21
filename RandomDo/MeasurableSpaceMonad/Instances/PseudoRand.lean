@@ -25,6 +25,8 @@ specific implementation of samplers which are defined by providing instances suc
 `HasBernoulli` or `HasUniform`. The tag ensures that different samplers can share the same
 underlying state type but have different sampler instances.
 
+For a core monad `m`, use `PseudoRandT tag σ (Monad.toMeasurableSpaceMonad m)`.
+
 ## Main definitions
 
 * `PseudoRandT tag σ m`: a pseudorandom generator with state `σ` and base measurable space
@@ -82,6 +84,10 @@ instance (ε) [MeasurableSpaceMonadExceptOf ε (MStateT (ULift.{u} σ) m)] :
 
 instance [MeasurableSpaceMonad m] : MeasurableSpaceMonadControl m (PseudoRandT tag σ m) :=
   inferInstanceAs (MeasurableSpaceMonadControl m (MStateT (ULift.{u} σ) m))
+
+instance [MeasurableSpaceMonadFinally (MStateT (ULift.{u} σ) m)] :
+    MeasurableSpaceMonadFinally (PseudoRandT tag σ m) :=
+  inferInstanceAs (MeasurableSpaceMonadFinally (MStateT (ULift.{u} σ) m))
 
 instance [MeasurableSpaceMonadAttach (MStateT (ULift.{u} σ) m)] :
     MeasurableSpaceMonadAttach (PseudoRandT tag σ m) :=

@@ -125,7 +125,7 @@ theorem mRepeatM_body_mRepeatM [Nonempty β] {f : α → Measure (α ⊕ β)} (h
   exact lintegral_congr fun t ↦ by cases t <;> simp [mRepeatM_eq_sum, hs]
 
 instance : LawfulMeasurableSpaceLoop Measure where
-  mRepeatM_eq hf a := (congrFun (mRepeatM_body_mRepeatM hf) a).symm
+  mRepeatM_eq hf _ a := (congrFun (mRepeatM_body_mRepeatM hf) a).symm
 
 theorem lintegral_mRepeatM_body {f : α → Measure (α ⊕ β)} {g : α → Measure β}
     (hg : Measurable g) (a : α) {Q : β → ℝ≥0∞} (hQ : Measurable Q) :
@@ -139,7 +139,7 @@ theorem lintegral_mRepeatM [Nonempty β] {f : α → Measure (α ⊕ β)} (hf : 
     (a : α) {Q : β → ℝ≥0∞} (hQ : Measurable Q) :
     ∫⁻ b, Q b ∂mRepeatM f a =
       ∫⁻ t, Sum.elim (fun a' ↦ ∫⁻ b, Q b ∂mRepeatM f a') Q t ∂f a := by
-  rw [LawfulMeasurableSpaceLoop.mRepeatM_eq hf a,
+  rw [LawfulMeasurableSpaceLoop.mRepeatM_eq hf (measurable_mRepeatM hf) a,
     lintegral_mRepeatM_body (measurable_mRepeatM hf) a hQ]
 
 /-- The measure of the results returned by `mRepeatM f` within the first `n` steps. -/

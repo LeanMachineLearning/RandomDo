@@ -158,7 +158,6 @@ lemma mRepeatM [Nonempty β] {init : γ → α} {f : γ → α → Measure (α �
 
 /-- For a fixed measurable loop body, the result of a `while` or `repeat` loop depends
 measurably on its initial state, even if some steps have infinite mass. -/
-@[fun_prop]
 lemma mForIn_loop_fixed {l : Lean.Loop} {f : Unit → σ → Measure (ForInStep σ)}
     (hb : Measurable b) (hf : Measurable (f ())) :
     Measurable fun c ↦ mForIn l (b c) f :=

@@ -53,7 +53,7 @@ provides a `MeasurableSpaceForIn` instance).
 
 A `MeasurableSpaceLoop m` instance provides `mRepeatM`, the operation underlying `while p rdo`
 and `repeat rdo`. The class `LawfulMeasurableSpaceLoop` states that `mRepeatM` satisfies the
-loop equation for measurable loop bodies.
+loop equation whenever both the loop body and the loop are measurable.
 
 ## Implementation details
 
@@ -77,6 +77,11 @@ terminate and return `0` with probability 1).
 Each monad therefore supplies its own `mRepeatM`. Monads arising from
 `Monad.toMeasurableSpaceMonad` inherit core's `repeatM`, while `Measure` sums the contributions
 of all finite exit times.
+
+The loop equation binds the first step to a continuation that may run the loop again.
+To apply the monad laws we need this continuation to be measurable. For `Measure` this
+follows from measurability of the loop body. Core's `repeatM` gives no such guarantee,
+so we ask for measurability of the particular loop.
 -/
 
 @[expose] public section
@@ -235,7 +240,8 @@ section Loop
 
 /-- Unbounded iteration for measurable space monads, enabling `while` and `repeat` in `rdo`. -/
 class MeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → Type v) where
-  /-- `mRepeatM f a` iterates `f` at `a`, recursing on `.inl` and terminating on `.inr`. -/
+  /-- `mRepeatM f a` iterates `f` at `a`, recursing on `.inl` and terminating on `.inr`.
+  Analogue of core's `repeatM`. -/
   mRepeatM {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] [Nonempty β]
     (f : α → m (α ⊕ β)) (a : α) : m β
 
@@ -248,17 +254,18 @@ abbrev mRepeatM.body {α β : Type u} [MeasurableSpace α] [MeasurableSpace β]
   | .inl a' => recur a'
   | .inr b => return b
 
-/-- Asserts that `mRepeatM` satisfies the loop equation for measurable loop bodies. -/
+/-- Asserts that `mRepeatM` satisfies the loop equation whenever both the loop body and the
+loop are measurable. -/
 class LawfulMeasurableSpaceLoop (m : (α : Type u) → [MeasurableSpace α] → Type v)
     [MeasurableSpaceMonad m] [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)]
     [MeasurableSpaceLoop m] : Prop where
   /--
-  The loop satisfies its recursive equation whenever `f` is measurable. If `f a` returns
-  `.inl a'`, the loop continues with `mRepeatM f a'`. If it returns `.inr b`, the loop
-  terminates with `mPure b`.
+  The loop satisfies its recursive equation whenever both `f` and `mRepeatM f` are measurable.
+  If `f a` returns `.inl a'`, the loop continues with `mRepeatM f a'`. If it returns `.inr b`,
+  the loop terminates with `mPure b`.
   -/
   mRepeatM_eq {α β : Type u} [MeasurableSpace α] [MeasurableSpace β] [Nonempty β]
-    {f : α → m (α ⊕ β)} (hf : Measurable f) (a : α) :
+    {f : α → m (α ⊕ β)} (hf : Measurable f) (hloop : Measurable (mRepeatM f)) (a : α) :
     mRepeatM f a = mRepeatM.body f (mRepeatM f) a
 
 instance {m : Type u → Type v} [Monad m] :
@@ -268,7 +275,7 @@ instance {m : Type u → Type v} [Monad m] :
 instance {m : Type u → Type v} [Monad m] [Lean.Order.MonadTail m]
     [∀ α, [MeasurableSpace α] → MeasurableSpace (Monad.toMeasurableSpaceMonad m α)] :
     LawfulMeasurableSpaceLoop (Monad.toMeasurableSpaceMonad m) where
-  mRepeatM_eq _ a := repeatM.Internal.eq_of_monadTail a
+  mRepeatM_eq _ _ a := repeatM.Internal.eq_of_monadTail a
 
 variable {β : Type u} [MeasurableSpace β] [MeasurableSpaceMonad m]
 
@@ -280,7 +287,8 @@ variable {β : Type u} [MeasurableSpace β] [MeasurableSpaceMonad m]
 
 /-- In `rdo` notation, `while` and `repeat` expand to `for _ in Lean.Loop.mk rdo ...`.
 Starting from `init`, the loop runs `f ()` on the current state. If the result is `.yield b`,
-the loop continues with state `b`. If the result is `.done b`, the loop returns `b`. -/
+the loop continues with state `b`. If the result is `.done b`, the loop returns `b`.
+Analogue of core's `Lean.Loop.forIn`. -/
 @[inline] protected def _root_.Lean.Loop.mForIn [MeasurableSpaceLoop m]
     (_ : Lean.Loop) (init : β) (f : Unit → β → m (ForInStep β)) : m β :=
   haveI : Nonempty β := ⟨init⟩
@@ -288,6 +296,14 @@ the loop continues with state `b`. If the result is `.done b`, the loop returns 
 
 instance [MeasurableSpaceLoop m] : MeasurableSpaceForIn m Lean.Loop Unit where
   mForIn := Lean.Loop.mForIn
+
+@[fun_prop] theorem measurable_mForIn_loop [MeasurableSpaceLoop m] [MeasurableSpace (m β)]
+    (l : Lean.Loop) {f : Unit → β → m (ForInStep β)}
+    (hloop : ∀ [Nonempty β], Measurable (mRepeatM (Lean.Loop.mForIn.step (f ())))) :
+    Measurable (fun b ↦ mForIn l b f) := by
+  cases isEmpty_or_nonempty β
+  · exact measurable_of_countable _
+  · exact hloop
 
 variable [∀ α, [MeasurableSpace α] → MeasurableSpace (m α)] [LawfulMeasurableSpaceMonad m]
 
@@ -312,7 +328,7 @@ theorem LawfulMeasurableSpaceLoop.mForIn_eq [MeasurableSpaceLoop m] [LawfulMeasu
   have : Nonempty β := ⟨b⟩
   have hrec : Measurable (mRepeatM (Lean.Loop.mForIn.step f)) := hloop
   simp only [mForIn, Lean.Loop.mForIn]
-  rw [mRepeatM_eq (measurable_mForIn_step hf), mRepeatM.body,
+  rw [mRepeatM_eq (measurable_mForIn_step hf) hrec, mRepeatM.body,
     Lean.Loop.mForIn.step_mBind _ _ (by fun_prop)]
 
 end Loop
