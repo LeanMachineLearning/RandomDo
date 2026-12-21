@@ -190,12 +190,26 @@ section Measurable
 variable {m : (α : Type v) → [MeasurableSpace α] → Type w} {α : Type v}
   [MeasurableSpace α]
 
-@[fun_prop] theorem measurable_mObserving {ε : Type v} [MeasurableSpace ε] [MeasurableSpaceMonad m]
-    [∀ β, [MeasurableSpace β] → MeasurableSpace (m β)] [LawfulMeasurableSpaceMonad m]
-    [MeasurableSpaceMonadExcept ε m]
+section
+
+variable {ε : Type v} [MeasurableSpace ε] [MeasurableSpaceMonad m]
+  [∀ β, [MeasurableSpace β] → MeasurableSpace (m β)] [LawfulMeasurableSpaceMonad m]
+  [MeasurableSpaceMonadExcept ε m]
+
+@[fun_prop] theorem measurable_mObserving
     (hc : Measurable (fun x : m (Except ε α) ↦ mTryCatch x fun e ↦ mPure (.error e))) :
     Measurable (mObserving : m α → m (Except ε α)) := by
   fun_prop [mObserving]
+
+-- At the result type `Except ε α`, `fun_prop` can mistake `m (Except ε α)` for `MExceptT ε m α`
+-- and time out comparing their handlers. Keeping the result type arbitrary avoids this.
+@[fun_prop] theorem measurable_mObserving_of_mTryCatch
+    (hc : ∀ {β} [MeasurableSpace β] {h : ε → m β}, Measurable h →
+      Measurable (fun x ↦ mTryCatch x h)) :
+    Measurable (mObserving : m α → m (Except ε α)) :=
+  measurable_mObserving (hc (by fun_prop))
+
+end
 
 variable [MeasurableSpace (m α)]
 

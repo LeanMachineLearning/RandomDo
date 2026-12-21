@@ -296,6 +296,12 @@ theorem measurable_iff {δ : Type*} [MeasurableSpace δ] {f : δ → MStateT σ 
     Measurable (fun p : MStateT σ m α × σ ↦ p.1.run p.2) :=
   measurable_from_prod_countable_left fun s ↦ measurable_run_apply s
 
+@[fun_prop] theorem measurable_mTryCatch [MeasurableSpaceMonad m] {ε : Type*}
+    [MeasurableSpaceMonadExceptOf ε m] {h : ε → MStateT σ m α}
+    (hc : ∀ s, Measurable (fun x : m (α × σ) ↦ mTryCatchThe ε x fun e ↦ (h e).run s)) :
+    Measurable (fun x ↦ mTryCatch x h) :=
+  measurable_of_run fun s ↦ (hc s).comp (measurable_run_apply s)
+
 end
 
 variable [∀ γ, [MeasurableSpace γ] → MeasurableSpace (m γ)]
@@ -349,6 +355,11 @@ variable [MeasurableSpaceMonad m] [LawfulMeasurableSpaceMonad m]
 
 @[fun_prop] theorem measurable_lift : Measurable (MStateT.lift : m α → MStateT σ m α) := by
   fun_prop [MStateT.lift]
+
+@[fun_prop] theorem measurable_mThrow {ε : Type*} [MeasurableSpace ε]
+    [MeasurableSpaceMonadExceptOf ε m] (ht : Measurable (mThrowThe ε : ε → m α)) :
+    Measurable (mThrow : ε → MStateT σ m α) :=
+  measurable_lift.comp ht
 
 @[fun_prop] theorem measurable_mMonadLift :
     Measurable (mMonadLift : m α → MStateT σ m α) :=

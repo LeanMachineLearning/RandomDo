@@ -95,6 +95,12 @@ variable [MeasurableSpace ε]
     Measurable (fun x ↦ mTryCatch x h) :=
   measurable_fun_except hh measurable_except_ok
 
+@[fun_prop] theorem measurable_orElse {δ : Type*} [MeasurableSpace δ]
+    {x y : δ → MExcept ε α} (hx : Measurable x) (hy : Measurable y) :
+    Measurable fun a ↦ x a <|> y a :=
+  Measurable.congr (f := fun a ↦ if (x a).toExcept.toBool then x a else y a)
+    (by measurability) fun a ↦ by cases x a <;> rfl
+
 end MExcept
 
 /-- Adds exceptions of type `ε` to a measurable space monad `m`. Analogue of core's `ExceptT`. -/
@@ -439,12 +445,12 @@ theorem run_mTryCatch (x : MExceptT ε m α) (h : ε → MExceptT ε m α) :
 @[simp] theorem run_mLiftM_mExcept (x : MExcept ε α) :
     (mLiftM x : MExceptT ε m α).run = mPure x.toExcept := rfl
 
-theorem run_orElse (x : MExceptT ε m α) (h : Unit → MExceptT ε m α) :
-    (OrElse.orElse x h).run = (rdo
+theorem run_orElse (x y : MExceptT ε m α) :
+    (x <|> y).run = (rdo
       let r ← x.run
       match r with
       | .ok a => mPure (.ok a)
-      | .error _ => (h ()).run) := rfl
+      | .error _ => y.run) := rfl
 
 end MExceptT
 

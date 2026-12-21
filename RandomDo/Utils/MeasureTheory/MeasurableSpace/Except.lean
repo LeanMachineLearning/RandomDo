@@ -49,6 +49,9 @@ instance Except.instMeasurableSingletonClass [MeasurableSingletonClass ε]
     Measurable f :=
   fun _ hs ↦ ⟨he hs, ha hs⟩
 
+@[fun_prop] theorem measurable_except_toBool : Measurable (Except.toBool : Except ε α → Bool) :=
+  measurable_fun_except measurable_const measurable_const
+
 @[fun_prop] theorem measurable_fun_subtype_except {P : Except ε α → Prop} {f : Subtype P → β}
     (he : Measurable fun e : { e // P (.error e) } ↦ f ⟨.error e, e.property⟩)
     (ha : Measurable fun a : { a // P (.ok a) } ↦ f ⟨.ok a, a.property⟩) :
